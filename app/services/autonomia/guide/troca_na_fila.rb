@@ -25,9 +25,11 @@ class Autonomia::Guide::TrocaNaFila
   # para responder a outra, se houver; nil quando nenhuma chegou parada.
   def self.fala(acao)
     acao = acao.to_h.with_indifferent_access
-    return I18n.t('autonomia.guide.ja_foi') if acao[JA_FOI]
+    proximas = Array(acao.dig(:fila, :proximas))
+    # A parada vem depois das que perguntam: com ela na frente, todas são.
+    return I18n.t("autonomia.guide.#{proximas.empty? ? 'ja_foi' : 'ja_foram'}") if acao[JA_FOI]
 
-    I18n.t('autonomia.guide.ja_foi_e_segue') if Array(acao.dig(:fila, :proximas)).pluck(JA_FOI).any?
+    I18n.t('autonomia.guide.ja_foi_e_segue') if proximas.pluck(JA_FOI).any?
   end
 
   # -> a ação e o texto com que a resposta fica gravada.

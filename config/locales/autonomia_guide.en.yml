@@ -121,7 +121,8 @@ en:
       not_sure: 'I could not tell whether this was done. Take a look before asking again.'
       in_progress: 'This is already being done. Wait a moment.'
       corrigida: 'This changed. The one that counts is on the new card, in your chat with the Guide.'
-      ja_foi: 'I changed nothing: the first request counts, and you had already confirmed it.'
+      ja_foi: 'I changed nothing: you had already confirmed this request, and it stands as it was.'
+      ja_foram: 'I changed nothing: you had already confirmed these requests, and they stand as they were.'
       ja_foi_e_segue: 'You had already confirmed one of these requests, and I changed nothing in it. Now answer the one below.'
       file:
         required: 'Choose a file to attach.'

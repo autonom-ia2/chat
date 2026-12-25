@@ -11,8 +11,10 @@ RSpec.describe Autonomia::Guide::OutrasConversas do
     plataforma = instance_double(Autonomia::Guide::Acoes)
     allow(plataforma).to receive(:executar) do |_acao, dados|
       saidas << dados[:corpo].slice(:title, :scheduled_at).values.compact.join(' ')
-      create(:campaign, account: conta, inbox: caixa, title: dados[:corpo][:title],
-                        audience: [{ type: 'Label', id: 1 }], scheduled_at: 1.day.from_now)
+      if dados[:corpo][:title]
+        create(:campaign, account: conta, inbox: caixa, title: dados[:corpo][:title], audience: [{ type: 'Label', id: 1 }],
+                          scheduled_at: 1.day.from_now)
+      end
       Autonomia::Guide::Acoes::Resultado.new(ok: true, mensagem: 'Pronto.')
     end
     allow(Autonomia::Guide::Acoes).to receive(:new).and_return(plataforma)
@@ -76,6 +78,13 @@ RSpec.describe Autonomia::Guide::OutrasConversas do
     expect(saidas).to eq(['Natal dia 25'])
   end
 
+  it 'as duas já confirmadas: a fala conta das duas' do
+    tocar(propor(campanha))
+    tocar(propor(campanha('Páscoa')))
+
+    expect(propor(campanha, campanha('Páscoa')).resposta).to eq(I18n.t('autonomia.guide.ja_foram'))
+  end
+
   it 'a campanha confirmada foi apagada: pedir de novo é um pedido novo' do
     tocar(propor(campanha))
     conta.campaigns.destroy_all
@@ -128,7 +137,8 @@ RSpec.describe Autonomia::Guide::OutrasConversas do
 
   it 'o que só muda um registro pergunta de novo: mandar agora a agendada, e desligar outra vez', :aggregate_failures do
     email = 'POST email_campaigns/campaigns/:id/'
-    muda = ->(nome, corpo) { { nome: nome, dados: { caminho: { 'id' => '7' }, corpo: corpo }, descricao: { frase: 'x' } } }
+    id = create(:email_campaign, account: conta).id.to_s
+    muda = ->(nome, corpo) { { nome: nome, dados: { caminho: { 'id' => id }, corpo: corpo }, descricao: { frase: 'x' } } }
     [["#{email}schedule", { 'scheduled_at' => 'dia 25' }], ['POST autonomia/automacoes/:id/desligar', {}]].each do |nome, corpo|
       tocar(propor(muda.call(nome, corpo)))
       expect(propor(muda.call(nome, corpo)).acao).not_to have_key('ja_foi')

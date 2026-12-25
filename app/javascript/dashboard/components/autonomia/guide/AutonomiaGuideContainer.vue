@@ -55,7 +55,11 @@ import OiDoGuia from './voz/OiDoGuia.vue';
 import { usePonteDaVoz } from './voz/usePonteDaVoz';
 import { useTemVoz } from './voz/useTemVoz';
 import { vistaBaixa } from './voz/useVistaDoCelular';
-import { confirmaNoPainel, consertoRespondido } from './voz/mensagemDoCartao';
+import {
+  confirmaNoPainel,
+  consertoRespondido,
+  textoParaCliente,
+} from './voz/mensagemDoCartao';
 import { MICROFONE, SITUACOES, useVozDoGuia } from './voz/useVozDoGuia';
 import GuideResposta from './GuideResposta.vue';
 import GuideAoVivo from './GuideAoVivo.vue';
@@ -283,6 +287,7 @@ const {
   manterResposta,
   ficarAqui,
   mostrarFala,
+  mostrarDoComeco,
   mostrarFalha,
   mostrarDecisao,
   pessoaRolou,
@@ -412,9 +417,15 @@ const respondida = item =>
 // mais: na tela há sempre uma só esperando resposta.
 const temProxima = ({ acao }) => acao.fila?.posicao < acao.fila?.total;
 // #4212 — a pessoa já tinha confirmado este pedido: o cartão chegou parado. O botão leva ao
-// que ela confirmou (`onde_ver`), e mandar as duas é escolha dela, embaixo. Se ainda falta
+// que ela confirmou (`onde_ver`), e mandar outra vez é escolha dela, embaixo. Se ainda falta
 // algo neste, só o que já foi.
 const parada = item => item.acao.ja_foi && item.acaoEstado === 'cancelada';
+const outraVez = ({ acao }) =>
+  t(
+    confirmaNoPainel(acao) || textoParaCliente(acao)
+      ? 'AUTONOMIA_GUIDE.ACTION.SEND_AGAIN'
+      : 'AUTONOMIA_GUIDE.ACTION.DO_AGAIN'
+  );
 const deuLugar = item =>
   item.acaoEstado === 'cancelada' && temProxima(item) && !parada(item);
 const { destino } = useLevarAteLa();
@@ -476,7 +487,9 @@ const antesDoSim = item => {
   if (parada(item))
     return juntar(
       t('AUTONOMIA_GUIDE.ACTION.ALREADY_SENT'),
-      volta ? null : t('AUTONOMIA_GUIDE.ACTION.BOTH_NO_UNDO')
+      volta
+        ? null
+        : t('AUTONOMIA_GUIDE.ACTION.AGAIN_NO_UNDO', { botao: outraVez(item) })
     );
   if (conserto) return conserto.falta;
   if (item.acaoEstado !== 'cancelada')
@@ -713,15 +726,40 @@ const scrollSignal = computed(() =>
     .join('|')
 );
 
+// Várias chegaram paradas: não há o que decidir, e a pessoa lê da primeira para baixo.
+const primeiraDasParadas = () => {
+  const itens = naConversa.value;
+  let lugar = itens.length - 1;
+  while (itens[lugar]?.acao?.fila?.posicao > 1 && parada(itens[lugar]))
+    lugar -= 1;
+  const primeira = itens[lugar];
+  return lugar < itens.length - 1 && primeira?.acao && parada(primeira)
+    ? primeira
+    : null;
+};
+// O toque numa parada que tem outra embaixo: o desfecho aparece nela, e o botão da outra não pode cair sob o dedo.
+const mexeuNumaParadaDeCima = (agora, antes) => {
+  const sinais = antes.split('|');
+  const lugar = agora.split('|').findIndex((sinal, i) => sinal !== sinais[i]);
+  return lugar < messages.length - 1 && messages[lugar]?.acao?.ja_foi;
+};
+
 // #4083 — a fala do Guia aparece pelo começo (`useRolagemDoGuia`); o resto (a
 // pergunta que saiu, o desfecho de um cartão) fica no fim.
 watch(
   [scrollSignal, () => messages.length, () => naoEnviadas.value.length],
-  ([, , falhas], [, antes, falhasAntes]) => {
+  ([sinal, , falhas], [sinalAntes, antes, falhasAntes]) => {
     if (falhas > falhasAntes) {
       mostrarFalha();
       return;
     }
+    const primeira = messages.length !== antes && primeiraDasParadas();
+    if (primeira) {
+      mostrarDoComeco(primeira.id);
+      return;
+    }
+    if (messages.length === antes && mexeuNumaParadaDeCima(sinal, sinalAntes))
+      return;
     const nova = messages.reduce((a, b) => (b.id > a.id ? b : a), { id: 0 });
     const falouAgora =
       messages.length === antes + 1 && nova.message_type === 'assistant';
@@ -1373,7 +1411,7 @@ const classeDoPainel = computed(() =>
                     v-else
                     :label="
                       parada(item)
-                        ? $t('AUTONOMIA_GUIDE.ACTION.CONFIRM_BOTH')
+                        ? outraVez(item)
                         : $t('AUTONOMIA_GUIDE.ACTION.CONFIRM')
                     "
                     :disabled="item.acaoEstado === 'executando'"

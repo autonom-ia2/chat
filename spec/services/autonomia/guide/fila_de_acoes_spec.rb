@@ -488,7 +488,7 @@ RSpec.describe Autonomia::Guide::FilaDeAcoes do
 
     it 'a que esperava com o mesmo nome e a mesma caixa também continua: só uma proposta voltou', :aggregate_failures do
       passar_a_hora(antiga)
-      outra = { 'nome' => 'POST campaigns', 'dados' => { 'caminho' => {}, 'corpo' => { 'title' => 'Natal' } },
+      outra = { 'nome' => 'POST campaigns', 'dados' => { 'caminho' => {}, 'corpo' => { 'title' => 'Natal', 'message' => 'Outra' } },
                 'descricao' => { 'frase' => 'Natal para outro público', 'conserto' => { 'falta' => 'Falta o público.' } } }
       esperava = turno_de('Apagar a caixa')
       esperava.update!(acao: esperava.acao.merge(outra))
@@ -522,7 +522,7 @@ RSpec.describe Autonomia::Guide::FilaDeAcoes do
         _nova, acao = responder_de_novo
 
         expect(frases(acao)).to eq(['Natal da 9, completa', 'Natal da 8, completa'])
-        expect(acao['no_lugar_de']).to eq([antiga.pedido_id])
+        expect(acao['no_lugar_de']).to contain_exactly(antiga.pedido_id, esperava.pedido_id)
         expect(esperava.reload).to be_trocada
       end
 

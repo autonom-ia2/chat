@@ -121,7 +121,8 @@ pt_BR:
       not_sure: 'Não deu para saber se isto foi feito. Dê uma olhada antes de pedir de novo.'
       in_progress: 'Isto já está sendo feito. Espere um instante.'
       corrigida: 'Isto mudou. O que vale está no cartão novo, na conversa com o Guia.'
-      ja_foi: 'Não mudei nada: vale o primeiro pedido, que você já tinha confirmado.'
+      ja_foi: 'Não mudei nada: este pedido você já tinha confirmado, e vale como estava.'
+      ja_foram: 'Não mudei nada: estes pedidos você já tinha confirmado, e valem como estavam.'
       ja_foi_e_segue: 'Um destes pedidos você já tinha confirmado, e nele não mudei nada. Agora responda ao que está aqui embaixo.'
       file:
         required: 'Escolha um arquivo para anexar.'
