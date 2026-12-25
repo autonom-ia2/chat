@@ -63,8 +63,7 @@ module Autonomia::Guide::LugarDaAcao
   # seja apagada depois. Sem mexer na data das conversas deles. Com a conversa do meio apagada, quem liga um ao outro é o
   # próprio pedido.
   #
-  # Só grava nos que já deram lugar: os que ainda perguntam podem estar travados, em outra ordem, por uma resposta nova
-  # (`TrocaNaFila#travar`), e os dois se esperariam.
+  # O que ainda pergunta também fica sabendo: ele pode dar lugar a outro depois, e aí conta o que já saiu.
   def contar_aos_antigos
     identidade = ::Autonomia::Guide::CartaoDaCampanha::Identidade.de(acao)
     return if identidade.nil?
@@ -75,7 +74,7 @@ module Autonomia::Guide::LugarDaAcao
       vistos += novos
       novos = que_deram_lugar_a(novos).where.not(pedido_id: vistos).pluck(:pedido_id)
     end
-    guardar_a_confirmacao(vistos.without(pedido_id), identidade.marca.merge('em' => confirmada_em.iso8601(6)))
+    guardar_a_confirmacao(vistos.without(pedido_id), identidade.marca.merge('em' => confirmada_em.iso8601(6), 'pedido' => pedido_id))
   end
 
   # A conversa do cartão novo foi apagada, mas a pessoa já tinha confirmado nele: a campanha está na conta. Sem olhar para
@@ -84,19 +83,21 @@ module Autonomia::Guide::LugarDaAcao
   # Da última confirmação para a primeira: o "Mandar outra vez" que falhou não criou campanha, e vale a que já tinha saído. Cada
   # uma se acha pelo que foi confirmado: o nome, a hora e a caixa podem ter mudado depois deste cartão.
   #
-  # `pedida`: a `Identidade` que a pessoa pede agora. Só vale a confirmação dela, e não a de outra campanha.
+  # `pedida`: a `Identidade` que a pessoa pede agora. Só vale a confirmação dela, e não a de outra campanha, e só com a conversa
+  # em que ela confirmou apagada: senão, quem responde é o cartão de lá (`OutrasConversas#ja_confirmada`).
   def campanha_que_ficou(pedida = nil)
-    confirmadas = confirmacoes(pedida)
-    return if confirmadas.empty? || !corrigida? || conversa_do_novo
+    return if pedida.nil? && (!corrigida? || conversa_do_novo)
 
-    confirmadas.reverse.lazy.map { |marca| onde_ficou(marca) }.find { |lugar| lugar.campanha.present? }
+    confirmacoes(pedida).reverse.lazy.map { |marca| onde_ficou(marca) }.find { |lugar| lugar.campanha.present? }
   end
 
   private
 
   def confirmacoes(pedida)
     todas = Array(deu_lugar_a(::Autonomia::Guide::TrocaNaFila::CONFIRMADA_NO_NOVO))
-    pedida ? todas.select { |marca| pedida.mesma?(pedida.class.new(marca)) } : todas
+    return todas if pedida.nil?
+
+    todas.select { |marca| pedida.mesma?(pedida.class.new(marca)) && !self.class.exists?(pedido_id: marca['pedido']) }
   end
 
   def onde_ficou(marca)
@@ -104,10 +105,11 @@ module Autonomia::Guide::LugarDaAcao
     ::Autonomia::Guide::CartaoDaCampanha::OndeEsta.new(conversa.account, dela, desde: Time.zone.parse(marca['em']))
   end
 
+  # Um por vez, fora de transação: uma resposta nova pode estar com eles travados em outra ordem (`TrocaNaFila#travar`). Quem
+  # segura um enquanto espera outro faria os dois se esperarem.
   def guardar_a_confirmacao(pedidos, confirmacao)
-    deram_lugar = self.class.where(pedido_id: pedidos)
-    deram_lugar = deram_lugar.where('autonomia_guide_turns.diagnostico ->> ? IS NOT NULL', ::Autonomia::Guide::TrocaNaFila::CORRIGIDA)
-    deram_lugar.update_all([GUARDAR, { chave: ::Autonomia::Guide::TrocaNaFila::CONFIRMADA_NO_NOVO, valor: [confirmacao].to_json }]) # rubocop:disable Rails/SkipsModelValidations
+    guardar = [GUARDAR, { chave: ::Autonomia::Guide::TrocaNaFila::CONFIRMADA_NO_NOVO, valor: [confirmacao].to_json }]
+    pedidos.each { |pedido| self.class.where(pedido_id: pedido).update_all(guardar) } # rubocop:disable Rails/SkipsModelValidations
   end
 
   def que_deram_lugar_a(pedidos)

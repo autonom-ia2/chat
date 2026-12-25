@@ -60,7 +60,7 @@ class Autonomia::Guide::OutrasConversas
 
   private
 
-  # A pessoa confirmou em outra conversa e a apagou: quem conta é o cartão que tinha dado lugar àquele, aqui ou em outra.
+  # A pessoa confirmou em outra conversa e a apagou: quem conta é outro cartão do mesmo pedido, aqui ou em outra.
   def a_da_apagada(nova)
     pedida = identidade.de(nova)
     return if pedida.nil?

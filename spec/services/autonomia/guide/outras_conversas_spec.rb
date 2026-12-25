@@ -141,6 +141,29 @@ RSpec.describe Autonomia::Guide::OutrasConversas do
       expect(mesma?('POST campaign_journey/campaigns', fixo, padrao)).to be(true)
     end
 
+    it 'o modelo preenchido em lista: outro valor é outra campanha, e o mesmo valor solto é a mesma', :aggregate_failures do
+      modelo = ->(valores) { { template_params: { name: 'x', processed_params: valores } } }
+      expect(mesma?('POST campaigns', modelo.call(['10%']), modelo.call(['20%']))).to be(false)
+      expect(mesma?('POST campaigns', modelo.call(['10%']), modelo.call({ '1': '10%' }))).to be(true)
+    end
+
+    it 'na jornada, a coluna do público conta igual pelos dois jeitos, e o botão parado não conta' do
+      pela_coluna = { template_params: { name: 'x', processed_params: { buttons: [{ type: 'static' }] } },
+                      variable_bindings: { '1': { source: 'column', value: 'Vencimento' } } }
+      pelo_campo = { template_params: { name: 'x' }, variable_bindings: { '1': { source: 'field', value: 'publico.Vencimento' } } }
+      expect(mesma?('POST campaign_journey/campaigns', pela_coluna, pelo_campo)).to be(true)
+    end
+
+    it 'a confirmada numa conversa apagada conta mesmo pelo cartão que ainda perguntava, e em todas as propostas seguintes', :aggregate_failures do
+      aberta = propor(sem_nome('Renovação'))
+      outra = propor(sem_nome('Aviso', mensagem: 'Outra.'))
+      outra.update!(acao: aberta.acao)
+      tocar(outra)
+      outra.conversa.destroy!
+      expect(propor(sem_nome('Aviso B')).acao).to include('ja_foi' => true)
+      expect(propor(sem_nome('Aviso C')).acao).to include('ja_foi' => true)
+    end
+
     it 'confirmou outra mensagem na conversa apagada: a primeira pergunta, e a confirmada chega parada', :aggregate_failures do
       propor(sem_nome('Renovação'))
       conversa = propor(sem_nome('Renovação por SMS')).conversa

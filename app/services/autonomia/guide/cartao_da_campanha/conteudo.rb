@@ -1,5 +1,7 @@
 # Para quem vai, ou em que página do site aparece, e o que o cliente lê.
 class Autonomia::Guide::CartaoDaCampanha::Conteudo
+  PARTES = (%w[body header footer buttons] + ::Whatsapp::Templates::ForkParamKeys::KEYS).freeze
+
   def initialize(acao, campos)
     @acao = acao
     @campos = campos
@@ -27,16 +29,30 @@ class Autonomia::Guide::CartaoDaCampanha::Conteudo
     escolhido = @campos['template_params']
     return unless escolhido.is_a?(Hash) && escolhido['name'].present?
 
-    preenchido = campos_de(escolhido['processed_params'])
-    [escolhido['name'], escolhido['language'].to_s.downcase, (na_jornada? ? so_do_modelo(preenchido) : preenchido).compact_blank]
+    preenchido = em_partes(escolhido['processed_params'])
+    preenchido = so_do_modelo(preenchido) if na_jornada?
+    [escolhido['name'], escolhido['language'].to_s.downcase, preenchido.merge('buttons' => botoes(preenchido)).compact_blank]
+  end
+
+  # O envio também aceita só os valores do texto, soltos ou em lista (`Whatsapp::TemplateParameterConverterService`).
+  def em_partes(preenchido)
+    return preenchido if preenchido.is_a?(Hash) && preenchido.keys.intersect?(PARTES)
+
+    { 'body' => ::CampaignJourney::TemplatePlaceholders.body_values(preenchido).transform_values(&:to_s) }
+  end
+
+  # Cada botão que leva um valor, e a posição dele: o que não leva é igual para todos, venha ou não no pedido.
+  def botoes(preenchido)
+    parado = ::CampaignJourney::TemplateVariableKeys::STATIC_BUTTON
+    todos = Array.wrap(preenchido['buttons']).each_with_index.reject { |botao, _| campos_de(botao).blank? || botao == parado }
+    na_jornada? ? todos.reject { |_, lugar| variaveis.key?("button.#{lugar}") } : todos
   end
 
   # Na jornada, as variáveis substituem o que veio preenchido no texto, no topo e nos links
   # (`CampaignJourney::TemplateVariableKeys.apply`). O resto é do modelo: o cupom, a foto, a validade.
   def so_do_modelo(preenchido)
     topo = campos_de(preenchido['header']).reject { |campo, _| variaveis.key?("header.#{campo}") }
-    botoes = Array.wrap(preenchido['buttons']).each_with_index.reject { |_, lugar| variaveis.key?("button.#{lugar}") }
-    preenchido.except('body').merge('header' => topo, 'buttons' => botoes)
+    preenchido.except('body').merge('header' => topo)
   end
 
   # O valor de cada variável da jornada, do mesmo jeito venha ele como texto fixo ou como padrão. Ligada a um dado da pessoa,
@@ -56,6 +72,7 @@ class Autonomia::Guide::CartaoDaCampanha::Conteudo
     case ligacao['source']
     when 'fixed' then valor.squish
     when 'contact' then ['field', ::CampaignJourney::VariableBindings::CONTACT_FIELDS[valor]]
+    when 'column' then ['field', "#{::TemplateFields::Catalog::AUDIENCE_PREFIX}#{valor}"]
     else [ligacao['source'], valor]
     end
   end
