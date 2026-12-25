@@ -238,6 +238,9 @@ const emptyLabel = section =>
       t(`CRM_AI_USAGE.EMPTY.${section}`)
     : t('CRM_AI_USAGE.SEM_VALORES.VAZIO');
 const headerDescription = computed(() => {
+  // Com uso antigo sem valor no período, a soma pode ser menor que o gasto real.
+  if (comValores.value && totals.value.sem_valor_count)
+    return t('CRM_AI_USAGE.HEADER.DESCRICAO_PARCIAL');
   if (comValores.value || !payload.value)
     return t('CRM_AI_USAGE.HEADER.DESCRIPTION');
   return podeVerValores.value

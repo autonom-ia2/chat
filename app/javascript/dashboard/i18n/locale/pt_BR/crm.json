@@ -172,6 +172,7 @@
     "HEADER": {
       "TITLE": "Gestão de IA",
       "DESCRIPTION": "Acompanhe quanto a IA custa por recurso, período e usos recentes.",
+      "DESCRICAO_PARCIAL": "Acompanhe quanto a IA custa. O gasto não inclui alguns usos antigos.",
       "LIVE": "ao vivo"
     },
     "PERIOD_LABEL": "Período",
@@ -7354,6 +7355,7 @@
       "IA_CUSTO_AGENTES": "Custo dos agentes de IA: {valor} este mês, cerca de {porConversa} por conversa.",
       "IA_CUSTO_AGENTES_SEM_CONVERSA": "Custo dos agentes de IA: {valor} este mês.",
       "IA_CUSTO_FALTA": "Estimado: o consumo da IA não separa os agentes.",
+      "IA_CUSTO_FALTA_PARCIAL": "Estimado: não inclui alguns usos antigos.",
       "RODAPE": "Contamos só os clientes que entraram no funil.",
       "PLATAFORMA_SEM_VALOR": "Este mês {ia} respondeu {atendeu} conversas e participou de {participou} venda. | Este mês {ia} respondeu {atendeu} conversas e participou de {participou} vendas.",
       "IA_PARTICIPOU_SEM_VALOR": "participou de {n} venda | participou de {n} vendas",

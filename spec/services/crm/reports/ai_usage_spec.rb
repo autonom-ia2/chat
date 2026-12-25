@@ -151,7 +151,8 @@ RSpec.describe Crm::Reports::AiUsage do
     result = payload(account: account)
 
     expect(result[:por_nossa_conta]).to eq(usage_count: 0)
-    expect(result[:totals]).to include(usage_count: 2, paid_count: 1, period_spend: include(cost_usd: 0.02), average_cost: include(cost_usd: 0.02))
+    expect(result[:totals]).to include(usage_count: 2, paid_count: 1, sem_valor_count: 1, period_spend: include(cost_usd: 0.02),
+                                       average_cost: include(cost_usd: 0.02))
     pago, antigo = result.dig(:history, :rows)
     expect(pago[:cost_usd]).to eq(0.02)
     expect(antigo.keys).not_to include(:cost_usd, :cost_brl, :por_nossa_conta)

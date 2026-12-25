@@ -307,6 +307,21 @@ describe('CrmAiUsagePage', () => {
     expect(wrapper.get('tbody tr').text()).toContain('—');
   });
 
+  it('says some older uses are not in the spend only when the period has any', async () => {
+    const textoDoTopo = async totals => {
+      const base = makePayload();
+      const wrapper = await mountPage({
+        ...base,
+        totals: { ...base.totals, ...totals },
+      });
+      return wrapper.get('header').text();
+    };
+
+    const aviso = 'Spending does not include some older uses.';
+    expect(await textoDoTopo({ sem_valor_count: 3 })).toContain(aviso);
+    expect(await textoDoTopo({ sem_valor_count: 0 })).not.toContain(aviso);
+  });
+
   it('measures by uses when nobody knows who paid for any of them, until the first one with a value', async () => {
     const wrapper = await mountPage(
       makePayload({

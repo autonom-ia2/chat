@@ -83,7 +83,7 @@ RSpec.describe Crm::Numeros::Equipe do
     expect(linhas.map { |linha| [linha[:nome], linha.key?(:venda) ? linha[:venda][:valor] : linha[:atende][:resolveu]] })
       .to eq([['Ana', 7200.0], ['Bruno', 2900.0], ['Carla', 1]])
     expect(result[:quemCuidou][:ia]).to include(nome: 'Sofia', atendeu: 1, passou: 1, venda: { participou: 1, valor: 1000.0 },
-                                                custo: { valor: 10.0, porConversa: 10.0, moeda: 'BRL' })
+                                                custo: { valor: 10.0, porConversa: 10.0, moeda: 'BRL', parcial: false })
     expect(result[:quemCuidou][:plataforma]).to eq(ia: 'Sofia', atendeu: 1, participou: 1, valor: 1000.0)
   end
 
@@ -96,7 +96,7 @@ RSpec.describe Crm::Numeros::Equipe do
     expect(equipe[:quemCuidou][:ia][:custo]).to be_nil
 
     Crm::AiUsageEvent.create!(account: account, feature: 'agente_resposta', model: 'gpt-test', cost_estimate: 2.0, chave: 'conta')
-    expect(equipe[:quemCuidou][:ia][:custo]).to eq(valor: 10.0, porConversa: nil, moeda: 'BRL')
+    expect(equipe[:quemCuidou][:ia][:custo]).to eq(valor: 10.0, porConversa: nil, moeda: 'BRL', parcial: true)
   end
 
   it 'o gestor de vendas vê só Vender, sem o custo da IA, e o topo é da equipe' do

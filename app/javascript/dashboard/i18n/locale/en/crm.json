@@ -172,6 +172,7 @@
     "HEADER": {
       "TITLE": "AI Management",
       "DESCRIPTION": "Track how much AI costs by resource, period, and recent usage.",
+      "DESCRICAO_PARCIAL": "Track how much AI costs. Spending does not include some older uses.",
       "LIVE": "live"
     },
     "PERIOD_LABEL": "Period",
@@ -7353,6 +7354,7 @@
       "IA_CUSTO_AGENTES": "AI agents cost: {valor} this month, about {porConversa} per conversation.",
       "IA_CUSTO_AGENTES_SEM_CONVERSA": "AI agents cost: {valor} this month.",
       "IA_CUSTO_FALTA": "Estimate: AI usage is not split by agent.",
+      "IA_CUSTO_FALTA_PARCIAL": "Estimate: does not include some older uses.",
       "RODAPE": "We only count customers who entered the pipeline.",
       "PLATAFORMA_SEM_VALOR": "This month {ia} answered {atendeu} conversations and took part in {participou} sale. | This month {ia} answered {atendeu} conversations and took part in {participou} sales.",
       "IA_PARTICIPOU_SEM_VALOR": "took part in {n} sale | took part in {n} sales",

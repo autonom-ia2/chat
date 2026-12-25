@@ -251,6 +251,18 @@ describe('CrmNumerosEquipe', () => {
     expect(custo).toContain('CUIDOU.IA_CUSTO_AGENTES ');
   });
 
+  it('com uso antigo sem valor no mês, o custo da IA diz que não inclui todos', async () => {
+    const resposta = dados();
+    resposta.quemCuidou.ia = ia({
+      custo: { valor: 52, porConversa: null, moeda: 'BRL', parcial: true },
+    });
+    const wrapper = await montar(resposta);
+
+    const custo = wrapper.find('[data-custo-ia]').text();
+    expect(custo).toContain('CUIDOU.IA_CUSTO_AGENTES_SEM_CONVERSA ');
+    expect(custo).toContain('CUIDOU.IA_CUSTO_FALTA_PARCIAL');
+  });
+
   it('o rótulo do custo diz "custo dos agentes de IA" (en e pt_BR)', () => {
     const cuidou = idioma => idioma.CRM_NUMEROS_V2.CUIDOU;
     const comeca = (idioma, inicio) =>

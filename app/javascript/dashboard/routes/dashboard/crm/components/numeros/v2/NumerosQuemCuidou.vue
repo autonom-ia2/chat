@@ -159,6 +159,10 @@ const ia = computed(() => {
     nome: nomeDaIa.value,
     numeros: numerosDaIa(i),
     custo: i.custo ? custoDaIa(i.custo) : '',
+    // Com uso antigo de que não se sabe quem pagou, o custo não inclui todos.
+    ressalva: t(
+      `${P}.CUIDOU.${i.custo?.parcial ? 'IA_CUSTO_FALTA_PARCIAL' : 'IA_CUSTO_FALTA'}`
+    ),
     destino: props.destinoDe('agente', { item: i }),
     ver: t(`${P}.CUIDOU.${i.agenteId ? 'IA_VER' : 'IA_VER_TODOS'}`),
   };
@@ -264,7 +268,7 @@ const alternar = chave => {
         <span v-if="ia.custo" data-custo-ia class="text-sm text-n-slate-11">
           {{ ia.custo }}
           <span class="text-xs text-n-amber-11">
-            {{ t(`${P}.CUIDOU.IA_CUSTO_FALTA`) }}
+            {{ ia.ressalva }}
           </span>
         </span>
         <span v-if="ia.destino" data-ia-semana class="text-xs text-n-slate-11">

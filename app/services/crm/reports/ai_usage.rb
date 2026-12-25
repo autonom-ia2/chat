@@ -94,6 +94,7 @@ class Crm::Reports::AiUsage < Crm::Reports::BaseReport
     {
       usage_count: count,
       paid_count: paid_count,
+      sem_valor_count: sem_saber_scope.count,
       period_spend: money_payload(spend_usd),
       average_cost: money_payload(paid_count.zero? ? 0 : spend_usd.to_d / paid_count),
       cache_savings: money_payload(savings_usd),

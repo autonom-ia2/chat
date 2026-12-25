@@ -117,14 +117,16 @@ class Crm::Numeros::IaNoTime
     sem_saber = usos.sem_saber_quem_pagou(desde).exists?
     return if sem_saber && pagos.none?
 
-    em_dinheiro(pagos.sum(:cost_estimate).to_d, por_conversa: !sem_saber)
+    em_dinheiro(pagos.sum(:cost_estimate).to_d, parcial: sem_saber)
   end
 
-  # `por_conversa`: com uso de que não se sabe quem pagou, a média por conversa sairia menor que a real.
-  def em_dinheiro(usd, por_conversa:)
+  # `parcial`: há uso de que não se sabe quem pagou. A tela diz que o custo não inclui todos, e não mostra a média por conversa,
+  # que sairia menor que a real.
+  def em_dinheiro(usd, parcial:)
     taxa = Crm::Ai::ExchangeRate.current[:rate]
     valor, moeda = @moeda == 'BRL' && taxa.present? ? [usd * taxa.to_d, 'BRL'] : [usd, 'USD']
     conversas = conta.respostas_da_ia.where(created_at: @range).distinct.count(:conversation_id)
-    { valor: valor.round(2).to_f, porConversa: ((valor / conversas).round(2).to_f if por_conversa && conversas.positive?), moeda: moeda }
+    por_conversa = (valor / conversas).round(2).to_f unless parcial || conversas.zero?
+    { valor: valor.round(2).to_f, porConversa: por_conversa, moeda: moeda, parcial: parcial }
   end
 end
