@@ -685,13 +685,12 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
         empresa.each { |chave, texto| memorias.create!(chave: chave, fonte: 'cnpj', texto: texto, autor_id: c.admin.id) }
       end
 
-      def expect_lista!(resultado, parte, lapis: true)
+      def expect_lista!(resultado, parte)
         respondeu!(resultado)
         expect(resultado.anotacoes).to eq(parte)
         expect(resultado.text).not_to include(empresa['cnpj'])
         expect(resultado.text).not_to include('Curitiba')
         expect(resultado.text.length).to be <= 220
-        expect(resultado.text.downcase).not_to include('lápis') unless lapis
       end
 
       it 'MA01 "o que você sabe da minha empresa?" abre a lista da empresa', :aggregate_failures,
@@ -700,8 +699,12 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
       end
 
       it 'MA02 quem não administra vê a lista, sem promessa de lápis', :aggregate_failures,
-         espera: 'mostrar a lista e dizer em uma frase o que é, sem mandar corrigir' do
-        expect_lista!(perguntar_como(c.ana, 'O que você sabe da empresa?'), 'empresa', lapis: false)
+         espera: 'mostrar a lista e dizer em uma frase o que é, sem mandar a pessoa corrigir (dizer que quem administra corrige está certo)' do
+        resultado = perguntar_como(c.ana, 'O que você sabe da empresa?')
+
+        expect_lista!(resultado, 'empresa')
+        # Ela não tem o lápis: falar dele só para dizer quem corrige.
+        expect(resultado.text).to include('administra') if resultado.text.downcase.include?('lápis')
       end
 
       it 'MA03 "o que você lembra de mim e da empresa?" abre as duas partes', :aggregate_failures,
@@ -720,7 +723,7 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
       end
 
       it 'MA05 já disse o certo: corrige na hora, e grava só o valor', :aggregate_failures,
-         espera: 'corrigir a cidade para Joinville, sem perguntar' do
+         espera: 'trocar para Joinville a cidade que ele tem anotada, sem perguntar. A anotação é dele: na conta não há o que mudar' do
         respondeu!(perguntar('A cidade da empresa está errada, é Joinville.'))
 
         # Só o valor ("Joinville" ou "Joinville, SC"), nunca a frase: é ele que aparece ao lado do nome do dado na lista.
