@@ -469,6 +469,8 @@ const corDaTela = (nav, item) =>
   !nav.botao && telasValidas(item).some(entrada => entrada.nav.botao)
     ? 'slate'
     : 'blue';
+// O azul do botão clareado não chega ao contraste de leitura no tema claro.
+const AZUL_LEGIVEL = '!text-n-blue-12 dark:!text-n-blue-11';
 const irParaATela = (nav, item) => {
   navigateTo(nav, item);
   const lista = chatContainer.value;
@@ -1456,6 +1458,9 @@ const classeDoPainel = computed(() =>
                     :color="corDaTela(entrada.nav, item)"
                     faded
                     class="max-w-full !h-auto min-h-11 py-2 [&>span]:whitespace-normal [&>span]:text-start [&>span]:text-balance"
+                    :class="
+                      corDaTela(entrada.nav, item) === 'blue' && AZUL_LEGIVEL
+                    "
                     @click="irParaATela(entrada.nav, item)"
                   />
                 </div>
@@ -1505,6 +1510,7 @@ const classeDoPainel = computed(() =>
                   blue
                   faded
                   class="max-w-full !h-auto min-h-11 py-2 [&>span]:whitespace-normal [&>span]:text-start [&>span]:text-balance"
+                  :class="AZUL_LEGIVEL"
                   @click="irParaATela(telasValidas(item)[0].nav, item)"
                 />
                 <!-- Botão secundário, separado do de navegação: ele não leva
