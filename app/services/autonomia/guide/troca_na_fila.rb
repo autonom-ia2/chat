@@ -242,8 +242,15 @@ class Autonomia::Guide::TrocaNaFila
     confirmadas.find { |turno| a_mesma_na_caixa?(turno.acao, nova) && !para_outros?(turno, nova) }
   end
 
-  # A antiga só pedia outra hora, e a nova é para outras pessoas: não é a correção dela. Se faltava o público, é.
-  def outra_campanha?(turno, nova) = turno.acao.dig('descricao', 'conserto', 'agora') && para_outros?(turno, nova)
+  # A antiga só pedia outra hora, e a nova é para outras pessoas: não é a correção dela. É, se faltava o público, ou se a pessoa
+  # tocou em "Escolher outra hora". A mesma regra na tela (`consertoRespondido`).
+  def outra_campanha?(turno, nova)
+    conserto = turno.acao.dig('descricao', 'conserto').to_h
+    return false unless conserto['agora'] && para_outros?(turno, nova)
+
+    @turno.conversa.turnos.where('autonomia_guide_turns.id > ?', turno.id).where(pergunta: conserto['pedido']).none?
+  end
+
   def para_outros?(turno, nova) = identidade.de(turno.acao)&.outro_publico?(identidade.de(nova))
 
   def confirmada_agora?(turno) = turno.confirmada_em.present? && turno.confirmada_em > @turno.created_at

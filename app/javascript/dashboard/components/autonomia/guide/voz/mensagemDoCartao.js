@@ -56,6 +56,42 @@ const qualAcao = ({ nome, dados }) => {
   return `${nome} ${dados?.caminho?.id ?? titulo}`;
 };
 
+const emLista = publico => {
+  if (typeof publico !== 'string') return publico;
+  try {
+    return JSON.parse(publico);
+  } catch {
+    return null;
+  }
+};
+
+// As etiquetas, ou a lista importada, da campanha. Sem conhecer todas, não dá para comparar.
+const publicoDe = ({ dados }) => {
+  const corpo = dados?.corpo || {};
+  if (corpo.campaign_import_id)
+    return { tipo: 'lista', ids: [String(corpo.campaign_import_id)] };
+
+  const itens = emLista((corpo.campaign || corpo).audience);
+  const conhecidas =
+    Array.isArray(itens) &&
+    itens.length > 0 &&
+    itens.every(item => item?.type === 'Label' && item.id);
+  return conhecidas
+    ? { tipo: 'etiqueta', ids: itens.map(({ id }) => String(id)) }
+    : null;
+};
+
+// O mesmo nome para outras pessoas é outra campanha: ela pediu as duas. A mesma regra do servidor
+// (`TrocaNaFila#outra_campanha?`).
+const paraOutros = (uma, outra) => {
+  const [de, para] = [publicoDe(uma), publicoDe(outra)];
+  return (
+    de !== null &&
+    de.tipo === para?.tipo &&
+    !de.ids.some(id => para.ids.includes(id))
+  );
+};
+
 // O que os botões do conserto escrevem na conversa: a pergunta, ou cada escolha à vista.
 const pedidosDo = conserto => [
   conserto.pedido,
@@ -76,7 +112,9 @@ export const consertoRespondido = (messages, { id, acao, chegouEm }) => {
     return depois.some(
       outra =>
         pedidos.includes(outra.message.content) ||
-        (outra.acao && qualAcao(outra.acao) === qualAcao(acao))
+        (outra.acao &&
+          qualAcao(outra.acao) === qualAcao(acao) &&
+          !(conserto.agora && paraOutros(acao, outra.acao)))
     );
   // O botão de outro cartão responde ao outro. Pela voz, essa pergunta entra depois que este já apareceu.
   const deOutroCartao = messages
