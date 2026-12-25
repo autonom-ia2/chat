@@ -709,7 +709,10 @@ const MARCA_DO_SECUNDARIO = {
 const conferindoPdf = computed(() => aberto.ocupado.value === 'conferirPdf');
 const azulOcupado = computed(
   () =>
-    (rodape.value.azul === DO_RODAPE.USAR_O_PDF && conferindoPdf.value) ||
+    ([DO_RODAPE.USAR_O_PDF, DO_RODAPE.E_A_APOLICE].includes(
+      rodape.value.azul
+    ) &&
+      conferindoPdf.value) ||
     (rodape.value.azul === DO_RODAPE.VER_PDF && abrindoPdf.value) ||
     (rodape.value.azul === DO_RODAPE.RENOVOU &&
       aberto.ocupado.value === 'renovou') ||

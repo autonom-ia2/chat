@@ -81,6 +81,20 @@ RSpec.describe Carteira::Trazer::Pdfs::Conferir do
       expect(apolice).to have_attributes(coberturas: { 'e_apolice' => {} }, coberturas_do_pdf: apolice.pdf.blob_id)
     end
 
+    # #4222: o leitor aceitou o papel pelo cadastro, que não diz o CPF.
+    it 'o PDF sem CPF de um seguro que já está na carteira entra nele, na mesma ficha; com outro nome, não' do
+      marina = create(:contact, account: account, name: 'Marina Exemplo de Souza')
+      seguro = criar_apolice(marina, seguradora: 'Seguradora Exemplo', numero: 'EX-000777', fim_vigencia: '2027-05-01')
+      sem_cpf = completo.except('segurado_documento', 'segurado_telefone')
+      certo = item(sem_cpf.merge('segurado_nome' => 'MARINA EXEMPLO DE SOUZA'))
+      outro = item(sem_cpf.merge('segurado_nome' => 'Renata Amostra Lima'), posicao: 1)
+
+      expect { trazer! }.not_to change(account.contacts, :count)
+      expect(certo.reload).to have_attributes(estado: 'trazido', apolice: seguro, contact: marina)
+      expect(seguro.reload.pdf).to be_attached
+      expect(outro.reload.estado).to eq('nao_entrou')
+    end
+
     it 'recusa data antes do começo, tipo desconhecido e lote já trazido' do
       lido = item(completo.merge('inicio_vigencia' => '2026-05-01'))
 

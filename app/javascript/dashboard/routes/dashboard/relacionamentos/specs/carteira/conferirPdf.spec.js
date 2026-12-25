@@ -339,6 +339,45 @@ describe('a gaveta', () => {
     expect(conferirPdf).toHaveBeenCalledTimes(1);
   });
 
+  // #4222
+  it('"É a apólice" gira enquanto guarda, avisa, e o "Desfazer" devolve a pergunta', async () => {
+    const emDuvida = {
+      ...SEGURO,
+      pdfParaConferir: {
+        caso: 'nao_e_apolice',
+        versao: 'v9',
+        segurado: null,
+        mudancas: [],
+      },
+    };
+    let responder;
+    const conferirPdf = vi.fn(
+      () =>
+        new Promise(resolve => {
+          responder = resolve;
+        })
+    );
+    const desfazerConferencia = vi.fn().mockResolvedValue(emDuvida);
+    const w = await abrir(emDuvida, { conferirPdf, desfazerConferencia });
+    expect(textoDe(w, `${AVISO} h3`)).toBe('Este PDF é a apólice?');
+
+    await clicar(w, daCarteira('gaveta-acao'));
+    expect(conferirPdf).toHaveBeenCalledWith(7, {
+      usar: 'e_apolice',
+      versao: 'v9',
+    });
+    expect(azul(w).find('.animate-spin').exists()).toBe(true);
+
+    responder(CONFERIDO);
+    await assentar();
+    expect(w.find(AVISO).exists()).toBe(false);
+    expect(avisoVivo(w)).toContain('Certo, é a apólice.');
+
+    await clicar(w, daCarteira('desfazer'));
+    expect(desfazerConferencia).toHaveBeenCalledWith(7, 'v9');
+    expect(textoDe(w, `${AVISO} h3`)).toBe('Este PDF é a apólice?');
+  });
+
   it('fora da fila, o seguro que vence logo usa o PDF pelo aviso, e o foco vai ao título', async () => {
     const conferirPdf = vi
       .fn()

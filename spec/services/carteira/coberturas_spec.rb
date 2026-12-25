@@ -725,6 +725,14 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
 
           expect(lidas).to include('linhas' => [], 'diferente' => include('caso' => 'numero'))
         end
+
+        it 'também quando este seguro está sem número e termina no mesmo dia' do
+          create(:carteira_apolice, account: account, numero: 'EX-2026.001234', numero_chave: 'EX2026001234', fim_vigencia: '2027-11-12')
+          apolice.update!(numero: nil, numero_chave: nil, fim_vigencia: '2027-11-12')
+          dizer_que_e
+
+          expect(lidas).to include('linhas' => [], 'diferente' => include('caso' => 'numero'))
+        end
       end
 
       it 'corrigir o cadastro faz ler de novo sem perder a palavra dela; trocar o PDF a apaga' do

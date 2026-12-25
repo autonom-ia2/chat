@@ -194,7 +194,8 @@ class Carteira::Coberturas::Ler
   end
 
   def mesma_apolice?(lidas, paginas)
-    return true if vale_mesmo_diferente? || (e_a_apolice_do_dono? && !de_outro_seguro?(lidas))
+    return true if vale_mesmo_diferente?
+    return !de_outro_seguro?(lidas) if e_a_apolice_do_dono?
 
     mesmo_fim?(lidas) && (mesmo_numero?(lidas) || (lidas['numero'].blank? && Carteira::Leitor::Ancora.new(paginas).codigo(@apolice.numero).present?))
   end
