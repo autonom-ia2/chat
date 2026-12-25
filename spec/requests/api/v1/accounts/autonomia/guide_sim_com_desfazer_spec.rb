@@ -92,6 +92,21 @@ RSpec.describe 'Guia da Plataforma — o "Sim" do cartão com Desfazer', type: :
     expect(turno.reload.para_tela['acao_execucao']).to include('vencida' => true, 'passos' => [include('frase' => 'Criar a etiqueta vip.')])
   end
 
+  it 'desfeita, continua desfeita depois do prazo; e o que acabou de ser desfeito espera um dia', :aggregate_failures do
+    turno = cartao('POST labels', criar)
+    execucao = Autonomia::Guide::Execucao.find(tocar(turno).dig('execucao', 'id'))
+    chamar("execucoes/#{execucao.id}/desfazer")
+    execucao.update!(expira_em: 1.minute.ago)
+
+    Autonomia::Guide::LimparExecucoesJob.perform_now
+    expect(Autonomia::Guide::Execucao.exists?(execucao.id)).to be(true)
+
+    travel_to(2.days.from_now) { Autonomia::Guide::LimparExecucoesJob.perform_now }
+    expect(Autonomia::Guide::Execucao.exists?(execucao.id)).to be(false)
+    expect(turno.reload.para_tela['acao_execucao']).to include('vencida' => true, 'desfeita_em' => be_present,
+                                                               'relatorio' => include('desfeitas' => 1))
+  end
+
   it 'a memória do Guia sabe que a ideia aceita foi desfeita' do
     feito = tocar(cartao('POST labels', criar))['execucao']
     chamar("execucoes/#{feito['id']}/desfazer")

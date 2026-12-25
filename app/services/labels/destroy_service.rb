@@ -13,12 +13,8 @@ class Labels::DestroyService
     conversation_labels_removed = false
 
     tagged_conversations.find_in_batches do |conversation_batch|
-      break if label_restored?
+      break unless unless_restored { remove_from_conversations(conversation_batch) }
 
-      conversation_batch.each do |conversation|
-        update_conversation_cached_labels(conversation)
-      end
-      delete_label_taggings('Conversation', conversation_batch.map(&:id))
       conversation_labels_removed = true
     end
 
@@ -27,15 +23,31 @@ class Labels::DestroyService
 
   def remove_contact_labels
     contact_label_taggings.in_batches do |tagging_batch|
-      break if label_restored?
-
-      ActsAsTaggableOn::Tagging.where(id: tagging_batch.select(:id)).delete_all
+      break unless unless_restored { ActsAsTaggableOn::Tagging.where(id: tagging_batch.select(:id)).delete_all }
     end
   end
 
-  # The Guide's undo brought this same label back (#4085). A new label with the same title is younger than the deletion.
+  def remove_from_conversations(conversation_batch)
+    conversation_batch.each do |conversation|
+      update_conversation_cached_labels(conversation)
+    end
+    delete_label_taggings('Conversation', conversation_batch.map(&:id))
+  end
+
+  # Returns false, without running the block, when the label came back.
+  def unless_restored
+    Labels::Trava.com(account) do
+      next false if label_restored?
+
+      yield
+      true
+    end
+  end
+
+  # The Guide's undo brought this same label back, untouched (#4085). A new label with the same title, or an older one
+  # renamed to it, changed after the deletion.
   def label_restored?
-    account.labels.exists?(title: label_title, created_at: ..label_deleted_at)
+    account.labels.exists?(title: label_title, created_at: ..label_deleted_at, updated_at: ..label_deleted_at)
   end
 
   def update_conversation_cached_labels(conversation)

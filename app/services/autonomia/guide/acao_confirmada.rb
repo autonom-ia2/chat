@@ -124,10 +124,8 @@ class Autonomia::Guide::AcaoConfirmada
     Desfecho.new(estado: HORA_PASSOU, mensagem: turno.acao.dig('descricao', 'conserto', 'falta'))
   end
 
-  # Recusada antes de abrir a execução: a lista do que o Guia fez não ganha uma linha vazia.
   def executar
     acoes = ::Autonomia::Guide::Acoes.new(account: @account, user: @user, account_user: @account_user)
-    acoes.conferir!(@acao, @dados)
     resultado = passo.executar(acoes, @acao, @dados)
     registrar(resultado)
     return conferir if resultado.incerto
@@ -136,6 +134,8 @@ class Autonomia::Guide::AcaoConfirmada
 
     anotar(::Autonomia::Guide::Turno::ACAO_FEITA, a_caminho || resultado.mensagem)
   rescue ::Autonomia::Guide::Acoes::Recusada => e
+    # Nada rodou: a lista do que o Guia fez não ganha uma linha vazia.
+    passo.esquecer
     anotar(::Autonomia::Guide::Turno::ACAO_FALHOU, e.message)
   end
 
@@ -145,7 +145,7 @@ class Autonomia::Guide::AcaoConfirmada
   def passo = @passo ||= ::Autonomia::Guide::PassoDoSim.new(account: @account, user: @user, turno: turno)
 
   def conferir
-    return dar_por_feita if passo.feito? || (turno && hora.gravada?(@account))
+    return dar_por_feita if ja_gravada?
 
     case conferencia.estado
     when ::Autonomia::Guide::Turno::ACAO_FEITA then dar_por_feita
@@ -158,6 +158,8 @@ class Autonomia::Guide::AcaoConfirmada
     else sem_certeza
     end
   end
+
+  def ja_gravada? = (turno && hora.gravada?(@account)) || (!conferencia.de_mensagem? && passo.feito?)
 
   def dar_por_feita
     passo.dar_por_feito

@@ -143,6 +143,25 @@ RSpec.describe Autonomia::Guide::Acoes do
       expect(webhook).to include(detalhe: "#{I18n.t('autonomia.guide.fields.url')}: https://a.example", ajustes: 1)
     end
 
+    it 'não esconde sim, não e número porque a frase tem a mesma palavra' do
+      pedido = { caminho: { id: create(:contact, account: conta).id }, descricao: 'Bloquear quem não responde.', corpo: { blocked: false } }
+
+      expect(para(admin).descrever('PATCH contacts/:id', pedido)[:detalhe])
+        .to include("#{I18n.t('autonomia.guide.fields.blocked')}: #{I18n.t('autonomia.guide.values.no')}")
+    end
+
+    # O atendente fora da caixa não lê o nome dela no cartão.
+    it 'só dá o nome do que a pessoa vê', :aggregate_failures do
+      caixa = create(:inbox, account: conta, name: 'Diretoria')
+      atendente = create(:user, account: conta, role: :agent)
+      nome = ->(quem) { Autonomia::Guide::NomeDoRegistro.new(conta, conta.account_users.find_by(user: quem)).de(Inbox, caixa.id) }
+
+      expect(nome.call(admin)).to eq('Diretoria')
+      expect(nome.call(atendente)).to be_nil
+      create(:inbox_member, inbox: caixa, user: atendente)
+      expect(nome.call(atendente)).to eq('Diretoria')
+    end
+
     # O nome vem do banco: "vip" embaixo de "Apagar a etiqueta vip-ouro." mostra que o registro é outro.
     it 'mostra o nome que a frase não traz inteiro' do
       vip = create(:label, account: conta, title: 'vip')

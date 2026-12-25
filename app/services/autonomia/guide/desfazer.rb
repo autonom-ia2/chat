@@ -57,6 +57,7 @@ class Autonomia::Guide::Desfazer
     ActiveRecord::Base.transaction do
       voltar_tudo(@execucao.mudancas.reorder(ordem: :desc).to_a)
       @execucao.update!(desfeita_em: Time.current, desfeita_por: @user, relatorio_desfazer: @relatorio)
+      ::Autonomia::Guide::PassoDoSim.desfeito(@execucao)
     end
   end
 
