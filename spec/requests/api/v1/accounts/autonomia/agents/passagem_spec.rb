@@ -447,6 +447,14 @@ RSpec.describe 'Autonomia passagem', type: :request do
         expect(recebe_em(funil)).to eq([[true, ana.id]] * 3)
       end
 
+      it 'com a regra da entrada sem dizer se está ligada, também' do
+        funil = funil!(whatsapp, handoff: { 'enabled' => true })
+        etapas!(funil, { 'trigger' => 'Só aqui' }, nil)
+
+        expect(escolher(user_id: ana.id)['passa']).to be(true)
+        expect(recebe_em(funil)).to eq([[true, ana.id]] * 2)
+      end
+
       it 'com a IA do funil desligada, também: ninguém recebia em etapa nenhuma' do
         funil = funil!(whatsapp, handoff: { 'enabled' => true })
         etapas!(funil, nil, desligada, nil)
@@ -470,9 +478,8 @@ RSpec.describe 'Autonomia passagem', type: :request do
         funil = funil!(whatsapp, handoff: { 'enabled' => true })
         etapas!(funil, nil, desligada, nil)
 
-        escolher(user_id: ana.id)
-
-        expect(recebe_em(funil).map(&:first)).to eq([true, false, true])
+        expect(escolher(user_id: ana.id)['quem']).to include('id' => ana.id)
+        expect(recebe_em(funil)).to match([[true, ana.id], [false, anything], [true, ana.id]])
       end
     end
 

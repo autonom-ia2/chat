@@ -128,7 +128,7 @@ class Crm::Entrega::EscolherQuemRecebe
   # todas assim a cada Salvar, sem ninguém pedir. Se a passagem já valia, a desligada é uma exceção da conta, e fica.
   def nas_etapas(funil, entrada)
     com_regra = funil.stages.select { |etapa| etapa.metadata.to_h['ai_handoff'].present? }
-    ligadas, desligadas = com_regra.partition { |etapa| Crm::Ai::Config.handoff_settings(etapa, funil)[:enabled] }
+    ligadas, desligadas = com_regra.partition { |etapa| Crm::Ai::Config::BOOLEAN.cast(etapa.metadata['ai_handoff']['enabled']) }
     desligadas = [] if ja_valia?(funil, entrada)
 
     ligadas.select { |etapa| etapa == entrada }.to_h { |etapa| [etapa.id.to_s, destino] }
