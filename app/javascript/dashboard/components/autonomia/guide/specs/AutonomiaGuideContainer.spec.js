@@ -912,6 +912,49 @@ describe('AutonomiaGuideContainer', () => {
         ).toBeTruthy();
       });
 
+      it('a parada cuja hora passou no toque pergunta como as outras, também depois do "Não"', async () => {
+        useAutonomiaGuideStore().addAssistantMessage({
+          content: 'Confira.',
+          acao: { ...CAMPANHA, ja_foi: true },
+          pedidoId: 'p3',
+        });
+        AutonomiaGuideAPI.executarAcao.mockRejectedValueOnce({
+          response: {
+            status: 422,
+            data: {
+              acao_estado: 'hora_passou',
+              error: conserto.falta,
+              descricao: { frase: 'Mandar às 10h.', conserto },
+            },
+          },
+        });
+        AutonomiaGuideAPI.recusarAcao.mockResolvedValue({});
+        wrapper = mountGuide();
+        await flushPromises();
+        const relogio = depois();
+        await findByLabel(
+          wrapper,
+          'AUTONOMIA_GUIDE.ACTION.CONFIRM_BOTH'
+        ).trigger('click');
+        await flushPromises();
+        relogio.mockRestore();
+        expect(findByLabel(wrapper, conserto.rotulo)).toBeTruthy();
+
+        const maisTarde = vi
+          .spyOn(Date, 'now')
+          .mockReturnValue(Date.now() + 5000);
+        await findByLabel(wrapper, conserto.nao).trigger('click');
+        await flushPromises();
+        maisTarde.mockRestore();
+
+        expect(cartoes()[0].text()).toContain(
+          'AUTONOMIA_GUIDE.ACTION.CANCELLED'
+        );
+        expect(cartoes()[0].text()).not.toContain(
+          'AUTONOMIA_GUIDE.ACTION.ALREADY_SENT'
+        );
+      });
+
       it('parada e ainda falta algo: diz por que parou, sem pergunta nem botão', async () => {
         useAutonomiaGuideStore().addAssistantMessage({
           content: 'Confira.',

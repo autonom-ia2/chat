@@ -791,7 +791,8 @@ const semACorrigida = () =>
 const atualizarDescricao = (id, descricao) => {
   const registro = state.messages.find(m => m.id === id);
   if (!registro) return;
-  registro.acao = { ...registro.acao, descricao };
+  // #4212 — a que chegou parada já teve o toque dela: agora pergunta como as outras.
+  registro.acao = { ...registro.acao, descricao, ja_foi: false };
   registro.trocouEm = Date.now();
 };
 

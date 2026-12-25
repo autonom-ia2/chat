@@ -134,8 +134,9 @@ class Autonomia::Guide::AcaoConfirmada
   def hora = ::Autonomia::Guide::CartaoDaCampanha::HoraMarcada.new(turno.acao)
 
   # Fica no turno, à espera do toque: a conversa reaberta já mostra a pergunta nova, mesmo depois de um "Não".
+  # Na que chegou parada, este toque já respondeu ao aviso (`TrocaNaFila::JA_FOI`): agora ela pergunta como as outras.
   def perguntar_a_hora
-    turno.update!(acao: hora.com_a_pergunta, acao_estado: nil, acao_resultado: nil)
+    turno.update!(acao: hora.com_a_pergunta.except(::Autonomia::Guide::TrocaNaFila::JA_FOI), acao_estado: nil, acao_resultado: nil)
     Desfecho.new(estado: HORA_PASSOU, mensagem: turno.acao.dig('descricao', 'conserto', 'falta'))
   end
 
