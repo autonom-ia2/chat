@@ -16,10 +16,11 @@ RSpec.describe 'Primeiros passos: o primeiro dia do colega', type: :request do
     response.parsed_body if response.successful?
   end
 
-  def chega(nome: 'Marcos', espera: 1.hour)
+  def chega(nome: 'Marcos', espera: 1.hour, escreveu: Time.current)
     contato = create(:contact, account: account, name: nome)
     conversa = create(:conversation, account: account, inbox: inbox, contact: contato)
-    create(:message, account: account, inbox: inbox, conversation: conversa, message_type: :incoming, content: 'Tem pneu para Onix?', sender: contato)
+    create(:message, account: account, inbox: inbox, conversation: conversa, message_type: :incoming, content: 'Tem pneu para Onix?',
+                     sender: contato, created_at: escreveu)
     conversa.update_columns(waiting_since: espera.ago) # rubocop:disable Rails/SkipsModelValidations
     conversa
   end
@@ -80,12 +81,20 @@ RSpec.describe 'Primeiros passos: o primeiro dia do colega', type: :request do
       expect(olhar['conversa']).to include('nome' => 'Marcos')
     end
 
-    it 'muitas antigas que não aceitam mais resposta não escondem a recente' do
-      stub_const('Onboarding::PrimeiroDia::OLHADAS', 2)
-      Array.new(4) { |i| chega(nome: 'Rita', espera: (5.days - i.hours)) }
-      marcos = chega
-      allow_any_instance_of(Conversation).to receive(:can_reply?) { |conversa| conversa == marcos } # rubocop:disable RSpec/AnyInstance
-      expect(olhar['conversa']).to include('nome' => 'Marcos')
+    describe 'num canal que só aceita resposta por 24 horas' do
+      let(:inbox) { create(:channel_api, account: account, additional_attributes: { 'agent_reply_time_window' => '24' }).inbox }
+
+      it 'deixa de fora a que não aceita mais resposta' do
+        chega(espera: 30.hours, escreveu: 30.hours.ago)
+        expect(olhar).to include('situacao' => 'em_dia')
+      end
+
+      it 'muitas antigas que não aceitam mais resposta não escondem a recente' do
+        stub_const('Onboarding::PrimeiroDia::OLHADAS', 2)
+        4.times { |i| chega(nome: 'Rita', espera: (5.days - i.hours), escreveu: 4.days.ago) }
+        chega
+        expect(olhar['conversa']).to include('nome' => 'Marcos')
+      end
     end
 
     it 'o agente não respondeu: o cliente é dela' do
@@ -103,12 +112,8 @@ RSpec.describe 'Primeiros passos: o primeiro dia do colega', type: :request do
       travel_to(10.minutes.from_now) { expect(olhar['conversa']).to include('nome' => 'Marcos') }
     end
 
-    it 'deixa de fora a que não aceita mais resposta e a que o agente vai responder' do
+    it 'deixa de fora a que o agente vai responder' do
       chega(espera: 1.minute)
-      allow_any_instance_of(Conversation).to receive(:can_reply?).and_return(false) # rubocop:disable RSpec/AnyInstance
-      expect(olhar).to include('situacao' => 'em_dia')
-
-      allow_any_instance_of(Conversation).to receive(:can_reply?).and_return(true) # rubocop:disable RSpec/AnyInstance
       allow(Autonomia::Agents::Operate).to receive(:eligible_agent_inbox).and_return(instance_double(Autonomia::Agents::AgentInbox))
       expect(olhar).to include('situacao' => 'em_dia')
     end
