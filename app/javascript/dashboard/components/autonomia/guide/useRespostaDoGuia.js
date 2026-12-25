@@ -265,6 +265,11 @@ export function useRespostaDoGuia({
     // Aí não tem "Tentar de novo": o que ele fez está no cartão, com o desfazer,
     // e o aviso diz que fez — em vez de convidar a pedir outra vez.
     const execucao = data.execucao || null;
+    // #4085 — os cartões de antes que esta resposta já atendeu.
+    store.pararDePerguntar([
+      ...(data.cartoes_respondidos || []),
+      ...(data.acao?.no_lugar_de || []),
+    ]);
     // A tarefa longa que o turno planejou (#936) e a revisão de conversas que ele
     // começou (#3158, B8b) também contam: repetir faria outra, e a revisão é paga.
     const tarefa = data.tarefa || null;

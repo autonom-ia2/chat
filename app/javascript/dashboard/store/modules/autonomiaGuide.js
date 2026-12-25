@@ -155,29 +155,6 @@ const paraLista = (lista, unico) => {
   return unico ? [unico] : [];
 };
 
-// #4212 — a mesma ação voltou corrigida: ela toma o lugar da antiga e já traz as que
-// esperavam atrás dela. A pessoa não disse "Não": o cartão antigo só deixa de perguntar.
-const substituir = m => {
-  m.acaoSubstituida = true;
-  if (m.acao.fila)
-    m.acao = { ...m.acao, fila: { ...m.acao.fila, proximas: [] } };
-  if (m.acaoEstado === 'aguardando') m.acaoEstado = 'cancelada';
-};
-
-// A que esperava atrás de um cartão que continua sai só da fila dele.
-const tirarAsTrocadas = acao => {
-  const saiu = pedidoId => acao?.no_lugar_de?.includes(pedidoId);
-  state.messages
-    .filter(m => m.acao)
-    .forEach(m => {
-      if (saiu(m.pedidoId)) substituir(m);
-      const proximas = m.acao.fila?.proximas || [];
-      const ficam = proximas.filter(({ pedido_id: id }) => !saiu(id));
-      if (ficam.length < proximas.length)
-        m.acao = { ...m.acao, fila: { ...m.acao.fila, proximas: ficam } };
-    });
-};
-
 // Onde a resposta entra na conversa. -> ela, já na tela.
 const colocar = (record, depoisDe, antesDosPedidos) => {
   // #4085 — a próxima ação da fila entra logo abaixo da que foi respondida.
@@ -233,10 +210,7 @@ const addAssistantMessage = ({
     navigations: paraLista(navigations, navigation),
     // Ação proposta: fica aguardando confirmação e guarda o desfecho depois.
     acao,
-    // `ja_foi`: a antiga foi confirmada enquanto o Guia corrigia esta. Ela não pergunta.
-    acaoEstado: acao
-      ? acaoEstado || (acao.ja_foi ? 'cancelada' : 'aguardando')
-      : null,
+    acaoEstado: acao ? acaoEstado || 'aguardando' : null,
     acaoResultado,
     // Os artigos da Central que o Guia leu, na ordem de leitura (#617, #636):
     // o link "Ler" de cada um abre o artigo completo dele.
@@ -267,23 +241,7 @@ const addAssistantMessage = ({
     antesDosPedidos: antesDosPedidos || [],
   };
   nextId += 1;
-  tirarAsTrocadas(acao);
-  // #4085 — a que chegou parada não pergunta: a de trás aparece junto, sem esperar
-  // por uma resposta que não vem.
-  const atras = acao?.ja_foi ? acao.fila?.proximas || [] : [];
-  if (atras.length)
-    record.acao = { ...acao, fila: { ...acao.fila, proximas: [] } };
-  const naTela = colocar(record, depoisDe, antesDosPedidos);
-  if (atras.length) {
-    const [{ pedido_id: pedidoDela, ...dela }, ...proximas] = atras;
-    addAssistantMessage({
-      content: '',
-      acao: { ...dela, fila: { ...dela.fila, proximas } },
-      pedidoId: pedidoDela,
-      depoisDe: record.id,
-    });
-  }
-  return naTela;
+  return colocar(record, depoisDe, antesDosPedidos);
 };
 
 // A mensagem que a pessoa mandou enquanto o Guia trabalhava ganha o pedido
@@ -786,40 +744,29 @@ const marcarAcao = (id, estado, resultado = null, tela = null) => {
   return true;
 };
 
-// #4212 — o toque chegou depois de a ação voltar corrigida em outro cartão: nada foi
-// feito. Sem o cartão novo nesta tela, quem a mostra busca a conversa (`semACorrigida`).
-// Em outra conversa (#4085), o cartão diz isso e leva até ela.
-const marcarCorrigida = (id, conversaId = null, ondeVer = null) => {
-  const registro = state.messages.find(m => m.id === id);
-  if (!registro) return false;
-  registro.acaoEstado = 'cancelada';
-  registro.acaoConferindo = false;
-  if (conversaId !== state.conversaId)
-    registro.acao = {
-      ...registro.acao,
-      mudou: { conversa_id: conversaId, onde_ver: ondeVer },
-    };
-  substituir(registro);
-  return true;
+// #4085 — a pessoa respondeu escrevendo ou falando: o Guia já fez o que o cartão pedia,
+// ou trouxe outro no lugar. Ela não disse "Não": o cartão só deixa de perguntar, e a
+// próxima da fila aparece. A que ainda esperava a vez sai da fila.
+const pararDePerguntar = pedidos => {
+  const respondida = pedidoId => pedidos.includes(pedidoId);
+  const comAcao = state.messages.filter(m => m.acao);
+  comAcao.forEach(m => {
+    const { fila } = m.acao;
+    const proximas = fila?.proximas?.filter(p => !respondida(p.pedido_id));
+    if (proximas) m.acao = { ...m.acao, fila: { ...fila, proximas } };
+    if (!respondida(m.pedidoId)) return;
+    m.acao = { ...m.acao, respondida: true };
+    if (m.acaoEstado === 'aguardando') m.acaoEstado = 'cancelada';
+  });
+  comAcao.filter(m => respondida(m.pedidoId)).forEach(umaPorVez);
 };
-
-const semACorrigida = () =>
-  state.messages.some(
-    m =>
-      m.acaoSubstituida &&
-      !m.acao.mudou &&
-      !state.messages.some(outra =>
-        outra.acao?.no_lugar_de?.includes(m.pedidoId)
-      )
-  );
 
 // #4085 — a hora marcada passou: o servidor devolve o que o cartão mostra agora.
 // Os botões trocam de lugar, e o segundo toque de um toque duplo não vale.
 const atualizarDescricao = (id, descricao) => {
   const registro = state.messages.find(m => m.id === id);
   if (!registro) return;
-  // #4212 — a que chegou parada já teve o toque dela: agora pergunta como as outras.
-  registro.acao = { ...registro.acao, descricao, ja_foi: false };
+  registro.acao = { ...registro.acao, descricao };
   registro.trocouEm = Date.now();
 };
 
@@ -877,8 +824,7 @@ export const useAutonomiaGuideStore = () => ({
   textoDosPedidos,
   perguntaPendente,
   marcarAcao,
-  marcarCorrigida,
-  semACorrigida,
+  pararDePerguntar,
   atualizarDescricao,
   conferindoAcao,
   atualizarExecucao,

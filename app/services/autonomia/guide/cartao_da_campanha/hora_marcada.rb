@@ -38,8 +38,7 @@ class Autonomia::Guide::CartaoDaCampanha::HoraMarcada
   def gravada?(account)
     return false unless mandou_agora?
 
-    listas = ::Autonomia::Guide::CartaoDaCampanha::OndeEsta.new(account, @acao).listas
-    listas.any? { |lista| lista.exists?(scheduled_at: Time.zone.parse(@marcada['mandada_as'])) }
+    listas(account).any? { |lista| lista.exists?(scheduled_at: Time.zone.parse(@marcada['mandada_as'])) }
   end
 
   # O disparo das campanhas roda a cada 5 minutos, em todos os canais (`config/schedule.yml`). O que vale é o horário
@@ -59,6 +58,21 @@ class Autonomia::Guide::CartaoDaCampanha::HoraMarcada
   private
 
   def com(descricao) = @acao.merge('descricao' => descricao)
+
+  # Onde a campanha deste pedido está: a que ele muda, manda ou agenda, ou a nova com o mesmo nome, na mesma caixa.
+  def listas(account)
+    id = @acao.dig('dados', 'caminho', 'id')
+    if @acao['nome'].include?(' email_campaigns/')
+      return [::EmailCampaign.where.not(status: %i[canceled failed]).where(account_id: account.id, id: id)]
+    end
+    return [account.campaigns.where(display_id: id)] if id
+
+    corpo = @acao.dig('dados', 'corpo').to_h
+    corpo = corpo['campaign'] if corpo['campaign'].is_a?(Hash)
+    nome = corpo['title'].to_s
+    [account.campaigns, account.whatsapp_api_campaigns.where.not(status: %i[cancelled failed])]
+      .map { |lista| lista.where(title: [nome, nome.strip], inbox_id: corpo['inbox_id']) }
+  end
 
   def no_horario(account, disparo)
     fuso = ::Crm::Timezone::Resolver.new(account: account).zone_or_default

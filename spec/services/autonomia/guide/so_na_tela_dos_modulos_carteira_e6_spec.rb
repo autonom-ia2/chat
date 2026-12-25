@@ -11,17 +11,17 @@ RSpec.describe Autonomia::Guide::SoNaTelaDosModulos do
   end
 
   {
-    Carteira::DeFora::SO_NA_TELA_DO_GUIA => {
+    Carteira::DeFora::SO_NA_TELA_DOS_APPS => {
       frase: 'seguro_de_fora',
       acoes: ['POST relacionamentos/pessoas/:id/seguros_de_fora/leitura', 'GET relacionamentos/pessoas/:id/seguros_de_fora/leitura/:leitura_id',
               'POST relacionamentos/pessoas/:id/seguros_de_fora', 'DELETE relacionamentos/seguros/:id']
     },
-    Carteira::Palavras::SO_NA_TELA_DO_GUIA => {
+    Carteira::Palavras::SO_NA_TELA_DOS_APPS => {
       frase: 'seguro_palavras',
       acoes: ['POST relacionamentos/seguros/:id/palavras/escrever', 'POST relacionamentos/seguros/:id/palavras/enviar']
     },
     # #4145: o link com os seguros do cliente.
-    Carteira::MeusSeguros::SO_NA_TELA_DO_GUIA => {
+    Carteira::MeusSeguros::SO_NA_TELA_DOS_APPS => {
       frase: 'meus_seguros',
       acoes: ['POST relacionamentos/pessoas/:id/meus_seguros', 'DELETE relacionamentos/pessoas/:id/meus_seguros']
     }

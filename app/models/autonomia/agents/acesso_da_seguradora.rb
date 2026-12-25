@@ -35,10 +35,9 @@ class Autonomia::Agents::AcessoDaSeguradora < ApplicationRecord
   ESTADOS = %w[nao_conferido ok recusado].freeze
   PONTOS_DA_DICA = '•••'.freeze
   LOGIN_CURTO = 4
-  # O Guia nunca grava o login: a senha digitada na conversa ficaria no histórico e nos registros dela. Só na tela
-  # (`Guide::Acoes::SO_NA_TELA`); ler o estado (`payload_publico`) segue aberto. A comissão (#3273, PATCH) também só na
-  # tela: é financeiro, e o administrador a troca na página do agente. A rota é só PATCH (sem PUT), então uma linha basta.
-  SO_NA_TELA_DO_GUIA = {
+  # Um app conectado não grava o login nem troca a comissão (#3273, PATCH); ler o estado (`payload_publico`) segue aberto. No
+  # Guia, a senha é digitada pela pessoa na tela (`Guide::ExigeAMao`): na conversa, ela ficaria no histórico.
+  SO_NA_TELA_DOS_APPS = {
     'POST autonomia/agents/:agent_id/acesso_da_seguradora' => 'acesso_da_seguradora',
     'PATCH autonomia/agents/:agent_id/acesso_da_seguradora' => 'comissao_do_contratado'
   }.freeze

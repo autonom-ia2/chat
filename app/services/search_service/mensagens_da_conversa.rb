@@ -14,9 +14,8 @@ class SearchService::MensagensDaConversa
   # Conversa enorme (grupo com centenas de milhares de mensagens) e palavra rara: o teto da busca da lista, para não
   # prender o servidor. Estourou, `pagina` devolve nil e a tela oferece "Tentar de novo".
   TEMPO_MAXIMO = SearchService::BuscaDaLista::TEMPO_MAXIMO
-  # Fora do Guia (`Guide::Acoes::FORA_DO_GUIA`): ele já acha mensagem pela busca da lista (`busca_da_lista`), e o
-  # catálogo de leitura vai inteiro em toda pergunta, já perto do teto: uma rota a mais empurra a memória dele para fora.
-  FORA_DO_GUIA = ['GET conversations/:conversation_id/busca'].freeze
+  # Fora dos apps conectados (`Guide::SoNaTelaDosModulos`): eles já acham mensagem pela busca da lista (`busca_da_lista`).
+  FORA_DOS_APPS = ['GET conversations/:conversation_id/busca'].freeze
   # #3637: o que se falou na ligação ligada à mensagem (a linha da ligação WAHA, ou a mensagem de voz do Twilio e do
   # WhatsApp oficial). As falas da ligação WAHA (as guardadas e, da agente de IA, as ao vivo) só com o texto de cada
   # fala: a `transcript` dela traz "Cliente:" e "Atendente:" em toda linha, e "cliente" acharia toda ligação. As outras

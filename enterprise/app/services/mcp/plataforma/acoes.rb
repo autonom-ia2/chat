@@ -9,6 +9,19 @@ class Mcp::Plataforma::Acoes < Autonomia::Guide::Acoes
     super(**)
   end
 
+  # #4085: the Guide does for the person everything they can do. The connected apps keep their own limits until Rodrigo decides
+  # the MCP: what only the screen does, and asking first for anything the undo journal does not reach.
+  def self.lista_so_na_tela = Autonomia::Guide::SoNaTelaDosModulos::ACOES
+
+  def self.textos_da_tela = 'only_on_screen'
+
+  def self.fora_do_catalogo?(acao) = super || Autonomia::Guide::SoNaTelaDosModulos::FORA_DOS_APPS.include?(acao.to_s)
+
+  # Also by what the body does: turning on something that acts by itself, changing a credential.
+  def desfazivel?(acao, dados = nil)
+    super && !Autonomia::Guide::PeloQueFaz.sem_volta?(@account, acao.to_s, dados, dados && conferencia(acao, dados))
+  end
+
   private
 
   def trilha = { 'app' => @app_name }

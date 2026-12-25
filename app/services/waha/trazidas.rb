@@ -15,7 +15,7 @@ module Waha::Trazidas
   ASSENTAR = 10.minutes
   # Por quanto tempo a tela mostra o resultado: quem pediu na sexta ainda o vê na segunda.
   RESULTADO = 3.days
-  # Fora do Guia (`Guide::Acoes::FORA_DO_GUIA`): as duas do conector não são ação de ninguém, e as da tela ficam
+  # Fora do Guia (`Guide::Acoes::ENCANAMENTO`): as duas do conector não são ação de ninguém, e as da tela ficam
   # escondidas até um motor declarar a função.
   FORA_DO_GUIA = ['GET waha_inboxes/:inbox_id/trazida', 'POST waha_inboxes/:inbox_id/trazida',
                   'POST waha_inboxes/:inbox_id/trazida/continuar', 'POST waha_inboxes/:inbox_id/trazidas/:id/mensagens',

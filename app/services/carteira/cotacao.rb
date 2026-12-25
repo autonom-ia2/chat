@@ -22,8 +22,8 @@ module Carteira::Cotacao
   NADA_MUDOU = 'nada_mudou'.freeze
   MUDOU = 'mudou'.freeze
   RESPOSTAS = { 'renovacao_nada_mudou' => NADA_MUDOU, 'renovacao_mudou' => MUDOU }.freeze
-  # O Guia não manda a proposta ao cliente por ninguém: só o clique na tela.
-  SO_NA_TELA_DO_GUIA = { 'POST relacionamentos/seguros/:id/enviar_proposta' => 'seguro_proposta' }.freeze
+  # Um app conectado não manda a proposta ao cliente.
+  SO_NA_TELA_DOS_APPS = { 'POST relacionamentos/seguros/:id/enviar_proposta' => 'seguro_proposta' }.freeze
 
   module_function
 

@@ -66,7 +66,8 @@ class Mcp::Tools::Base < MCP::Tool
 
     # The Guide's engine for the platform_* tools (#3106): reads and actions go through the endpoint the screen calls.
     def consulta
-      Autonomia::Guide::Consulta.new(account: Current.account, user: Current.user, account_user: Current.account_user)
+      Autonomia::Guide::Consulta.new(account: Current.account, user: Current.user, account_user: Current.account_user,
+                                     acoes: Mcp::Plataforma::Acoes)
     end
 
     def contexto

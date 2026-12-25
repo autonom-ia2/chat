@@ -759,6 +759,54 @@ describe('autonomiaGuide store — conversa guardada', () => {
       }
     );
 
+    // #4085 — a pessoa respondeu escrevendo ou falando.
+    it('a respondida na conversa para de perguntar, e a próxima entra', () => {
+      store.addAssistantMessage({
+        content: 'Confira.',
+        acao: acao(1, proximas),
+        pedidoId: 'p1',
+      });
+
+      store.pararDePerguntar(['p1']);
+
+      expect(store.messages[0].acao.respondida).toBe(true);
+      expect(naTela()).toEqual([
+        ['p1', 'ação 1', 'cancelada'],
+        ['p2', 'ação 2', 'aguardando'],
+      ]);
+      expect(store.messages[1].acao.respondida).toBeUndefined();
+    });
+
+    it('a que ainda esperava a vez sai da fila, e a da vez continua', () => {
+      store.addAssistantMessage({
+        content: 'Confira.',
+        acao: acao(1, proximas),
+        pedidoId: 'p1',
+      });
+
+      store.pararDePerguntar(['p2']);
+      expect(naTela()).toEqual([['p1', 'ação 1', 'aguardando']]);
+
+      store.marcarAcao(store.messages[0].id, 'feita');
+      expect(naTela().at(-1)).toEqual(['p3', 'ação 3', 'aguardando']);
+    });
+
+    it('respondida com o toque a caminho: vale o desfecho do toque', () => {
+      store.addAssistantMessage({
+        content: 'Confira.',
+        acao: acao(1, proximas),
+        pedidoId: 'p1',
+      });
+      const [primeira] = store.messages;
+      store.marcarAcao(primeira.id, 'executando');
+
+      store.pararDePerguntar(['p1']);
+      expect(naTela()).toEqual([['p1', 'ação 1', 'executando']]);
+
+      store.marcarAcao(primeira.id, 'cancelada');
+      expect(naTela().at(-1)).toEqual(['p2', 'ação 2', 'aguardando']);
+    });
+
     it.each(['executando', 'aguardando'])('%s não chama a próxima', estado => {
       store.addAssistantMessage({
         content: 'Confira.',
