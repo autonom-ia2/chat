@@ -320,6 +320,25 @@ en:
             rotulo: 'Say who gets it'
             pedido: 'I want to say who gets this campaign. Which audiences and labels can I use?'
             mesmo_assim: 'Schedule it anyway'
+          caixa:
+            falta: 'You still need to choose which number sends it.'
+            rotulo: 'Choose the number'
+            pedido: 'I want to choose which number sends this campaign. Which ones can I use?'
+            qual: 'Which number sends the campaign?'
+            este: 'I want this campaign to go out from the number %{numero}.'
+            com_final: '%{nome}, ending in %{final}'
+          conectar:
+            falta: 'You still need to connect a number that can send campaigns.'
+            rotulo: 'Connect a number'
+            pedido: 'I want to connect a number to send this campaign.'
+          acesso:
+            falta: 'You do not have access to the number that sends campaigns yet.'
+            rotulo: 'See who can give access'
+            pedido: 'I need access to the number that sends campaigns. Who can give it to me?'
+          desligado:
+            falta: 'Campaigns from this number are not turned on in your account yet. Our team turns them on.'
+            rotulo: 'See how to ask'
+            pedido: 'I want to ask the platform team to turn on campaigns from this number in my account. How do I ask?'
           mensagem:
             rotulo: 'Complete the message'
             pedido: 'I want to complete the message of this campaign. Ask me only for what is missing.'
@@ -351,6 +370,14 @@ en:
           escolhida: 'The others get version %{versao}, which was already chosen.'
         todos: '%{pessoas}, out of all your contacts'
         menos: 'except whoever has the label %{nomes}'
+        sem_conta:
+          linha: '%{quem} (could not count them right now)'
+          todos: 'all your contacts'
+          etiquetas:
+            one: 'the people with the label %{nomes}'
+            other: 'the people with the labels %{nomes}'
+          lista: 'the people on the list of this campaign'
+          faltam: 'the people who have not received it yet'
         publico: '%{pessoas} from the audience %{nome}'
         ate_pessoas:
           one: 'up to 1 person'

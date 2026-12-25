@@ -83,6 +83,13 @@ RSpec.describe 'Campaign journey WhatsApp API campaigns (#999)', :aggregate_fail
     expect(Message.where(inbox: inbox).outgoing.pluck(:content)).to contain_exactly('Olá Ana, da sua empresa', 'Olá Bia, da sua empresa')
   end
 
+  it 'takes the text from `message` when there is no `message_body` (#4085)' do
+    create_campaign(message_body: nil, message: 'Olá {{contact.first_name}}')
+
+    expect(response).to have_http_status(:ok)
+    expect(WhatsappApiCampaign.find(response.parsed_body['id']).message_body).to eq('Olá {{contact.first_name}}')
+  end
+
   it 'keeps a message without the company token untouched and leaves contacts outside the audience out' do
     account.contacts.create!(name: 'Fora do Público', phone_number: '+5531987654321')
 

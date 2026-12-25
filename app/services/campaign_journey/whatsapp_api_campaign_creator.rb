@@ -73,10 +73,11 @@ class CampaignJourney::WhatsappApiCampaignCreator < WhatsappApiCampaigns::Creato
     @column_keys ||= CampaignJourney::AudienceColumns.key_map(@campaign_import).keys
   end
 
+  # `message`, the name the other channels use, is the text when there is no `message_body` (#4085).
   # Same check as the engine, plus: a {{publico.<key>}} that is not a column of the audience is
   # refused with unknown_audience_column.
   def selected_body(template)
-    body = template&.body.presence || permitted[:message_body].to_s
+    body = template&.body.presence || permitted[:message_body].presence || permitted[:message].to_s
     conferir_campos!(body)
     body
   end
@@ -136,7 +137,8 @@ class CampaignJourney::WhatsappApiCampaignCreator < WhatsappApiCampaigns::Creato
   end
 
   def permitted
-    @permitted ||= @params.permit(:title, :inbox_id, :template_id, :message_body, :scheduled_at, :company_default, variable_defaults: {})
+    @permitted ||= @params.permit(:title, :inbox_id, :template_id, :message_body, :message, :scheduled_at, :company_default,
+                                  variable_defaults: {})
   end
 
   # #3098: a janela de compra e o grupo de controle, com o sorteio, antes do agendador ver a campanha.

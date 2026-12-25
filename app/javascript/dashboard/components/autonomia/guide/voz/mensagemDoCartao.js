@@ -56,24 +56,35 @@ const qualAcao = ({ nome, dados }) => {
   return `${nome} ${dados?.caminho?.id ?? titulo}`;
 };
 
+// O que os botões do conserto escrevem na conversa: a pergunta, ou cada escolha à vista.
+const pedidosDo = conserto => [
+  conserto.pedido,
+  ...(conserto.opcoes || []).map(({ pedido }) => pedido),
+];
+
+// Os botões que estão na tela, para a voz dizer o nome deles. O texto que os recebe já traz as aspas de fora.
+export const botoesDoConserto = ({ opcoes, rotulo }) =>
+  opcoes?.map(opcao => opcao.rotulo).join('", "') || rotulo;
+
 export const consertoRespondido = (messages, { id, acao, chegouEm }) => {
   const conserto = acao?.descricao?.conserto;
   if (!conserto) return false;
 
+  const pedidos = pedidosDo(conserto);
   const depois = messages.filter(outra => outra.id > id);
   if (conserto.agora || (acao.fila?.posicao > 1 && !chegouEm))
     return depois.some(
       outra =>
-        outra.message.content === conserto.pedido ||
+        pedidos.includes(outra.message.content) ||
         (outra.acao && qualAcao(outra.acao) === qualAcao(acao))
     );
   // O botão de outro cartão responde ao outro. Pela voz, essa pergunta entra depois que este já apareceu.
   const deOutroCartao = messages
-    .filter(outra => outra.id !== id)
-    .map(outra => outra.acao?.descricao?.conserto?.pedido);
+    .filter(outra => outra.id !== id && outra.acao?.descricao?.conserto)
+    .flatMap(outra => pedidosDo(outra.acao.descricao.conserto));
   return depois.some(
     ({ message_type: quem, message: { content } }) =>
       quem === 'user' &&
-      (content === conserto.pedido || !deOutroCartao.includes(content))
+      (pedidos.includes(content) || !deOutroCartao.includes(content))
   );
 };

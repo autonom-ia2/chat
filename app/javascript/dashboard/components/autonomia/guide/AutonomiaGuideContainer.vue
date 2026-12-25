@@ -490,13 +490,14 @@ const conversandoPorVoz = computed(
 // Na conversa por voz, quem pergunta o que falta é a voz.
 // Sem internet o pedido espera, e o botão continua na tela: tocar outra vez não pede de novo.
 const consertosPedidos = new Set();
-const consertar = item => {
+const consertar = (item, escolha) => {
   if (voz.guardou && consertosPedidos.has(item.id)) return;
-  consertarAcao(item, pedido => {
+  const perguntar = pedido => {
     if (!conversandoPorVoz.value) return sendMessage(pedido);
     consertosPedidos.add(item.id);
     return escreverPelaVoz(pedido);
-  });
+  };
+  consertarAcao(item, perguntar, escolha?.pedido);
 };
 const campanhaAEspera = item =>
   item.acao &&
@@ -1081,9 +1082,11 @@ const classeDoPainel = computed(() =>
                             'after:absolute after:inset-x-0 after:top-full after:h-4 after:bg-gradient-to-b after:from-n-amber-2 after:from-50% after:to-transparent after:pointer-events-none',
                             item.acao.descricao.conserto?.agora
                               ? '[@container(min-height:276px)]:sticky [@container(min-height:276px)_and_(max-height:439.98px)]:-top-[3.25rem] [@container(min-height:440px)]:-top-4'
-                              : item.acao.descricao.conserto
-                                ? '[@container(min-height:340px)]:sticky [@container(min-height:340px)]:-top-4'
-                                : '[@container(min-height:276px)]:sticky [@container(min-height:276px)_and_(max-height:339.98px)]:-top-[3.25rem] [@container(min-height:340px)]:-top-4',
+                              : item.acao.descricao.conserto?.opcoes
+                                ? '[@container(min-height:480px)]:sticky [@container(min-height:480px)]:-top-4'
+                                : item.acao.descricao.conserto
+                                  ? '[@container(min-height:340px)]:sticky [@container(min-height:340px)]:-top-4'
+                                  : '[@container(min-height:276px)]:sticky [@container(min-height:276px)_and_(max-height:339.98px)]:-top-[3.25rem] [@container(min-height:340px)]:-top-4',
                           ]
                         : 'mb-2'
                   "
@@ -1241,8 +1244,27 @@ const classeDoPainel = computed(() =>
                     { 'relative z-20 bg-n-amber-2': daVez(item) },
                   ]"
                 >
+                  <!-- Poucos para escolher: cada um é um botão, com o mesmo peso, e o nome
+                       comprido quebra a linha em vez de sumir. -->
+                  <template v-if="item.acao.descricao.conserto?.opcoes">
+                    <Button
+                      v-for="opcao in item.acao.descricao.conserto.opcoes"
+                      :key="opcao.pedido"
+                      data-opcao
+                      :disabled="item.acaoEstado === 'executando'"
+                      class="!h-auto min-h-12 py-2 bg-n-solid-1 -outline-offset-1"
+                      :class="larguraDoBotao(item)"
+                      :color="botaoPrincipal(item).color"
+                      variant="outline"
+                      @click="consertar(item, opcao)"
+                    >
+                      <span class="min-w-0 break-words">
+                        {{ opcao.rotulo }}
+                      </span>
+                    </Button>
+                  </template>
                   <Button
-                    v-if="item.acao.descricao.conserto"
+                    v-else-if="item.acao.descricao.conserto"
                     data-conserto
                     :label="item.acao.descricao.conserto.rotulo"
                     :disabled="item.acaoEstado === 'executando'"
