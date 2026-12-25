@@ -162,6 +162,20 @@ RSpec.describe Autonomia::Guide::OutrasConversas do
         propor(sem_nome('Natal', hora: 3.days.from_now), onde: antiga.conversa)
         expect(antiga.conversa.turnos.reload.map(&:acao_estado)).to all(be_nil)
       end
+
+      it 'o Guia só repetiu a segunda: a primeira continua' do
+        segunda = sem_nome('Natal', hora: 2.days.from_now)
+        antiga = propor(sem_nome('Natal'), segunda)
+        propor(segunda, onde: antiga.conversa)
+        expect(antiga.reload.acao_estado).to be_nil
+      end
+
+      it 'todos menos uma etiqueta, e depois só ela: as duas perguntam' do
+        todos_menos = sem_nome('Natal').deep_merge(dados: { corpo: { audience: [{ type: 'AllContacts' }, { type: 'ExcludeLabel', id: 1 }] } })
+        antiga = propor(todos_menos)
+        propor(sem_nome('Natal', hora: 2.days.from_now), onde: antiga.conversa)
+        expect(antiga.reload.acao_estado).to be_nil
+      end
     end
 
     it 'a anotação que falha não impede o envio', :aggregate_failures do

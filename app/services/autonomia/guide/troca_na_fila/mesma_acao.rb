@@ -8,7 +8,15 @@ module Autonomia::Guide::TrocaNaFila::MesmaAcao
 
   def identidade = ::Autonomia::Guide::CartaoDaCampanha::Identidade
 
-  def mesma_campanha?(turno, nova) = identidade.de(turno.acao)&.mesma?(identidade.de(nova))
+  # O cartão pronto e a proposta mandam a mesma campanha às mesmas pessoas.
+  def mesma_campanha?(turno, nova) = (identidade.de(turno.acao)&.mesma?(identidade.de(nova)) && mesmo_publico?(turno.acao, nova)) || false
+
+  # "Todos menos os VIPs" não tem etiqueta para comparar (`Publico.escolhido`): aí vale só o público escrito igual.
+  def mesmo_publico?(uma, outra)
+    marcas = [uma, outra].map { |acao| identidade.de(acao).marca }
+    marcas.all? { |marca| marca['id'] || marca['publico'] } || campos(uma)['audience'].as_json == campos(outra)['audience'].as_json
+  end
+
   def igual?(uma, outra) = ::Autonomia::Guide::OutrasConversas.o_pedido(uma) == ::Autonomia::Guide::OutrasConversas.o_pedido(outra)
 
   # Qual ação é, como na tela (`qualAcao`): o registro diz qual é a campanha; a nova, sem ele, é o nome.

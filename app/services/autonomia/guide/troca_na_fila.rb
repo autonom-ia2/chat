@@ -119,8 +119,11 @@ class Autonomia::Guide::TrocaNaFila
   def a_igual(livres, nova) = livres.select { |turno| igual?(turno.acao, nova) }
   def a_da_caixa(livres, nova) = na_caixa(livres, nova).select { |turno| pedia_esta?(turno, nova) }
 
-  # A mesma campanha, para as mesmas pessoas. Com duas abertas não dá para saber qual delas mudou: ficam as duas.
+  # A mesma campanha, para as mesmas pessoas. Com duas abertas não dá para saber qual delas mudou: ficam as duas. A que o Guia
+  # só repetiu não mudou nenhuma.
   def a_que_mudou(livres, nova)
+    return [] if ja_aberta?(nova)
+
     iguais_a_ela = abertas.select { |turno| pronta?(turno) && mesma_campanha?(turno, nova) }
     iguais_a_ela.one? ? livres & iguais_a_ela : []
   end
