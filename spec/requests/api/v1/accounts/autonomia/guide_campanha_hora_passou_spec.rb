@@ -42,7 +42,7 @@ RSpec.describe 'Guia da Plataforma — campanha confirmada depois da hora marcad
   # O que chega à plataforma, sem depender do motor de cada canal.
   def anotar_os_pedidos
     pedidos = []
-    plataforma = instance_double(Autonomia::Guide::Acoes)
+    plataforma = instance_double(Autonomia::Guide::Acoes, desfazivel?: false)
     allow(plataforma).to receive(:executar) do |_acao, dados|
       pedidos << dados[:corpo]
       Autonomia::Guide::Acoes::Resultado.new(ok: true, mensagem: 'Pronto, feito.')

@@ -159,7 +159,12 @@ class Autonomia::Guide::AcaoConfirmada
     end
   end
 
-  def ja_gravada? = (turno && hora.gravada?(@account)) || (!conferencia.de_mensagem? && passo.feito?)
+  # A campanha de "Mandar agora" vale pelo que está na conta: apagada ou movida depois do toque, ela não é anunciada.
+  def ja_gravada?
+    return hora.gravada?(@account) if turno && hora.mandou_agora?
+
+    !conferencia.de_mensagem? && passo.feito?
+  end
 
   def dar_por_feita
     passo.dar_por_feito

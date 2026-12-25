@@ -103,7 +103,7 @@ RSpec.describe 'Guia da Plataforma — ação que ficou sem desfecho', type: :re
   end
 
   it 'caiu antes de mandar: diz que não foi feita, e só o toque novo manda', :aggregate_failures do
-    acoes = instance_double(Autonomia::Guide::Acoes)
+    acoes = instance_double(Autonomia::Guide::Acoes, desfazivel?: false)
     allow(acoes).to receive(:executar).and_raise(queda, 'corte dos 15s')
     allow(Autonomia::Guide::Acoes).to receive(:new).and_return(acoes)
     executar
@@ -254,7 +254,7 @@ RSpec.describe 'Guia da Plataforma — ação que ficou sem desfecho', type: :re
     it 'já feita: responde o que foi feito', :aggregate_failures do
       executar
 
-      expect(recusar).to eq('acao_estado' => 'feita', 'mensagem' => turno.reload.acao_resultado)
+      expect(recusar).to include('acao_estado' => 'feita', 'mensagem' => turno.reload.acao_resultado, 'execucao' => be_present)
       expect(turno.acao_estado).to eq('feita')
       expect(enviadas).to eq(1)
     end
