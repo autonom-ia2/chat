@@ -203,12 +203,14 @@ const contarDoCartao = recado => {
   // Com a voz caída ninguém ouviu: ela apresenta o cartão quando volta.
   if (estado.situacao === SITUACOES.LIGADA) apresentacao = '';
 };
-// O cartão que perguntou de novo, e quantas vezes ela já tinha escrito: { cartao, falas }. Na conversa reaberta as
-// mensagens são outras, e isto não muda.
+// O cartão que perguntou de novo, e o que ela já tinha dito: { cartao, ditas }. Na conversa reaberta os balões são
+// outros, com os mesmos números.
 let perguntou = null;
 const qualCartao = ({ id, pedidoId }) => pedidoId || id;
 const falasDela = () =>
-  store.messages.filter(({ message_type: quem }) => quem === 'user').length;
+  store.messages
+    .filter(({ message_type: quem }) => quem === 'user')
+    .map(({ idDoEnvio, pedidoDaPergunta }) => idDoEnvio || pedidoDaPergunta);
 // Falta algo na campanha: a voz pergunta o que falta, e não pede o "sim".
 const conserto = computed(() => proposta.value?.acao.descricao.conserto);
 const contarOQueFalta = () => {
@@ -298,7 +300,7 @@ const jaRespondeu = () =>
   Boolean(conserto.value) &&
   (pedidoACaminho() ||
     (perguntou?.cartao === qualCartao(proposta.value) &&
-      falasDela() > perguntou.falas));
+      falasDela().some(numero => !perguntou.ditas.includes(numero))));
 // A voz que volta da pausa ou de uma queda é outra sessão, e não sabe do cartão que ficou esperando.
 watch(
   () => estado.situacao,
@@ -395,7 +397,7 @@ const contarDesfecho = item => {
   if (!resultado) {
     // Os botões do cartão trocaram, e a pergunta agora é outra.
     if (esperaOToque.value && conserto.value?.agora) {
-      perguntou = { cartao: qualCartao(item), falas: falasDela() };
+      perguntou = { cartao: qualCartao(item), ditas: falasDela() };
       contarOndeToca();
     }
     return;

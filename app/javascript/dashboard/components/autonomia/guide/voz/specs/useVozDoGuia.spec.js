@@ -368,6 +368,18 @@ describe('useVozDoGuia', () => {
       }
     );
 
+    it('o campo da barra ficou vazio com o cursor: ela já mandou, e o Guia abre', async () => {
+      document.body.innerHTML = '<div data-barra-da-voz><input /></div>';
+      document.querySelector('input').focus();
+      ligarVoz.mockRejectedValue(recusa);
+      voz.conversar();
+      await flushPromises();
+      await vi.advanceTimersByTimeAsync(1000 + 2000);
+      expect(voz.estado.microfone).toBe('sem_voz');
+      expect(motor.abrirPainel).toHaveBeenCalledTimes(1);
+      document.body.innerHTML = '';
+    });
+
     it('um tropeço no meio não conta: a voz volta', async () => {
       ligarVoz
         .mockRejectedValueOnce(recusa)

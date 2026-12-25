@@ -630,7 +630,7 @@ describe('a conversa por voz no painel do Guia', () => {
       };
       const pedirCampanha = async (acao = CAMPANHA) => {
         await conversar();
-        store.addUserMessage('Dispara a campanha');
+        store.addUserMessage('Dispara a campanha', { idDoEnvio: 'p1' });
         await nextTick();
         store.addAssistantMessage({
           content: 'Confira.',
@@ -1197,20 +1197,21 @@ describe('a conversa por voz no painel do Guia', () => {
           async (_, respondeu, pergunta) => {
             useVozDoGuia().esquecerGuardados();
             store.definirConversa(9);
+            // Esta não chegou ao servidor, e some quando a conversa reabre.
+            store.marcarNaoEnviada(store.addUserMessage('Oi, tudo bem?').id);
             await tocarTarde();
             if (respondeu) store.addUserMessage('Amanhã às 15h');
             await flushPromises();
             const proposto = store.messages.find(({ acao }) => acao);
-            const perguntas = store.messages
-              .filter(item => item.message_type === 'user')
-              .map(({ message }) => message.content);
-            const turnos = perguntas.map((texto, i) => ({
-              pedido_id: i ? `t${i}` : proposto.pedidoId,
-              pergunta: texto,
-              status: 'done',
-              resposta: 'Certo.',
-              acao: i ? null : proposto.acao,
-            }));
+            const turnos = store.messages
+              .filter(item => item.message_type === 'user' && !item.naoEnviada)
+              .map(({ message, idDoEnvio }) => ({
+                pedido_id: idDoEnvio,
+                pergunta: message.content,
+                status: 'done',
+                resposta: 'Certo.',
+                acao: idDoEnvio === proposto.pedidoId ? proposto.acao : null,
+              }));
             store.hidratar({ id: 9, turnos }, {});
             await flushPromises();
             expect(doCartao(conserto.rotulo)).toBeDefined();

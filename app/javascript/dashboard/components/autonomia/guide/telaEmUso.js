@@ -73,12 +73,14 @@ export const useRascunhoNaTela = temRascunho => {
 };
 
 // Ela está escrevendo neste instante, ou deixou algo pela metade na barra da voz (#4086): abrir o Guia agora levaria o
-// cursor, ou o que ela escreveu.
-export const escrevendoAgora = () =>
-  Boolean(
-    document.activeElement?.matches(CAMPOS) ||
-      document.querySelector('[data-barra-da-voz] input')?.value
+// cursor, ou o que ela escreveu. Vazio, o campo da barra já mandou o que tinha.
+export const escrevendoAgora = () => {
+  const daBarra = document.querySelector('[data-barra-da-voz] input');
+  const { activeElement: atual } = document;
+  return Boolean(
+    daBarra?.value || (atual !== daBarra && atual?.matches(CAMPOS))
   );
+};
 
 const emUso = elemento =>
   tocados.has(elemento) &&

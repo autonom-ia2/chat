@@ -415,11 +415,33 @@ describe('usePonteDaVoz', () => {
       await flushPromises();
       const { idDoEnvio } = store.messages[1];
       store.hidratar({ id: 9, turnos: [] }, {});
+      await flushPromises();
+      // O histórico chegou antes de o envio terminar, com a resposta de outra pergunta.
+      guiaDiz('Pronto.', { pedidoId: 'outro' });
+      await flushPromises();
+      expect(espera.fim).toBe('esperando');
       store.devolverPergunta('Só de hoje', { idDoEnvio });
       await flushPromises();
       guiaDiz('Hoje foram 12.', { pedidoId: idDoEnvio });
       await flushPromises();
       expect(espera.texto).toBe('Hoje foram 12.');
+      expect(aoResponder).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['o balão não volta', () => vi.advanceTimersByTime(30000)],
+      ['ela abre outra conversa', () => reabrir(8)],
+    ])('a fala some e %s: a fila não fica presa', async (_, acontece) => {
+      const espera = estadoDe(pedir('Só de hoje'));
+      await flushPromises();
+      vi.useFakeTimers();
+      store.hidratar({ id: 9, turnos: [] }, {});
+      await flushPromises();
+      expect(espera.fim).toBe('esperando');
+      acontece();
+      await flushPromises();
+      vi.useRealTimers();
+      expect(espera).toEqual({ fim: 'ok', texto: null });
     });
 
     it('a resposta que já veio com a conversa reaberta também é contada', async () => {

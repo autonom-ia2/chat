@@ -6,6 +6,9 @@ import { useAutonomiaGuideStore } from 'dashboard/store/modules/autonomiaGuide';
 import { useFraseDaEtapa } from '../useFraseDaEtapa';
 import { useVozDoGuia } from './useVozDoGuia';
 
+// Um envio que não termina nisto não prende os pedidos seguintes: a resposta fica escrita.
+const ESPERA_DO_BALAO_MS = 30000;
+
 // A voz pede pelo mesmo caminho do texto (#4086): a fala entra na conversa escrita como pergunta, e a resposta que chega
 // ali é a que a voz conta.
 //
@@ -183,18 +186,32 @@ export const usePonteDaVoz = ({
     !primeira ||
     posicaoDe(primeira) >= 0 ||
     Boolean(conversa && conversa === store.conversaAtual());
+  // Os pedidos cuja fala ainda saía quando a conversa reabriu sem ela: o painel a devolve no fim do envio.
+  let semBalao = [];
+  const largar = pedido => {
+    semBalao = semBalao.filter(outro => outro !== pedido);
+    pedido.resolver(null);
+  };
   // Reaberta, a pergunta dela está em outro balão, com o mesmo número: a voz continua esperando a resposta.
-  const reencontrar = () =>
-    esperando
-      .filter(({ mensagem }) => posicaoDe(mensagem) < 0)
-      .forEach(pedido => {
-        const mesma = messages.find(
-          ({ idDoEnvio, pedidoDaPergunta }) =>
-            pedido.numero &&
-            [idDoEnvio, pedidoDaPergunta].includes(pedido.numero)
-        );
-        if (mesma) pedido.mensagem = mesma.id;
-      });
+  const reencontrar = () => {
+    const semLugarNaTela = ({ mensagem }) => posicaoDe(mensagem) < 0;
+    const sumiram = esperando.filter(semLugarNaTela);
+    esperando = esperando.filter(pedido => !semLugarNaTela(pedido));
+    sumiram.forEach(pedido =>
+      setTimeout(
+        () => semBalao.includes(pedido) && largar(pedido),
+        ESPERA_DO_BALAO_MS
+      )
+    );
+    semBalao = [...semBalao, ...sumiram].filter(pedido => {
+      const mesma = messages.find(({ idDoEnvio, pedidoDaPergunta }) =>
+        [idDoEnvio, pedidoDaPergunta].includes(pedido.numero)
+      );
+      if (!mesma) return true;
+      esperando.push(Object.assign(pedido, { mensagem: mesma.id }));
+      return false;
+    });
+  };
   let conversaVista = store.conversaAtual();
   let vistas = new Set(messages.map(item => item.id));
   watch(
@@ -209,6 +226,7 @@ export const usePonteDaVoz = ({
       const [primeira] = vistas;
       if (!mesmaConversa(primeira, conversaVista)) esquecerGuardados();
       else reencontrar();
+      if (conversaVista !== store.conversaAtual()) semBalao.forEach(largar);
       conversaVista = store.conversaAtual();
       vistas = new Set(messages.map(item => item.id));
       // A conversa da tela mudou: ninguém mais vai responder ao que era da outra.
