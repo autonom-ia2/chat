@@ -486,6 +486,8 @@ describe('AutonomiaGuideContainer', () => {
       expect(findByLabel(wrapper, 'AUTONOMIA_GUIDE.DONE.UNDO')).toBeTruthy();
       expect(wrapper.text()).not.toContain('Pronto, feito.');
       expect(wrapper.text()).not.toContain(descricao.detalhe);
+      // O botão tocado sumiu: quem usa teclado segue dali.
+      expect(document.activeElement).toBe(cartao.element);
     });
 
     it('na conversa reaberta, continua no lugar do cartão', async () => {

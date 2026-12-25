@@ -401,6 +401,14 @@ const {
   aoConfirmar: nome => emit('acaoConfirmada', nome),
 });
 
+// #4085 — o botão tocado some com o cartão: o foco vai para o que foi feito, se a pessoa não foi para outro lugar.
+const confirmar = async item => {
+  await confirmarAcao(item);
+  await nextTick();
+  if (document.activeElement !== document.body) return;
+  panelRef.value?.querySelector(`[data-feito="${item.id}"]`)?.focus();
+};
+
 // #4083 — a conversa reaberta com uma ação que começou e não tem desfecho: o
 // cartão busca o que aconteceu, sem toque de ninguém. Fica aqui, e não em
 // `useAcaoDoGuia`, que a voz também usa, e só no painel à vista (a lateral segue
@@ -612,13 +620,26 @@ const tituloEmDuasLinhas = ({ acao }) => {
     ? '[@container(max-width:319.98px)_and_(min-height:276px)_and_(max-height:439.98px)]:!-top-[4.5rem]'
     : '[@container(max-width:319.98px)_and_(min-height:276px)_and_(max-height:339.98px)]:!-top-[4.5rem]';
 };
+// #4085 — o texto respira antes dos botões: com a mesma distância que há entre o "Sim" e o "Não", parecia parte deles. O
+// cartão que pede um conserto e a conversa baixa seguem apertados, para o botão caber à vista.
+const temValores = ({ acao }) =>
+  Boolean(acao.descricao.detalhe) ||
+  acao.descricao.ajustes > 0 ||
+  ehAcaoDeAutomacao(acao.nome);
+const respiroDosBotoes = item => {
+  if (item.acao.descricao.conserto || listaBaixa.value) return 'mt-1';
+  return temValores(item) || item.acao.descricao.aviso || antesDoSim(item)
+    ? 'mt-4'
+    : 'mt-2';
+};
 const linhaDosBotoes = item => {
   const agora = item.acao.descricao.conserto?.agora;
   if (soOEssencial(item) && agora)
     return ['flex-wrap gap-2', { 'mt-1': !vistaBaixa.value }];
   if (soOEssencial(item)) return 'flex-row-reverse flex-wrap gap-3 mt-1';
   return [
-    'flex-col gap-3 mt-1',
+    'flex-col gap-3',
+    respiroDosBotoes(item),
     agora &&
       '[@container(max-height:339.98px)]:flex-row [@container(max-height:339.98px)]:flex-wrap',
   ];
@@ -1154,7 +1175,9 @@ const classeDoPainel = computed(() =>
               />
               <GuideExecucao
                 v-if="virouFeito(item)"
-                class="ms-9"
+                class="ms-9 focus:outline-none"
+                tabindex="-1"
+                :data-feito="item.id"
                 :execucao="item.acaoExecucao"
                 :aviso="apaga(item) ? null : item.acao.descricao.aviso"
               />
@@ -1264,12 +1287,13 @@ const classeDoPainel = computed(() =>
                 <p
                   v-if="item.acao.descricao.aviso && avisoAVista(item)"
                   data-aviso
-                  class="mt-4 text-sm font-medium break-words"
-                  :class="
+                  class="text-sm font-medium break-words"
+                  :class="[
+                    temValores(item) || !daVez(item) ? 'mt-4' : 'mt-2',
                     daVez(item)
                       ? 'relative z-20 pb-3 -mb-3 bg-n-amber-2 text-n-ruby-11'
-                      : 'mb-0 text-n-slate-12'
-                  "
+                      : 'mb-0 text-n-slate-12',
+                  ]"
                 >
                   {{ item.acao.descricao.aviso }}
                 </p>
@@ -1300,7 +1324,7 @@ const classeDoPainel = computed(() =>
                   v-else-if="
                     item.acaoEstado === 'cancelada' && !item.acao.respondida
                   "
-                  class="mb-0 mt-4 text-sm text-n-slate-11"
+                  class="mb-0 mt-4 text-sm font-medium text-n-slate-12"
                 >
                   {{ $t('AUTONOMIA_GUIDE.ACTION.CANCELLED') }}
                 </p>
@@ -1338,14 +1362,14 @@ const classeDoPainel = computed(() =>
                       Boolean(item.acao.descricao.conserto)) ||
                     undefined
                   "
-                  class="text-sm font-medium"
+                  class="text-sm"
                   :class="[
                     daVez(item)
-                      ? 'relative z-20 pb-3 -mb-3 bg-n-amber-2 text-n-amber-12'
-                      : 'mb-0 text-n-slate-12',
-                    {
-                      'mt-4': daVez(item) && !item.acao.descricao.aviso,
-                    },
+                      ? 'relative z-20 pb-3 -mb-3 bg-n-amber-2 font-medium text-n-amber-12'
+                      : 'mb-0 text-n-slate-11',
+                    daVez(item) &&
+                      !item.acao.descricao.aviso &&
+                      (temValores(item) ? 'mt-4' : 'mt-2'),
                   ]"
                 >
                   {{ antesDoSim(item) }}
@@ -1401,7 +1425,7 @@ const classeDoPainel = computed(() =>
                     v-bind="botaoPrincipal(item)"
                     class="min-h-12"
                     :class="larguraDoBotao(item)"
-                    @click="confirmarAcao(item)"
+                    @click="confirmar(item)"
                   />
                   <Button
                     v-if="item.acaoEstado !== 'cancelada'"
@@ -1439,7 +1463,7 @@ const classeDoPainel = computed(() =>
                         ? { blue: true, outline: true }
                         : { slate: true, link: true }
                     "
-                    @click="confirmarAcao(item)"
+                    @click="confirmar(item)"
                   />
                 </div>
               </div>
