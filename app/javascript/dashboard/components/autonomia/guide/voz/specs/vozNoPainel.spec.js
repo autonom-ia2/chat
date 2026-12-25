@@ -1389,6 +1389,124 @@ describe('a conversa por voz no painel do Guia', () => {
           });
         });
 
+        // Ela pediu a mesma campanha para outras pessoas: são duas, e a primeira continua sem resposta.
+        describe('pediu a mesma campanha para outras pessoas', () => {
+          const natal = (etiqueta, resto) => ({
+            ...CAMPANHA,
+            dados: {
+              corpo: {
+                title: 'Natal',
+                audience: [{ type: 'Label', id: etiqueta }],
+              },
+            },
+            ...resto,
+          });
+          const deFornecedores = {
+            campanha: 'Natal',
+            frase:
+              'Mandar para até 96 pessoas com a etiqueta "fornecedores" às 15h.',
+            conserto,
+          };
+          const APRESENTA = `GUIA_VOZ.PARA_A_VOZ.PROXIMA(Natal: ${deFornecedores.frase}) ${PERGUNTA}`;
+          const semMensagem = {
+            falta: 'Falta preencher uma parte da mensagem.',
+            rotulo: 'Escrever a mensagem',
+            pedido: 'Quero escrever a mensagem.',
+          };
+          const pedirParaOutros = async (acao, resto) => {
+            await tocarTarde(natal(1));
+            store.atualizarDescricao(
+              store.messages.find(({ pedidoId }) => pedidoId === 'p1').id,
+              deFornecedores
+            );
+            store.addUserMessage('Manda também para os clientes', {
+              idDoEnvio: 'p3',
+            });
+            store.addAssistantMessage({
+              content: 'Confira.',
+              acao: natal(2, acao),
+              pedidoId: 'p3',
+              ...resto,
+            });
+            await flushPromises();
+            contar.mockClear();
+          };
+          const ditos = () => contar.mock.calls.map(([recado]) => recado);
+
+          it('a primeira volta atrás da nova, e a voz diz qual é antes de perguntar', async () => {
+            await pedirParaOutros({
+              no_lugar_de: ['p1'],
+              fila: {
+                posicao: 1,
+                total: 2,
+                proximas: [
+                  natal(1, {
+                    descricao: deFornecedores,
+                    fila: { posicao: 2, total: 2 },
+                    pedido_id: 'p4',
+                  }),
+                ],
+              },
+            });
+            const { id } = store.messages.at(-1);
+            store.marcarAcao(id, 'executando');
+            await flushPromises();
+            store.marcarAcao(id, 'feita', 'Agendada.');
+            await flushPromises();
+            expect(ditos()).toEqual([
+              'GUIA_VOZ.PARA_A_VOZ.DEPOIS_DO_TOQUE',
+              APRESENTA,
+            ]);
+          });
+
+          it('disse não à nova, que pedia algo: a voz diz qual é a primeira antes de perguntar', async () => {
+            await pedirParaOutros({
+              descricao: { frase: 'Mandar?', conserto: semMensagem },
+            });
+            store.marcarAcao(store.messages.at(-1).id, 'cancelada');
+            await flushPromises();
+            expect(ditos()).toEqual(['GUIA_VOZ.PARA_A_VOZ.RECUSOU', APRESENTA]);
+          });
+
+          it('respondeu ao que faltava na nova, e ela chega pronta: a voz fala dela, e não da primeira', async () => {
+            await pedirParaOutros({
+              descricao: { frase: 'Mandar?', conserto: semMensagem },
+            });
+            store.addUserMessage('Feliz Natal!', { idDoEnvio: 'p5' });
+            const chave = store.abrirPendente(1, 'voz');
+            await flushPromises();
+            store.fecharPendente(chave);
+            store.addAssistantMessage({
+              content: 'Confira.',
+              acao: natal(2),
+              pedidoId: 'p5',
+            });
+            await flushPromises();
+            expect(ditos()).toEqual(['GUIA_VOZ.PARA_A_VOZ.NO_PAINEL']);
+          });
+
+          it('respondeu ao que faltava na nova: com o Guia trabalhando, a voz não volta à primeira', async () => {
+            await pedirParaOutros({
+              descricao: { frase: 'Mandar?', conserto: semMensagem },
+            });
+            store.addUserMessage('Feliz Natal!', { idDoEnvio: 'p5' });
+            const chave = store.abrirPendente(1, 'voz');
+            await flushPromises();
+            expect(ditos()).toEqual([]);
+
+            // Fechou o painel enquanto esperava: ele volta com a pergunta.
+            usePainelDoGuia().fechar();
+            await flushPromises();
+            expect(ditos()).toEqual([]);
+
+            store.fecharPendente(chave);
+            store.addAssistantMessage({ content: 'Pronto, anotei.' });
+            await flushPromises();
+            expect(usePainelDoGuia().aberto.value).toBe(true);
+            expect(ditos()).toEqual([APRESENTA]);
+          });
+        });
+
         it.each([
           ['a corrigida chega antes de a antiga sair', false],
           ['a antiga sai primeiro', true],

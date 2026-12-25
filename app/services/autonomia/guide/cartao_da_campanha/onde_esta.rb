@@ -7,17 +7,21 @@ class Autonomia::Guide::CartaoDaCampanha::OndeEsta
   CANAIS = { ::Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido::OFICIAL => 'whatsapp_official',
              ::Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido::SMS => 'sms' }.freeze
 
-  # `acao`: a do turno, como foi proposta. `desde`: quando a pessoa confirmou.
-  def initialize(account, acao, desde: nil)
+  # `acao`: a do turno, como foi proposta. `desde`: quando a pessoa confirmou. `publico`: o confirmado (`Publico.escolhido`).
+  def initialize(account, acao, desde: nil, publico: nil)
     @account = account
     @acao = acao.to_h
     @desde = desde
+    @publico = publico
   end
 
   def de_campanha? = ::Autonomia::Guide::CartaoDaCampanha::LEITORES.key?(@acao['nome'])
 
-  # A nova é a primeira a nascer depois do toque: outra pessoa pode criar uma de mesmo nome, antes ou depois.
-  def campanha = (@campanha ||= listas.filter_map { |lista| do_toque(lista).order(:id).first }.min_by(&:created_at))
+  # A nova é a primeira a nascer depois do toque: outra pessoa pode criar uma de mesmo nome, antes ou depois. A de mesmo nome
+  # para outras pessoas não é ela.
+  def campanha
+    @campanha ||= listas.filter_map { |lista| do_toque(lista).order(:id).find { |uma| !para_outros?(uma) } }.min_by(&:created_at)
+  end
 
   # No formato dos botões de tela do Guia. A que ainda está sendo criada aparece no começo da lista.
   def tela
@@ -42,7 +46,16 @@ class Autonomia::Guide::CartaoDaCampanha::OndeEsta
 
   private
 
-  def do_toque(lista) = @desde && @acao.dig('dados', 'caminho', 'id').blank? ? lista.where(created_at: @desde..) : lista
+  def nova? = @acao.dig('dados', 'caminho', 'id').blank?
+  def do_toque(lista) = @desde && nova? ? lista.where(created_at: @desde..) : lista
+
+  # A que já existia é a do registro, com qualquer público.
+  def para_outros?(uma)
+    return false if @publico.nil? || !nova?
+
+    lista = ::CampaignAudienceLink.find_by(campaign: uma)&.campaign_import_id
+    ::Autonomia::Guide::CartaoDaCampanha::Publico.outro?(@publico, ::Autonomia::Guide::CartaoDaCampanha::Publico.escolhido(uma.audience, lista))
+  end
 
   def emails = ::EmailCampaign.where.not(status: %i[canceled failed]).where(account_id: @account.id)
 

@@ -31,12 +31,14 @@ class Autonomia::Guide::FilaDeAcoes
     end
 
     # Um turno para cada próxima, com a marca de acesso do turno da pergunta. A hora é a dele, na ordem: assim ficam antes
-    # do que a pessoa escreveu enquanto o Guia trabalhava. A que veio de outra fila (`TrocaNaFila`) muda de lugar, com a marca dela.
+    # do que a pessoa escreveu enquanto o Guia trabalhava. A que veio de outra fila (`TrocaNaFila`) muda de lugar, com a marca dela
+    # e com o que já saiu do mesmo pedido.
     def guardar(turno, acao)
       proximas = acao.present? ? Array(acao.dig(:fila, :proximas)) : []
       proximas.each.with_index(1) do |proxima, lugar|
         dela = ::Autonomia::Guide::Turno.find_or_initialize_by(conversa: turno.conversa, pedido_id: proxima[:pedido_id])
-        marca = (dela.persisted? ? dela : turno).diagnostico.to_h.slice(::Autonomia::Guide::AcessoDoTurno::CHAVE)
+        marca = (dela.persisted? ? dela : turno).diagnostico.to_h
+                                                .slice(::Autonomia::Guide::AcessoDoTurno::CHAVE, ::Autonomia::Guide::TrocaNaFila::CONFIRMADA_NO_NOVO)
         dela.update!(
           account_id: turno.account_id, user_id: turno.user_id, status: ::Autonomia::Guide::Turno::PRONTO, resposta: '',
           acao: proxima.except(:pedido_id), created_at: turno.created_at + Rational(lugar, 1_000_000),

@@ -283,12 +283,15 @@ const contarOndeToca = () => {
       : t('GUIA_VOZ.PARA_A_VOZ.FECHOU_O_PAINEL', { botao: t('GUIA_VOZ.VER') })
   );
 };
+// #4085 — ela respondeu à outra campanha, e o cartão de antes voltou a ser o da vez: a voz espera o Guia terminar.
+let esperaOGuia = false;
 // Ela já respondeu ao que falta: o pedido espera para sair, ou o Guia ainda trabalha nele.
 const jaRespondeu = () =>
-  Boolean(conserto.value) &&
-  (pedidoACaminho() ||
-    (perguntou?.cartao === qualCartao(proposta.value) &&
-      falasDela().some(numero => !perguntou.ditas.includes(numero))));
+  esperaOGuia ||
+  (Boolean(conserto.value) &&
+    (pedidoACaminho() ||
+      (perguntou?.cartao === qualCartao(proposta.value) &&
+        falasDela().some(numero => !perguntou.ditas.includes(numero)))));
 // A campanha que chega durante a ligação não cobre a tela: o painel abre quando a ligação sai.
 let abrirDepois = false;
 let abertura;
@@ -322,6 +325,11 @@ watch(
       contarOndeToca();
   }
 );
+const mostrarOCartao = () => {
+  abrirDepois = faltaVer.value && lugarDaLigacao.value;
+  if (faltaVer.value && !abrirDepois) abrirPainel();
+  else contarOndeToca();
+};
 // Até a voz falar do cartão novo, o que ela disser ainda é do que veio antes: o "sim" dele, que pode chegar atrasado, não
 // chama a atenção para este.
 let falaDeAntes = false;
@@ -330,7 +338,9 @@ watch(
   id => {
     chamar.value = false;
     if (!id || id === ultima.value?.id) return;
+    const voltou = id < ultima.value?.id;
     ultima.value = proposta.value;
+    esperaOGuia = voltou && store.temPendente();
     // A que chegou parada só aparece aqui depois do toque: já não há o que mandar tocar.
     if (proposta.value.acaoEstado === 'executando') return;
     if (conserto.value) guardarAPergunta(proposta.value);
@@ -340,14 +350,25 @@ watch(
       .filter(Boolean)
       .join(': ');
     const semAviso =
-      fila?.posicao > 1 || passouNaFrente(store.messages, proposta.value);
+      voltou ||
+      fila?.posicao > 1 ||
+      passouNaFrente(store.messages, proposta.value);
     falaDeAntes = estado.quem === 'pessoa' || semAviso;
     apresentacao = semAviso ? t('GUIA_VOZ.PARA_A_VOZ.PROXIMA', { acao }) : '';
-    abrirDepois = faltaVer.value && lugarDaLigacao.value;
-    if (faltaVer.value && !abrirDepois) abrirPainel();
-    else contarOndeToca();
+    if (!esperaOGuia) mostrarOCartao();
   },
   // Depois de a troca de conversa acertar o `desde`: um cartão antigo não passa por novo.
+  { flush: 'post' }
+);
+watch(
+  () => store.temPendente(),
+  () => {
+    if (!esperaOGuia || store.temPendente()) return;
+    esperaOGuia = false;
+    // Com a resposta veio outro cartão: é dele que a voz fala.
+    if (esperaOToque.value && proposta.value.id === ultima.value?.id)
+      mostrarOCartao();
+  },
   { flush: 'post' }
 );
 watch(

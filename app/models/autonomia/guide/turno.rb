@@ -132,6 +132,7 @@ class Autonomia::Guide::Turno < ApplicationRecord
         campos = desfecho(dados).reject { |campo, valor| campo == :execution_id && valor.nil? }
         turno.update!(campos.merge(diagnostico: com_graficos(diagnostico, dados[:graficos])))
         ::Autonomia::Guide::FilaDeAcoes.guardar(turno, dados[:acao])
+        turno.conversa.turnos.da_mesma_pergunta(turno).select(&:acao).each(&:lembrar_a_que_saiu)
         dados[:acao]
       end
     end

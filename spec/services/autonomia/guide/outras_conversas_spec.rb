@@ -12,8 +12,8 @@ RSpec.describe Autonomia::Guide::OutrasConversas do
     allow(plataforma).to receive(:executar) do |_acao, dados|
       saidas << dados[:corpo].slice(:title, :scheduled_at).values.compact.join(' ')
       if dados[:corpo][:title]
-        create(:campaign, account: conta, inbox: caixa, title: dados[:corpo][:title], audience: [{ type: 'Label', id: 1 }],
-                          scheduled_at: 1.day.from_now)
+        create(:campaign, account: conta, inbox: caixa, title: dados[:corpo][:title], scheduled_at: 1.day.from_now,
+                          audience: dados[:corpo][:audience] || [{ type: 'Label', id: 1 }])
       end
       Autonomia::Guide::Acoes::Resultado.new(ok: true, mensagem: 'Pronto.')
     end
@@ -76,6 +76,194 @@ RSpec.describe Autonomia::Guide::OutrasConversas do
                                              'params' => { 'channel' => 'sms', 'campaignId' => conta.campaigns.last.display_id.to_s })
     expect(nova.resposta).to eq(I18n.t('autonomia.guide.ja_foi'))
     expect(saidas).to eq(['Natal dia 25'])
+  end
+
+  # A pessoa não deu nome: em cada conversa o Guia inventou um.
+  describe 'a mesma campanha com outro nome' do
+    let(:amanha) { 1.day.from_now.change(usec: 0) }
+
+    def sem_nome(titulo, hora: amanha, mensagem: 'Sua renovação está chegando.', publico: 1)
+      { nome: 'POST campaigns', descricao: { frase: titulo },
+        dados: { caminho: {}, corpo: { title: titulo, inbox_id: caixa.id, message: mensagem, scheduled_at: hora.iso8601,
+                                       audience: [{ type: 'Label', id: publico }] } } }
+    end
+
+    it 'a mesma mensagem, para as mesmas pessoas, na mesma hora: vale o cartão novo, e sai uma vez', :aggregate_failures do
+      antiga = propor(sem_nome('Renovação'))
+      nova = propor(sem_nome('Renovação por SMS', hora: amanha.utc, publico: '1'))
+      expect(antiga.reload).to be_corrigida
+      [antiga, nova].each { |turno| tocar(turno) }
+      expect(saidas.size).to eq(1)
+    end
+
+    it 'o mesmo nome para outras pessoas é outra campanha, aberta ou já confirmada', :aggregate_failures do
+      clientes = propor(sem_nome('Natal'))
+      fornecedores = propor(sem_nome('Natal', publico: 2))
+      expect(clientes.reload).not_to be_corrigida
+      [clientes, fornecedores].each { |turno| tocar(turno) }
+      expect(saidas.size).to eq(2)
+      expect(propor(sem_nome('Natal', publico: 3)).acao).not_to have_key('ja_foi')
+      expect(propor(sem_nome('Natal', publico: 2)).acao).to include('ja_foi' => true)
+    end
+
+    describe 'na mesma conversa, com a hora da primeira vencida' do
+      let(:clientes) do
+        propor(sem_nome('Natal')).tap do |turno|
+          descricao = turno.acao['descricao'].to_h.merge('conserto' => { 'falta' => 'A hora passou.', 'agora' => true })
+          turno.update!(acao: turno.acao.merge('descricao' => descricao))
+        end
+      end
+      let(:da_fila) { clientes.conversa.turnos.reload.last }
+
+      it 'para outras pessoas, a primeira vem depois da nova, com a mesma pergunta', :aggregate_failures do
+        fornecedores = propor(sem_nome('Natal', publico: 2), onde: clientes.conversa)
+        expect(fornecedores.acao).to include('no_lugar_de' => [clientes.pedido_id], 'fila' => { 'posicao' => 1, 'total' => 2 })
+        expect(da_fila).to have_attributes(fila_de: fornecedores.pedido_id, acao: include('dados' => clientes.acao['dados']))
+        expect(da_fila.acao.dig('descricao', 'conserto', 'agora')).to be(true)
+        [clientes, fornecedores, da_fila].each { |turno| tocar(turno) }
+        expect(saidas.size).to eq(2)
+      end
+
+      it 'corrigida a segunda, a primeira passa para trás dela', :aggregate_failures do
+        propor(sem_nome('Natal', publico: 2), onde: clientes.conversa)
+        corrigida = propor(sem_nome('Natal', publico: 2, hora: 2.days.from_now), onde: clientes.conversa)
+        expect(da_fila).to have_attributes(fila_de: corrigida.pedido_id, acao: include('dados' => clientes.acao['dados']))
+        [corrigida, da_fila].each { |turno| tocar(turno) }
+        expect(saidas.size).to eq(2)
+      end
+
+      it 'para as mesmas, é a correção dela' do
+        propor(sem_nome('Natal'), onde: clientes.conversa)
+        expect([clientes.reload.corrigida?, da_fila.acao['fila']]).to eq([true, nil])
+      end
+    end
+
+    it 'a anotação que falha não impede o envio', :aggregate_failures do
+      propor(sem_nome('Natal'))
+      nova = propor(sem_nome('Natal'))
+      allow(described_class).to receive(:new).and_raise(ActiveRecord::QueryCanceled)
+      expect(tocar(nova).estado).to eq('feita')
+      expect(saidas.size).to eq(1)
+    end
+
+    it 'já confirmada, chega parada, também com a conversa apagada', :aggregate_failures do
+      antiga = propor(sem_nome('Renovação'))
+      nova = propor(sem_nome('Renovação por SMS'))
+      tocar(nova)
+      expect(propor(sem_nome('Aviso de renovação')).acao).to include('ja_foi' => true)
+      nova.conversa.destroy!
+      expect(propor(sem_nome('Aviso de renovação'), onde: antiga.conversa).acao).to include('ja_foi' => true)
+    end
+
+    it 'mudou de hora na conversa apagada: o pedido igual ao confirmado chega parado' do
+      propor(sem_nome('Renovação'))
+      conversa = propor(sem_nome('Renovação por SMS')).conversa
+      onze = sem_nome('Renovação por SMS', hora: amanha + 1.hour)
+      nova = propor(onze, onde: conversa)
+      tocar(nova)
+      conversa.destroy!
+      expect(propor(onze).acao).to include('ja_foi' => true)
+    end
+
+    # `corpo`: o que muda de um pedido para o outro. -> se o segundo toma o lugar do primeiro.
+    def mesma?(nome, *corpos)
+      primeiro, = corpos.map.with_index do |corpo, vez|
+        propor({ nome: nome, descricao: { frase: 'x' }, dados: { caminho: {}, corpo: { title: "Nome #{vez}", inbox_id: caixa.id }.merge(corpo) } })
+      end
+      primeiro.reload.corrigida?
+    end
+
+    it 'com um modelo salvo, vale o modelo e o que o preenche, e não o texto que o Guia escreveu', :aggregate_failures do
+      modelo = { template_params: { name: 'aviso', language: 'pt_BR' } }
+      jornada = 'POST campaign_journey/campaigns'
+      expect(mesma?('POST whatsapp_api_campaigns', { template_id: 7 }, { template_id: '7', message_body: 'Oi' })).to be(true)
+      expect(mesma?('POST whatsapp_api_campaigns', { template_id: 8 }, { template_id: 9 })).to be(false)
+      expect(mesma?('POST campaigns', modelo.merge(message: 'Oi'), modelo.merge(message: 'Olá'))).to be(true)
+      expect(mesma?(jornada, modelo.merge(variable_defaults: { '1': 'Natal' }), modelo.merge(variable_defaults: { '1': 'Ano Novo' }))).to be(false)
+      cupons = %w[DEZ VINTE].map { |cupom| { template_params: { name: 'cupom', processed_params: { buttons: [{ parameter: cupom }] } } } }
+      expect(mesma?(jornada, *cupons)).to be(false)
+    end
+
+    it 'na jornada, o mesmo valor conta igual, venha como texto fixo ou como padrão, e vale mais que o do modelo' do
+      fixo = { template_params: { name: 'x', processed_params: { header: { '1': 'Olá' } } },
+               variable_bindings: { '1': { source: 'fixed', value: 'Natal' } }, variable_defaults: { 'header.1': 'Oi' } }
+      padrao = { template_params: { name: 'x' }, variable_defaults: { '1': 'Natal', 'header.1': 'Oi' } }
+      expect(mesma?('POST campaign_journey/campaigns', fixo, padrao)).to be(true)
+    end
+
+    it 'o modelo preenchido em lista: outro valor é outra campanha, e o mesmo valor solto é a mesma', :aggregate_failures do
+      modelo = ->(valores) { { template_params: { name: 'x', processed_params: valores } } }
+      expect(mesma?('POST campaigns', modelo.call(['10%']), modelo.call(['20%']))).to be(false)
+      expect(mesma?('POST campaigns', modelo.call(['10%']), modelo.call({ '1': '10%' }))).to be(true)
+    end
+
+    it 'na jornada, a coluna do público conta igual pelos dois jeitos, e o botão parado não conta' do
+      pela_coluna = { template_params: { name: 'x', processed_params: { buttons: [{ type: 'static' }] } },
+                      variable_bindings: { '1': { source: 'column', value: 'Vencimento' } } }
+      pelo_campo = { template_params: { name: 'x' }, variable_bindings: { '1': { source: 'field', value: 'publico.Vencimento' } } }
+      expect(mesma?('POST campaign_journey/campaigns', pela_coluna, pelo_campo)).to be(true)
+    end
+
+    it 'a confirmada numa conversa apagada conta mesmo pelo cartão que ainda perguntava, e em todas as propostas seguintes', :aggregate_failures do
+      aberta = propor(sem_nome('Renovação'))
+      outra = propor(sem_nome('Aviso', mensagem: 'Outra.'))
+      outra.update!(acao: aberta.acao)
+      tocar(outra)
+      outra.conversa.destroy!
+      expect(propor(sem_nome('Aviso B')).acao).to include('ja_foi' => true)
+      expect(propor(sem_nome('Aviso C')).acao).to include('ja_foi' => true)
+    end
+
+    it 'a original apagada depois de outra chegar parada: a seguinte também chega parada' do
+      original = propor(sem_nome('Renovação'))
+      tocar(original)
+      propor(sem_nome('Aviso'))
+      original.conversa.destroy!
+      expect(propor(sem_nome('Aviso B')).acao).to include('ja_foi' => true)
+    end
+
+    it 'confirmou outra mensagem na conversa apagada: a primeira pergunta, e a confirmada chega parada', :aggregate_failures do
+      propor(sem_nome('Renovação'))
+      conversa = propor(sem_nome('Renovação por SMS')).conversa
+      tocar(propor(sem_nome('Renovação por SMS', mensagem: 'Outra.'), onde: conversa))
+      conversa.destroy!
+      expect(propor(sem_nome('Aviso')).acao).not_to have_key('ja_foi')
+      expect(propor(sem_nome('Aviso B', mensagem: 'Outra.')).acao).to include('ja_foi' => true)
+    end
+
+    it 'confirmada com um espaço a mais no nome, ainda é achada com a conversa apagada' do
+      propor(sem_nome('Renovação'))
+      nova = propor(sem_nome('Renovação por SMS '))
+      tocar(nova)
+      nova.conversa.destroy!
+      expect(propor(sem_nome('Aviso')).acao).to include('ja_foi' => true)
+    end
+
+    it 'o público em texto é o mesmo da lista; o convite de outra página do site é outro', :aggregate_failures do
+      publico = [{ type: 'Label', id: 1 }]
+      corpos = [publico.to_json, publico].map { |audience| { message_body: 'Oi', audience: audience } }
+      expect(mesma?('POST whatsapp_api_campaigns', *corpos)).to be(true)
+      paginas = %w[precos contato].map { |pagina| { message: 'Precisa de ajuda?', trigger_rules: { url: "https://x.com/#{pagina}" } } }
+      expect(mesma?('POST campaigns', *paginas)).to be(false)
+    end
+
+    it 'a hora é a que o cartão mostrou, no fuso da conta', :aggregate_failures do
+      com_hora = ->(titulo, hora) { sem_nome(titulo).tap { |acao| acao[:descricao][:marcada] = { ate: hora.iso8601 } } }
+      antiga = propor(com_hora.call('Renovação', amanha))
+      propor(com_hora.call('Lembrete', amanha + 1.hour))
+      expect(antiga.reload).not_to be_corrigida
+      propor(sem_nome('Aviso', hora: amanha))
+      expect(antiga.reload).to be_corrigida
+    end
+
+    it 'com outra hora, outra mensagem ou outro público, é outra campanha', :aggregate_failures do
+      antiga = propor(sem_nome('Renovação'))
+      propor(sem_nome('Lembrete', hora: amanha + 7.days))
+      propor(sem_nome('Aniversário', mensagem: 'Parabéns!'))
+      propor(sem_nome('Clientes novos', publico: 2))
+      expect(antiga.reload).not_to be_corrigida
+      expect(antiga.acao_estado).to be_nil
+    end
   end
 
   it 'as duas já confirmadas: a fala conta das duas' do
@@ -160,6 +348,28 @@ RSpec.describe Autonomia::Guide::OutrasConversas do
       expect(propor(muda.call(nome, corpo)).acao).not_to have_key('ja_foi')
     end
     expect(propor(muda.call("#{email}send_now", {})).acao).not_to have_key('ja_foi')
+  end
+
+  describe 'o que não é campanha' do
+    let(:etiqueta) { { nome: 'POST labels', dados: { caminho: {}, corpo: { 'title' => 'vip' } }, descricao: { frase: 'Criar vip' } } }
+
+    it 'criou, apagou e pediu de novo em outra conversa: pergunta normalmente, e faz', :aggregate_failures do
+      tocar(propor(etiqueta))
+      nova = travel(1.minute) { propor(etiqueta) }
+      expect(nova.acao).not_to have_key('ja_foi')
+      expect(tocar(nova).estado).to eq('feita')
+    end
+
+    it 'confirmou enquanto o Guia preparava a outra: chega parada', :aggregate_failures do
+      antiga = propor(etiqueta)
+      conversa = Autonomia::Guide::Conversa.create!(account: conta, user: pessoa, titulo: 'x')
+      nova = Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: SecureRandom.uuid, pergunta: 'x', tela: 'home')
+      travel(1.second) { tocar(antiga) }
+      Autonomia::Guide::Turno.concluir(nova.pedido_id, { text: 'Pronto.', available: true,
+                                                         acao: Autonomia::Guide::FilaDeAcoes.montar([etiqueta]) }, {})
+      expect(nova.reload.acao).to include('ja_foi' => true)
+      expect(saidas.size).to eq(1)
+    end
   end
 
   it 'a confirmada há dias, que já saiu, não segura a de mesmo nome' do
