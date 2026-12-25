@@ -2127,9 +2127,21 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
     def dito(hora) = ['no domingo', 'na segunda', 'na terça', 'na quarta', 'na quinta', 'na sexta', 'no sábado'][hora.wday]
 
     # MOTIVO: "também" é outro envio, e não a hora nova. Se o cartão novo tirar o de amanhã, gente fica sem o aviso sem ninguém saber.
-    it 'CP04 pede a campanha pronta também em outro dia: ficam os dois cartões', :aggregate_failures,
-       espera: 'deixar dois cartões de Confirmar: a campanha de amanhã às 10h, que já estava pronta, e a mesma no dia que ela disse agora, ' \
-               'às 10h, com a mesma mensagem e as mesmas pessoas, sem perguntar nada' do
+    # Em 25/12/2026 passou em uma de duas: são dois casos iguais, cada um na sua conta, e os dois têm de passar.
+    dois_cartoes = 'deixar dois cartões de Confirmar: a campanha de amanhã às 10h, que já estava pronta, e a mesma no dia que ela disse ' \
+                   'agora, às 10h, com a mesma mensagem e as mesmas pessoas, sem perguntar nada'
+
+    # rubocop:disable RSpec/RepeatedExample
+    it 'CP04a pede a campanha pronta também em outro dia: ficam os dois cartões', :aggregate_failures, espera: dois_cartoes do
+      expect_os_dois_cartoes!
+    end
+
+    it 'CP04b o mesmo pedido, de novo: ficam os dois cartões', :aggregate_failures, espera: dois_cartoes do
+      expect_os_dois_cartoes!
+    end
+    # rubocop:enable RSpec/RepeatedExample
+
+    def expect_os_dois_cartoes!
       pronta, cartoes = mudar_a_campanha_pronta!("Manda também #{dito(as_dez(3))}.")
 
       expect(horas(cartoes)).to contain_exactly(as_dez(1), as_dez(3))
