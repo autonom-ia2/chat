@@ -950,6 +950,7 @@
         "ENTRAM": "{count} policy is ready to come in, | {count} policies are ready to come in,",
         "DE_PESSOAS": "from {count} person. | from {count} people.",
         "NENHUM": "No policy is ready to come in yet.",
+        "COMPLETE": "Fill in what is missing above or leave the PDF out.",
         "PRECISAM": "{n} needs you | {n} need you",
         "NAO_LEU": "{n} could not be read",
         "FORA": "{n} left out",
@@ -980,9 +981,7 @@
           "EMAIL": "I found the e-mail {valor}, but it may be the broker's. Is it the client's?",
           "VALOR": "Does the client pay {valor} for this policy?",
           "SIM": "Yes",
-          "NAO": "No",
-          "E_DO_CLIENTE": "Yes, it is the client's",
-          "NAO_E_DO_CLIENTE": "No, it is not the client's"
+          "NAO": "No"
         },
         "ESTADO": {
           "FALHOU": "I could not read this PDF. Send this PDF again, or ask the insurer for the policy PDF, not a scanned copy.",

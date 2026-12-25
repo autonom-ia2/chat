@@ -43,8 +43,7 @@ const tp = (chave, valores) =>
 const tf = chave => t(`RELACIONAMENTOS_CARTEIRA.DE_FORA.${chave}`);
 const rotuloDo = campo => tp(`CAMPOS.${campo.toUpperCase()}`);
 const avisoDo = campo => tp(`FALTA_CAMPO.${campo.toUpperCase()}`);
-// #4255 — o valor sai em reais e a resposta é só "Sim" ou "Não"; o telefone e o
-// e-mail continuam perguntando se são do cliente.
+// #4255 — o valor sai em reais.
 const perguntaDo = ({ campo, valor }) =>
   tp(`CONFIRA.${campo.toUpperCase()}`, {
     valor:
@@ -52,8 +51,6 @@ const perguntaDo = ({ campo, valor }) =>
         ? formatarValor(valor, locale.value.replace('_', '-'))
         : valor,
   });
-const respostasDo = campo =>
-  campo === 'valor' ? ['SIM', 'NAO'] : ['E_DO_CLIENTE', 'NAO_E_DO_CLIENTE'];
 const id = useId();
 const escritos = reactive({ tipo: '', seguradora: '', termina: '', nome: '' });
 const raiz = useTemplateRef('raiz');
@@ -244,7 +241,7 @@ watch(lido, async agora => {
             size="lg"
             type="button"
             :disabled="ocupado"
-            :label="tp(`CONFIRA.${respostasDo(dado.campo)[0]}`)"
+            :label="tp('CONFIRA.SIM')"
             @click="emit('mudar', { confirmar: [dado.campo] })"
           />
           <Button
@@ -253,7 +250,7 @@ watch(lido, async agora => {
             size="lg"
             type="button"
             :disabled="ocupado"
-            :label="tp(`CONFIRA.${respostasDo(dado.campo)[1]}`)"
+            :label="tp('CONFIRA.NAO')"
             @click="emit('mudar', { recusar: [dado.campo] })"
           />
         </div>

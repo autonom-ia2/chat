@@ -9,6 +9,9 @@ const estado = vi.hoisted(() => ({
   alerta: vi.fn(),
   query: {},
   alterado: false,
+  caixas: [{ id: 1 }],
+  iaLigada: true,
+  ligaIa: false,
 }));
 
 vi.mock('vue-router', () => ({
@@ -33,11 +36,12 @@ vi.mock('./usePassagem', () => ({
     salvando: ref(false),
     salvoAgora: ref(false),
     funis: ref([{ id: 6, name: 'Email Comercial' }]),
-    caixas: ref([{ id: 1 }]),
+    caixas: ref(estado.caixas),
     equipe: ref([]),
-    iaDoFunilLigada: ref(true),
+    iaDoFunilLigada: ref(estado.iaLigada),
+    ligaIaAoSalvar: ref(estado.ligaIa),
     recebemPorCaixa: ref([]),
-    regra: ref({ enabled: true }),
+    regra: ref({ enabled: estado.iaLigada }),
     etapas: ref([]),
     alterado: ref(estado.alterado),
     regrasIncompletas: ref([]),
@@ -110,6 +114,36 @@ describe('PassagemPage: a volta', () => {
     expect(estado.alerta).toHaveBeenCalledWith(
       'CRM_KANBAN.PASSAGEM.SALVE_ANTES_DE_SAIR'
     );
+  });
+});
+
+// #4255 — canal novo e IA do funil desligada: ligar a regra resolve, então a tela não manda a pessoa para outro lugar.
+describe('PassagemPage: vinda da conferência do canal', () => {
+  beforeEach(() => {
+    estado.caixas = [];
+    estado.iaLigada = false;
+  });
+  afterEach(() => {
+    estado.caixas = [{ id: 1 }];
+    estado.iaLigada = true;
+    estado.ligaIa = false;
+  });
+
+  it('não mostra o que falta', async () => {
+    estado.query = { from: 'caixa', caixa: '7' };
+    estado.ligaIa = true;
+    const pagina = await montar();
+
+    expect(pagina.findComponent(PassagemAvisos).exists()).toBe(false);
+  });
+
+  it('por outro caminho, continua mostrando', async () => {
+    const pagina = await montar();
+
+    expect(pagina.findComponent(PassagemAvisos).props()).toMatchObject({
+      iaLigada: false,
+      semCaixa: true,
+    });
   });
 });
 

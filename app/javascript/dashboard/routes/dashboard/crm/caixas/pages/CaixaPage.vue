@@ -25,8 +25,7 @@ import {
   primeiroNome,
 } from '../helpers/caixa';
 import {
-  agentesDoFormulario,
-  donoDoFunil,
+  areaQueAtende,
   formularioDaCaixa,
   salvarDaCaixa,
   temAgentesIa,
@@ -61,8 +60,10 @@ const carregar = async () => {
     funis.value = dados.funis;
     caixaSalva.value = dados.caixa;
     original.value = formularioDaCaixa(dados.caixa, fase2.value);
+    // Pego em toda abertura: rascunho que não serviu agora não volta depois.
+    const rascunho = pegarRascunho(route.params.inboxId);
     form.value =
-      (route.query.volta && pegarRascunho(route.params.inboxId)) ||
+      (route.query.volta && rascunho) ||
       formularioDaCaixa(dados.caixa, fase2.value);
     // Caixa já no CRM: todas as etapas abertas para ir direto ao que mudar.
     etapa.value = Number(route.query.etapa) || 1;
@@ -183,7 +184,7 @@ const exemplo = computed(() => {
       quemRecebe: quemRecebe.value,
       chave: funil.id,
       form: form.value,
-      daArea: donoDoFunil(agentesDoFormulario(form.value), funil.id)?.name,
+      daArea: areaQueAtende(form.value, funil),
     }),
     agenteSemCard: comQuemFica({
       quemRecebe: quemRecebe.value,

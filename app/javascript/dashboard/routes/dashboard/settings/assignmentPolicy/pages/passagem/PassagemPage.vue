@@ -30,9 +30,9 @@ const store = useStore();
 const { t } = useI18n();
 const H = 'CRM_KANBAN.PASSAGEM.HEROI';
 const todas = useMapGetter('agents/getAgents');
-const { doFunil } = usePassagemVolta();
+const { doFunil, daCaixa } = usePassagemVolta();
 
-const passagem = usePassagem();
+const passagem = usePassagem({ ligaIaJunto: daCaixa });
 const {
   carregando,
   falhou,
@@ -40,6 +40,7 @@ const {
   caixas,
   equipe,
   iaDoFunilLigada,
+  ligaIaAoSalvar,
   agentesIa,
   recebemPorCaixa,
   regra,
@@ -124,9 +125,25 @@ const temRodape = computed(
     Boolean(rodape.value.principal || rodape.value.status)
 );
 
+// #1140 (correção 3) — regra salva que não vai rodar como está: a IA do funil desligada, ou a pessoa fixa que não pode
+// receber numa caixa (quem pode receber vem do servidor, pela regra do motor de entrega).
+const temRegraLigada = computed(
+  () =>
+    regra.value.enabled ||
+    etapas.value.some(item => item.modo === ETAPA_PROPRIA)
+);
+const regraSemIa = computed(
+  () => !iaDoFunilLigada.value && temRegraLigada.value
+);
+// #4255 — o que ligar a regra já resolve não é falta: a IA que liga junto e, para quem está ligando o canal agora, a caixa.
+const iaPronta = computed(
+  () => iaDoFunilLigada.value || (ligaIaAoSalvar.value && !temRegraLigada.value)
+);
+const semCaixa = computed(() => !caixas.value.length && !daCaixa);
+
 // A frase do herói diz o que acontece hoje neste funil, e não uma promessa.
 const textoDoResumo = computed(() => {
-  if (!iaDoFunilLigada.value || !caixas.value.length) {
+  if (!iaPronta.value || semCaixa.value) {
     return t(`${H}.HOME_TEXTO_FALTA`);
   }
   if (!regra.value.enabled) {
@@ -172,16 +189,6 @@ const heroi = computed(() => {
   };
 });
 
-// #1140 (correção 3) — regra salva que não vai rodar como está: a IA do funil desligada, ou a pessoa fixa que não pode
-// receber numa caixa (quem pode receber vem do servidor, pela regra do motor de entrega).
-const temRegraLigada = computed(
-  () =>
-    regra.value.enabled ||
-    etapas.value.some(item => item.modo === ETAPA_PROPRIA)
-);
-const regraSemIa = computed(
-  () => !iaDoFunilLigada.value && temRegraLigada.value
-);
 const fixas = computed(() =>
   fixasQueNaoRecebem({
     regra: regra.value,
@@ -277,11 +284,13 @@ watch(
               :fixas="fixas"
               :pessoas="todasComIa"
               :funil-id="funilId"
+              :pode-ligar="ligaIaAoSalvar"
+              @ligar="salvarJa({})"
             />
             <PassagemAvisos
-              v-if="(!iaDoFunilLigada && !regraSemIa) || !caixas.length"
-              :ia-ligada="iaDoFunilLigada || regraSemIa"
-              :sem-caixa="!caixas.length"
+              v-if="(!iaPronta && !regraSemIa) || semCaixa"
+              :ia-ligada="iaPronta || regraSemIa"
+              :sem-caixa="semCaixa"
               :funil-id="funilId"
             />
             <PassagemResumo
@@ -291,7 +300,7 @@ watch(
               :incompletas="regrasIncompletas"
               :mostrar-erros="mostrarErros"
               :salvando="passagem.salvando.value"
-              :ia-ligada="iaDoFunilLigada"
+              :ia-ligada="iaPronta"
               @abrir="abrir"
               @ligar="salvarJa({ enabled: $event })"
               @corrigir="salvarJa({ prefer_online: true })"
@@ -350,8 +359,8 @@ watch(
             :funil="funil"
             :equipe="equipe"
             :todas="todasComIa"
-            :ia-ligada="iaDoFunilLigada"
-            :sem-caixa="!caixas.length"
+            :ia-ligada="iaPronta"
+            :sem-caixa="semCaixa"
           />
         </aside>
       </div>

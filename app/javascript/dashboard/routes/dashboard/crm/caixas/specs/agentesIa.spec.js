@@ -2,6 +2,7 @@ import {
   agentesParaFormulario,
   erroDosAgentes,
   alternarFunilDoAgente,
+  areaQueAtende,
   formularioDaCaixa,
   funisSemAgente,
   mudancasDosAgentes,
@@ -211,5 +212,41 @@ describe('erroDosAgentes', () => {
       alerta: null,
     });
     expect(erroDosAgentes('crm.caixas.sem_porta').ehDosAgentes).toBe(false);
+  });
+});
+
+// #4255 — com o agente de área parado, ou com a IA do funil desligada, quem
+// atende é o da porta: a tela não pode dizer o nome da área.
+describe('areaQueAtende', () => {
+  const comArea = area =>
+    formulario(
+      caixa(aiAgents({ areas: [{ ...aiAgents().areas[0], ...area }] }))
+    );
+
+  it('names the area agent only when it really answers the funnel', () => {
+    const ligado = { ...FUNIS[0], ai_enabled: true };
+
+    expect(areaQueAtende(comArea({}), ligado)).toBe('Maria');
+    expect(areaQueAtende(comArea({ parado: true }), ligado)).toBe('');
+    expect(areaQueAtende(comArea({}), { ...FUNIS[0], ai_enabled: false })).toBe(
+      ''
+    );
+    expect(areaQueAtende(comArea({}), FUNIS[1])).toBe('');
+  });
+
+  it('counts an idle agent that is entering the inbox: saving turns it on', () => {
+    const form = formulario(caixa());
+    const { agentes: comMarta } = alternarFunilDoAgente(
+      form.ai_agents.agentes,
+      2,
+      2
+    );
+
+    expect(
+      areaQueAtende(
+        { ...form, ai_agents: { ...form.ai_agents, agentes: comMarta } },
+        FUNIS[1]
+      )
+    ).toBe('Marta');
   });
 });

@@ -91,7 +91,10 @@ const etapaParaServidor = (etapa, regraDoFunil) => {
 const equipeDoServidor = lista =>
   (lista || []).map(pessoa => ({ id: pessoa.id, name: pessoa.name }));
 
-export function usePassagem() {
+// `ligaIaJunto` (#4255): quem veio da conferência de um canal quer que a equipe seja chamada, e a regra não chama
+// ninguém com a IA do funil desligada. Ligar a regra liga a IA junto, sem começar a escrever ao cliente, como em
+// Crm::Entrega::EscolherQuemRecebe. Com automação de etapa no funil, a pessoa decide lá.
+export function usePassagem({ ligaIaJunto = false } = {}) {
   const carregando = ref(false);
   const falhou = ref(false);
   const salvando = ref(false);
@@ -100,6 +103,10 @@ export function usePassagem() {
   const caixas = ref([]);
   const equipe = ref([]);
   const iaDoFunilLigada = ref(true);
+  const automacaoLigada = ref(false);
+  const ligaIaAoSalvar = computed(
+    () => ligaIaJunto && !iaDoFunilLigada.value && !automacaoLigada.value
+  );
   // #1593: os agentes de IA das caixas do funil (só com a Fase 2 dos Agentes; sem ela o servidor não manda a lista).
   const agentesIa = ref([]);
   // #1140: em cada caixa do funil, quem pode receber (a regra do motor de entrega, do servidor).
@@ -135,6 +142,7 @@ export function usePassagem() {
       caixas.value = dados.inboxes || [];
       equipe.value = equipeDoServidor(dados.team);
       iaDoFunilLigada.value = dados.enabled !== false;
+      automacaoLigada.value = dados.automacao_ligada === true;
       agentesIa.value = dados.ai_agents || [];
       recebemPorCaixa.value = dados.recebem_por_caixa || [];
       regra.value = regraDoServidor(dados.handoff);
@@ -165,6 +173,10 @@ export function usePassagem() {
   const salvar = async funilId => {
     salvando.value = true;
     salvoAgora.value = false;
+    const chamaAlguem =
+      regra.value.enabled ||
+      etapas.value.some(etapa => etapa.modo === ETAPA_PROPRIA);
+    const comIa = ligaIaAoSalvar.value && chamaAlguem;
     try {
       const stageHandoff = Object.fromEntries(
         etapas.value.map(etapa => [
@@ -173,9 +185,13 @@ export function usePassagem() {
         ])
       );
       await CrmKanbanAPI.updateAiSettings(funilId, {
-        ai_settings: { handoff: regraParaServidor(regra.value) },
+        ai_settings: {
+          ...(comIa ? { enabled: true, callback_mode: 'reminder' } : {}),
+          handoff: regraParaServidor(regra.value),
+        },
         stage_handoff: stageHandoff,
       });
+      if (comIa) iaDoFunilLigada.value = true;
       original.value = estado();
       salvoAgora.value = true;
       return true;
@@ -214,6 +230,7 @@ export function usePassagem() {
     caixas,
     equipe,
     iaDoFunilLigada,
+    ligaIaAoSalvar,
     agentesIa,
     recebemPorCaixa,
     regra,

@@ -12,7 +12,11 @@ const props = defineProps({
   fixas: { type: Array, default: () => [] },
   pessoas: { type: Array, default: () => [] },
   funilId: { type: Number, default: null },
+  // #4255 — dá para ligar a IA do funil daqui mesmo.
+  podeLigar: { type: Boolean, default: false },
 });
+
+defineEmits(['ligar']);
 
 const { t, locale } = useI18n();
 const A = 'CRM_KANBAN.PASSAGEM.REGRA_NAO_RODA';
@@ -54,7 +58,16 @@ const frases = computed(() => [
       </span>
     </span>
     <Button
-      v-if="semIa"
+      v-if="semIa && podeLigar"
+      data-ligar-ia
+      :label="t(`${A}.LIGAR_IA`)"
+      icon="i-lucide-power"
+      amber
+      class="!min-h-11 shrink-0"
+      @click="$emit('ligar')"
+    />
+    <Button
+      v-else-if="semIa"
       :label="t('CRM_KANBAN.PASSAGEM.AVISOS.BOTAO_FUNIL')"
       icon="i-lucide-kanban"
       amber

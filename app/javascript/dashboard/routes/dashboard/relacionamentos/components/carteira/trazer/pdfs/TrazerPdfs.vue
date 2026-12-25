@@ -203,12 +203,13 @@ onBeforeUnmount(leitura.parar);
             @mudar="pedido => leitura.mudarItem(item.id, pedido)"
           />
         </ul>
-        <div class="flex flex-col gap-3 sm:flex-row sm:justify-end">
+        <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           <Button
             slate
             faded
             size="lg"
             type="button"
+            class="shrink-0"
             :label="tp('CONFERIR.OUTROS')"
             @click="outra"
           />
@@ -226,7 +227,7 @@ onBeforeUnmount(leitura.parar);
             data-carteira="nada-para-trazer"
             class="m-0 text-base text-n-slate-11 sm:self-center sm:text-end"
           >
-            {{ t('RELACIONAMENTOS_CARTEIRA.RECUSAS.NADA_PARA_TRAZER') }}
+            {{ tp('CONFERIR.COMPLETE') }}
           </p>
         </div>
       </template>

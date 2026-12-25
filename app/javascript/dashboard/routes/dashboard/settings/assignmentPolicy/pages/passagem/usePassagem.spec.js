@@ -210,4 +210,43 @@ describe('usePassagem', () => {
     expect(deuCerto).toBe(false);
     expect(passagem.salvando.value).toBe(false);
   });
+
+  // #4255 — quem vem da conferência de um canal: a regra não chama ninguém com a IA do funil desligada.
+  describe('com a IA do funil desligada', () => {
+    const salvarCom = async (opcoes, extra = {}) => {
+      CrmKanbanAPI.getAiSettings.mockImplementation(() =>
+        resposta({ ...ajustes, enabled: false, ...extra })
+      );
+      const passagem = usePassagem(opcoes);
+      await passagem.carregar(9);
+      await passagem.salvar(9);
+      return {
+        passagem,
+        ia: CrmKanbanAPI.updateAiSettings.mock.calls[0][1].ai_settings,
+      };
+    };
+
+    it('vindo do canal, ligar a regra liga a IA junto, sem escrever ao cliente', async () => {
+      const { passagem, ia } = await salvarCom({ ligaIaJunto: true });
+
+      expect(ia).toMatchObject({ enabled: true, callback_mode: 'reminder' });
+      expect(passagem.iaDoFunilLigada.value).toBe(true);
+    });
+
+    it('não liga a IA quando nada chama a equipe, com automação de etapa ou fora do canal', async () => {
+      const nada = {
+        handoff: { ...HANDOFF, enabled: false },
+        stages: [ajustes.stages[0]],
+      };
+      expect(
+        (await salvarCom({ ligaIaJunto: true }, nada)).ia
+      ).not.toHaveProperty('enabled');
+      CrmKanbanAPI.updateAiSettings.mockClear();
+      expect(
+        (await salvarCom({ ligaIaJunto: true }, { automacao_ligada: true })).ia
+      ).not.toHaveProperty('enabled');
+      CrmKanbanAPI.updateAiSettings.mockClear();
+      expect((await salvarCom()).ia).not.toHaveProperty('enabled');
+    });
+  });
 });

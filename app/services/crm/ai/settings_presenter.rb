@@ -9,7 +9,7 @@ module Crm
       end
 
       def perform
-        ajustes.merge(ai_agents).merge(@quem_recebe ? { recebem_por_caixa: recebem_por_caixa } : {})
+        ajustes.merge(ai_agents).merge(@quem_recebe ? { recebem_por_caixa: recebem_por_caixa, automacao_ligada: automacao_ligada? } : {})
       end
 
       private
@@ -66,6 +66,9 @@ module Crm
             user_ids: Crm::Entrega::QuemCuida.na_caixa(inbox: inbox, pipeline_id: @pipeline.id).map(&:id) }
         end
       end
+
+      # #4255: a tela liga a IA do funil junto com a passagem só quando isso não faz o funil escrever ao cliente.
+      def automacao_ligada? = Crm::Entrega::EscolherQuemRecebe.automacao_ligada?(@pipeline)
 
       # #1593: os agentes de IA das caixas do funil, só com a Fase 2 dos Agentes (sem ela a chave não vai e a tela mostra
       # só pessoas). Os que as regras salvas apontam vêm sempre, marcados parados quando não podem mais receber.

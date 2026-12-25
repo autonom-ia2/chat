@@ -26,9 +26,12 @@ export function usePassagemVolta() {
   const cuidaDaAtribuicao = useHasCustomRolePermission('assignment_manage');
   const temRecurso = useMapGetter('accounts/isFeatureEnabledonAccount');
 
+  const daCaixa =
+    route.query.from === ORIGEM_CAIXA && Boolean(route.query.caixa);
+
   // A volta da tela de um funil.
   const doFunil = computed(() => {
-    if (route.query.from === ORIGEM_CAIXA && route.query.caixa) {
+    if (daCaixa) {
       return {
         rotulo: t('CRM_KANBAN.PASSAGEM.HEROI.VOLTAR_CAIXA'),
         destino: {
@@ -66,5 +69,5 @@ export function usePassagemVolta() {
     };
   });
 
-  return { doFunil, daLista };
+  return { doFunil, daLista, daCaixa };
 }

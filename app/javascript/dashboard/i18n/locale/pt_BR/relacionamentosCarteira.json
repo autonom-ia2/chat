@@ -950,6 +950,7 @@
         "ENTRAM": "{count} seguro pronto para entrar, | {count} seguros prontos para entrar,",
         "DE_PESSOAS": "de {count} pessoa. | de {count} pessoas.",
         "NENHUM": "Nenhum seguro pronto para entrar ainda.",
+        "COMPLETE": "Complete o que falta acima ou deixe o PDF de fora.",
         "PRECISAM": "{n} precisa de você | {n} precisam de você",
         "NAO_LEU": "{n} não deram para ler",
         "FORA": "{n} deixados de fora",
@@ -980,9 +981,7 @@
           "EMAIL": "Achei o e-mail {valor}, mas ele pode ser do corretor. É do cliente?",
           "VALOR": "O cliente paga {valor} por este seguro?",
           "SIM": "Sim",
-          "NAO": "Não",
-          "E_DO_CLIENTE": "Sim, é do cliente",
-          "NAO_E_DO_CLIENTE": "Não, não é do cliente"
+          "NAO": "Não"
         },
         "ESTADO": {
           "FALHOU": "Não consegui ler este PDF. Envie este PDF outra vez, ou peça à seguradora o PDF da apólice, não a cópia escaneada.",

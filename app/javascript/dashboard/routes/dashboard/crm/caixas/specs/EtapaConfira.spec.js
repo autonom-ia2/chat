@@ -118,9 +118,10 @@ describe('EtapaConfira', () => {
     expect(muda).not.toContain('a equipe cria o card');
   });
 
-  it('with the AI agent tab per inbox on, calls the agent from another system an AI agent (#1648)', () => {
+  it('with the AI agent tab per inbox on, calls the agent from another system an AI agent (#1648)', async () => {
     porCaixa.ligada = true;
     const wrapper = render(true);
+    await wrapper.setProps({ quemRecebe: { triagem: [], funis: {} } });
 
     expect(wrapper.find('[data-robo]').text()).toBe(
       'Primeiro atende Robô n8n, o agente de IA. Depois, as pessoas abaixo.'
@@ -283,10 +284,10 @@ describe('EtapaConfira: quem recebe', () => {
 
       expect(linha(wrapper, 'Vendas')).toBe('Vendas:Ana');
       expect(linha(wrapper, 'Pós-venda')).toBe(
-        'Pós-venda: A conversa fica com Issy. Ninguém da equipe é chamado.Alterar'
+        'Pós-venda:A conversa fica com Issy. Ninguém da equipe é chamado.Alterar'
       );
       expect(linha(wrapper, 'Sem assunto')).toBe(
-        'Sem assunto: A conversa fica com Issy até virar card.'
+        'Sem assunto:A conversa fica com Issy até virar card.'
       );
       expect(wrapper.find('[data-robo]').text()).toBe('Issy atende primeiro.');
       expect(wrapper.find('[data-rodizio-apoio]').exists()).toBe(true);

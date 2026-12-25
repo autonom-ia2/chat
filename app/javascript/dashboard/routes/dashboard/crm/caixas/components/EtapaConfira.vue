@@ -22,6 +22,7 @@ import {
 } from '../helpers/caixa';
 import {
   agentesDoFormulario,
+  areaQueAtende,
   donoDoFunil,
   ficaNaCaixa,
   funisDoAgente,
@@ -227,7 +228,7 @@ const rodizio = computed(() => [
         quemRecebe: props.quemRecebe,
         chave: funil.id,
         form: props.form,
-        daArea: agente,
+        daArea: areaQueAtende(props.form, funil),
       }),
     };
   }),
@@ -239,9 +240,9 @@ const fraseDoRobo = computed(() => {
   const nome = props.form.agent_bot?.name;
   if (roboExterno(props.form.agent_bot) && !porCaixa.value)
     return t('CRM_CAIXAS.CONFIRA.ROBO_EXTERNO', { nome });
-  return t(`CRM_CAIXAS.CONFIRA.${algumFica.value ? 'ROBO_SO' : 'ROBO'}`, {
-    nome,
-  });
+  // Sem a resposta do servidor, só o que é certo.
+  const semPromessa = !props.quemRecebe || algumFica.value;
+  return t(`CRM_CAIXAS.CONFIRA.${semPromessa ? 'ROBO_SO' : 'ROBO'}`, { nome });
 });
 
 const ninguemRecebe = computed(() => {
@@ -284,7 +285,7 @@ const lista = computed(() =>
 </script>
 
 <template>
-  <div class="flex flex-col gap-4">
+  <div class="flex flex-col gap-4 md:gap-6">
     <section
       v-if="!funisMarcados.length"
       class="rounded-2xl border border-n-amber-7 bg-n-amber-2 p-4 md:p-6 text-base text-n-slate-12"
@@ -367,16 +368,16 @@ const lista = computed(() =>
         <p
           v-if="quemRecebe && alguemRecebe"
           data-rodizio-apoio
-          class="-mt-2 mb-0 text-sm text-n-slate-11"
+          class="-mt-1 mb-0 text-sm text-n-slate-11"
         >
           {{ $t('CRM_CAIXAS.CONFIRA.RODIZIO_APOIO') }}
         </p>
         <p
           v-if="form.agent_bot && !porta && alguemRecebe"
           data-robo
-          class="mb-0 flex items-center gap-2 text-[0.9375rem] text-n-slate-12"
+          class="mb-0 flex items-start gap-2 text-[0.9375rem] text-n-slate-12"
         >
-          <span class="i-lucide-bot size-4" aria-hidden="true" />
+          <span class="i-lucide-bot mt-1 size-4 shrink-0" aria-hidden="true" />
           {{ fraseDoRobo }}
         </p>
         <div
@@ -432,30 +433,34 @@ const lista = computed(() =>
             <span
               v-if="item.fica"
               data-rodizio-fica
-              class="flex basis-full flex-wrap items-center gap-x-3 ps-4"
+              class="flex basis-full items-start gap-2 ps-4"
             >
-              <span class="flex items-start gap-2">
-                <span
-                  class="i-lucide-bot mt-0.5 size-4 shrink-0 text-n-iris-11"
-                  aria-hidden="true"
-                />
-                {{
-                  $t(
-                    `CRM_CAIXAS.CONFIRA.${item.funilId ? 'FICA' : 'FICA_SEM_CARD'}`,
-                    { nome: item.fica }
-                  )
-                }}
-              </span>
-              <Button
-                v-if="item.funilId && podeAlterarPassagem"
-                link
-                :label="$t('CRM_CAIXAS.CONFIRA.ALTERAR')"
-                :aria-label="
-                  $t('CRM_CAIXAS.CONFIRA.ALTERAR_ROTULO', { funil: item.nome })
-                "
-                class="-my-2 !min-h-11"
-                @click="$emit('alterarPassagem', item.funilId)"
+              <span
+                class="i-lucide-bot mt-1 size-4 shrink-0 text-n-iris-11"
+                aria-hidden="true"
               />
+              <span class="flex min-w-0 flex-wrap items-center gap-x-3">
+                <span>
+                  {{
+                    $t(
+                      `CRM_CAIXAS.CONFIRA.${item.funilId ? 'FICA' : 'FICA_SEM_CARD'}`,
+                      { nome: item.fica }
+                    )
+                  }}
+                </span>
+                <Button
+                  v-if="item.funilId && podeAlterarPassagem"
+                  link
+                  :label="$t('CRM_CAIXAS.CONFIRA.ALTERAR')"
+                  :aria-label="
+                    $t('CRM_CAIXAS.CONFIRA.ALTERAR_ROTULO', {
+                      funil: item.nome,
+                    })
+                  "
+                  class="-my-2 !min-h-11"
+                  @click="$emit('alterarPassagem', item.funilId)"
+                />
+              </span>
             </span>
             <span
               v-else-if="!item.agente"

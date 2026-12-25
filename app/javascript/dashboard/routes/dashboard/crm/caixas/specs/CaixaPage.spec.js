@@ -240,4 +240,43 @@ describe('CaixaPage: quem recebe', () => {
     );
     rota.query = { etapa: '2' };
   });
+
+  // #4255 — o que ficou guardado não volta por cima do que foi salvo depois.
+  it('drops what was marked when the inbox is opened another way', async () => {
+    api.quemRecebe.mockResolvedValue({
+      triagem: [],
+      funis: { 1: [] },
+      sem_passagem: ['triagem', 1],
+    });
+    rota.query = { etapa: '3' };
+    const wrapper = render();
+    await flushPromises();
+    await wrapper.get('[data-modo="off"]').trigger('click');
+    await wrapper.get('[data-continuar]').trigger('click');
+    await flushPromises();
+    await wrapper.get('[data-rodizio-fica] button').trigger('click');
+
+    rota.query = { etapa: '2' };
+    render();
+    await flushPromises();
+    rota.query = { etapa: '4', volta: '1' };
+    const depois = render();
+    await flushPromises();
+
+    expect(depois.text()).not.toContain(
+      'Nada acontece sozinho: a equipe cria o card.'
+    );
+    rota.query = { etapa: '2' };
+  });
+
+  // #4255 — sem a resposta, a tela não promete a equipe.
+  it('does not promise the team before the server answers', async () => {
+    api.quemRecebe.mockReturnValue(new Promise(() => {}));
+    rota.query = { etapa: '4' };
+    const wrapper = render();
+    await flushPromises();
+
+    expect(wrapper.text()).toContain('Clara atende primeiro.');
+    rota.query = { etapa: '2' };
+  });
 });
