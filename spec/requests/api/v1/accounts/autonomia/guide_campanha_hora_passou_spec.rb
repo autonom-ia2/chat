@@ -70,7 +70,7 @@ RSpec.describe 'Guia da Plataforma — campanha confirmada depois da hora marcad
     expect(corpo.dig('descricao', 'conserto')).to include('rotulo' => 'Escolher outra hora', 'mesmo_assim' => 'Mandar agora', 'agora' => true,
                                                           'nao' => 'Não mandar',
                                                           'pedido' => 'Quero escolher outra hora para a campanha "Natal", que vai para ' \
-                                                                      'até 1 pessoa.')
+                                                                      'até 1 pessoa com a etiqueta "vip".')
     expect(conta.campaigns.count).to eq(0)
     # A conversa reaberta mostra a mesma pergunta, e a tela que repete sozinha também não manda.
     expect(turno.reload).to have_attributes(acao_estado: nil, acao: include('descricao' => corpo['descricao']))
@@ -84,7 +84,7 @@ RSpec.describe 'Guia da Plataforma — campanha confirmada depois da hora marcad
     tocar(turno)
 
     expect(tocar(turno, agora: true)).to include('mensagem' => 'Pronto. A campanha começa a sair em até 5 minutos.',
-                                                 'descricao' => include('frase' => 'Mandar para até 1 pessoa agora.'))
+                                                 'descricao' => include('frase' => 'Mandar para até 1 pessoa com a etiqueta "vip" agora.'))
     expect(conta.campaigns.sole.scheduled_at).to eq(Time.current)
 
     tocar(turno, agora: true)
@@ -119,7 +119,7 @@ RSpec.describe 'Guia da Plataforma — campanha confirmada depois da hora marcad
       travel 40.seconds
 
       expect(tocar(turno, repeticao: true)).to include('mensagem' => em_5_minutos,
-                                                       'descricao' => include('frase' => 'Mandar para até 1 pessoa agora.'))
+                                                       'descricao' => include('frase' => 'Mandar para até 1 pessoa com a etiqueta "vip" agora.'))
       tocar(turno, agora: true)
       expect(conta.campaigns.sole.scheduled_at).to eq(dez_horas + 20.minutes)
       expect(turno.reload).to have_attributes(acao_estado: 'feita', acao_resultado: em_5_minutos)
@@ -332,7 +332,7 @@ RSpec.describe 'Guia da Plataforma — campanha confirmada depois da hora marcad
       expect(campanha.reload.scheduled_at).to eq(dez_horas + 2.days)
       descricao = tocar(hora, agora: true)['descricao']
       expect(campanha.reload.scheduled_at).to eq(Time.current)
-      expect(descricao).to include('frase' => 'Mandar para até 1 pessoa agora.', 'campanha' => 'Natal')
+      expect(descricao).to include('frase' => 'Mandar para até 1 pessoa com a etiqueta "vip" agora.', 'campanha' => 'Natal')
       expect(descricao['detalhe']).not_to include('Quando')
 
       tocar(nome)

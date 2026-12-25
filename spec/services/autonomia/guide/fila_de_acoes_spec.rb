@@ -142,7 +142,7 @@ RSpec.describe Autonomia::Guide::FilaDeAcoes do
         campanha('Natal', conserto: conserto)
         na_ida(2)
 
-        expect(campanha('Páscoa')).to eq(total: 2, no_lugar_de: nil)
+        expect(campanha('Páscoa')).to eq(total: 2, no_lugar_de: nil, falta_em_outra: true)
         expect(frases).to eq(['Páscoa', 'Natal sem público'])
       end
     end
@@ -229,6 +229,337 @@ RSpec.describe Autonomia::Guide::FilaDeAcoes do
 
         expect(na_tela).to be_empty
       end
+    end
+  end
+
+  # #4212: a hora passou, e a pessoa respondeu escrevendo em vez de tocar em "Escolher outra hora".
+  describe 'a ação corrigida em outra pergunta' do
+    let(:contexto_de_agora) { Autonomia::Guide::Contexto.new(account: conta, user: pessoa, registro: registro) }
+    let!(:antiga) do
+      campanha(contexto, 'Natal', frase: 'Natal às 10h')
+      propor('DELETE inboxes/:id', id: 1, frase: 'Apagar a caixa')
+      responder
+    end
+
+    def campanha(quem, titulo, frase: titulo, conserto: nil)
+      quem.propor(nome: 'POST campaigns', dados: { caminho: {}, corpo: { 'title' => titulo } },
+                  descricao: { frase: frase, conserto: conserto }.compact)
+    end
+
+    def responder_de_novo
+      turno = Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: SecureRandom.uuid, pergunta: 'amanhã às 15h', tela: 'home')
+      acao = Autonomia::Guide::Turno.concluir(turno.pedido_id, { text: 'Confira.', available: true, acao: contexto_de_agora.proposta }, {})
+      [turno.reload, acao]
+    end
+
+    # O que `AcaoConfirmada` grava quando a pessoa toca depois da hora.
+    def passar_a_hora(turno)
+      conserto = { 'falta' => 'A hora marcada já passou.', 'pedido' => 'Quero outra hora.', 'agora' => true }
+      turno.update!(acao: turno.acao.deep_merge('descricao' => { 'conserto' => conserto }))
+    end
+
+    it 'toma o lugar da antiga e leva a que esperava, na hora e ao reabrir', :aggregate_failures do
+      passar_a_hora(antiga)
+      campanha(contexto_de_agora, 'Natal', frase: 'Natal às 15h')
+      nova, acao = responder_de_novo
+
+      expect(acao['no_lugar_de']).to eq([antiga.pedido_id])
+      expect(frases(acao)).to eq(['Natal às 15h', 'Apagar a caixa'])
+      expect(acao['fila']).to include('posicao' => 1, 'total' => 2)
+      expect(antiga.reload.acao_estado).to eq('cancelada')
+      expect(cartoes).to eq(['Natal às 10h', 'Natal às 15h'])
+      expect(na_tela.last['acao']['no_lugar_de']).to eq([antiga.pedido_id])
+      expect(na_tela.last.dig('acao', 'fila', 'proximas').pluck('pedido_id')).to eq([turno_de('Apagar a caixa').pedido_id])
+
+      nova.update!(acao_estado: 'feita')
+      expect(cartoes).to eq(['Natal às 10h', 'Natal às 15h', 'Apagar a caixa'])
+    end
+
+    it 'a que esperava e voltou junto aparece uma vez só', :aggregate_failures do
+      passar_a_hora(antiga)
+      campanha(contexto_de_agora, 'Natal', frase: 'Natal às 15h')
+      contexto_de_agora.propor(nome: 'DELETE inboxes/:id', dados: { caminho: { id: 1 }, corpo: {} }, descricao: { frase: 'Apagar a caixa' })
+      nova, acao = responder_de_novo
+
+      expect(frases(acao)).to eq(['Natal às 15h', 'Apagar a caixa'])
+      nova.update!(acao_estado: 'feita')
+      expect(cartoes).to eq(['Natal às 10h', 'Natal às 15h', 'Apagar a caixa'])
+    end
+
+    # Quem responde ao que falta escreve, e o cartão dela perde os botões: na frente, seguraria as outras.
+    it 'a corrigida que ainda pede algo fica por último', :aggregate_failures do
+      passar_a_hora(antiga)
+      campanha(contexto_de_agora, 'Natal', frase: 'Natal sem público', conserto: { falta: 'Falta o público.', pedido: 'Quais?' })
+      nova, acao = responder_de_novo
+
+      expect(frases(acao)).to eq(['Apagar a caixa', 'Natal sem público'])
+      expect(cartoes).to eq(['Natal às 10h', 'Apagar a caixa'])
+      expect(nova.acao.keys).not_to include('pedido_id')
+
+      nova.update!(acao_estado: 'feita')
+      expect(cartoes).to eq(['Natal às 10h', 'Apagar a caixa', 'Natal sem público'])
+    end
+
+    it 'outra campanha não mexe na que ainda espera a hora', :aggregate_failures do
+      passar_a_hora(antiga)
+      campanha(contexto_de_agora, 'Páscoa')
+      _nova, acao = responder_de_novo
+
+      expect(acao).not_to have_key('no_lugar_de')
+      expect(antiga.reload.acao_estado).to be_nil
+      expect(na_tela.first.dig('acao', 'fila', 'proximas').size).to eq(1)
+    end
+
+    it 'a que já começou não é trocada', :aggregate_failures do
+      passar_a_hora(antiga)
+      antiga.update!(acao_estado: 'comecou')
+      campanha(contexto_de_agora, 'Natal', frase: 'Natal às 15h')
+      _nova, acao = responder_de_novo
+
+      expect(acao).not_to have_key('no_lugar_de')
+      expect(antiga.reload.acao_estado).to eq('comecou')
+    end
+
+    # A prova com duas conexões ao mesmo tempo está no PR; aqui fica cada ordem, uma depois da outra.
+    describe 'com o toque na antiga' do
+      let(:saidas) { [] }
+
+      before do
+        plataforma = instance_double(Autonomia::Guide::Acoes)
+        allow(plataforma).to receive(:executar) do |_acao, dados|
+          saidas << (dados[:corpo][:title] || dados[:caminho][:id])
+          Autonomia::Guide::Acoes::Resultado.new(ok: true, mensagem: 'Pronto.')
+        end
+        allow(Autonomia::Guide::Acoes).to receive(:new).and_return(plataforma)
+      end
+
+      def tocar(turno)
+        pedido = { acao: turno.acao['nome'], dados: turno.acao['dados'].deep_symbolize_keys, pedido_id: turno.pedido_id, agora: true }
+        Autonomia::Guide::AcaoConfirmada.new(account: conta, user: pessoa, account_user: nil, pedido: pedido).perform
+      end
+
+      it 'depois da troca, nada sai, e a tela é levada ao cartão novo', :aggregate_failures do
+        passar_a_hora(antiga)
+        campanha(contexto_de_agora, 'Natal', frase: 'Natal às 15h')
+        nova, = responder_de_novo
+
+        expect(tocar(antiga).estado).to eq('corrigida')
+        expect(saidas).to be_empty
+        expect(tocar(nova).estado).to eq('feita')
+        expect(saidas).to eq(['Natal'])
+      end
+
+      it 'antes da troca, a corrigida chega parada', :aggregate_failures do
+        passar_a_hora(antiga)
+        campanha(contexto_de_agora, 'Natal', frase: 'Natal às 15h')
+        turno = Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: SecureRandom.uuid, pergunta: 'às 15h', tela: 'home')
+        travel(1.second) { tocar(antiga) }
+        acao = Autonomia::Guide::Turno.concluir(turno.pedido_id, { text: 'Confira.', available: true, acao: contexto_de_agora.proposta }, {})
+
+        expect(acao).to include('ja_foi' => true)
+        # "Mudei para as 15h" deixaria a pessoa achando que falta tocar.
+        expect(turno.reload.resposta).to eq(I18n.t('autonomia.guide.ja_foi'))
+        expect(acao).not_to have_key('no_lugar_de')
+        expect(saidas).to eq(['Natal'])
+      end
+
+      it 'a parada cuja hora passou no toque volta a perguntar, com os botões, ao reabrir', :aggregate_failures do
+        passar_a_hora(antiga)
+        contexto_de_agora.propor(nome: 'POST campaigns', dados: { caminho: {}, corpo: { 'title' => 'Natal' } },
+                                 descricao: { frase: 'Natal às 15h', marcada: { ate: 1.hour.from_now.iso8601, pedido: 'Outra hora.' } })
+        turno = Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: SecureRandom.uuid, pergunta: 'às 15h', tela: 'home')
+        travel(1.second) { tocar(antiga) }
+        Autonomia::Guide::Turno.concluir(turno.pedido_id, { text: 'Confira.', available: true, acao: contexto_de_agora.proposta }, {})
+        nova = turno.reload
+        expect(nova.acao).to include('ja_foi' => true)
+        pedido = { acao: nova.acao['nome'], dados: nova.acao['dados'].deep_symbolize_keys, pedido_id: nova.pedido_id }
+
+        travel(2.hours) do
+          desfecho = Autonomia::Guide::AcaoConfirmada.new(account: conta, user: pessoa, account_user: nil, pedido: pedido).perform
+          expect(desfecho.estado).to eq('hora_passou')
+        end
+
+        expect(saidas).to eq(['Natal'])
+        expect(nova.reload.acao).not_to have_key('ja_foi')
+        expect(nova.acao.dig('descricao', 'conserto', 'agora')).to be(true)
+      end
+
+      # Com outra atrás, tocar em "Escolher outra hora" guarda o "Não" da antiga, e a próxima aparece.
+      it 'na que a tela já recusou para mostrar a próxima, também não sai nada', :aggregate_failures do
+        passar_a_hora(antiga)
+        recusar(antiga)
+        campanha(contexto_de_agora, 'Natal', frase: 'Natal às 15h')
+        contexto_de_agora.propor(nome: 'DELETE inboxes/:id', dados: { caminho: { id: 1 }, corpo: {} }, descricao: { frase: 'Tirar a caixa' })
+        _nova, acao = responder_de_novo
+
+        expect(tocar(antiga).estado).to eq('corrigida')
+        expect(saidas).to be_empty
+        # A próxima, que voltou igual, sai do cartão de cima e fica na fila deste.
+        expect(frases(acao)).to eq(['Natal às 15h', 'Tirar a caixa'])
+        expect(turno_de('Apagar a caixa')).to be_corrigida
+        expect(cartoes).to eq(['Natal às 10h', 'Apagar a caixa', 'Natal às 15h'])
+      end
+
+      it 'antes da troca, com outra para responder: a fala leva a ela, sem dizer que mudou', :aggregate_failures do
+        passar_a_hora(antiga)
+        campanha(contexto_de_agora, 'Natal', frase: 'Natal às 15h')
+        campanha(contexto_de_agora, 'Páscoa', frase: 'Páscoa')
+        turno = Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: SecureRandom.uuid, pergunta: 'às 15h', tela: 'home')
+        travel(1.second) { tocar(antiga) }
+        acao = Autonomia::Guide::Turno.concluir(turno.pedido_id, { text: 'Mudei.', available: true, acao: contexto_de_agora.proposta }, {})
+
+        expect(frases(acao)).to eq(['Páscoa', 'Natal às 15h'])
+        expect(turno.reload.resposta).to eq(I18n.t('autonomia.guide.ja_foi_e_segue'))
+      end
+
+      it 'duas de mesmo nome, e a primeira já foi: a segunda, que voltou igual, continua perguntando num cartão só', :aggregate_failures do
+        segunda = turno_de('Apagar a caixa')
+        corpo = { 'title' => 'Natal', 'audience' => [{ 'type' => 'Label', 'id' => 1 }] }
+        segunda.update!(acao: segunda.acao.merge('nome' => 'POST campaigns', 'dados' => { 'caminho' => {}, 'corpo' => corpo }))
+        passar_a_hora(antiga)
+        campanha(contexto_de_agora, 'Natal', frase: 'Natal às 15h')
+        contexto_de_agora.propor(nome: 'POST campaigns', dados: { caminho: {}, corpo: corpo }, descricao: { frase: 'Outra Natal' })
+        turno = Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: SecureRandom.uuid, pergunta: 'às 15h', tela: 'home')
+        travel(1.second) { tocar(antiga) }
+        acao = Autonomia::Guide::Turno.concluir(turno.pedido_id, { text: 'Mudei.', available: true, acao: contexto_de_agora.proposta }, {})
+
+        expect(frases(acao)).to eq(['Outra Natal', 'Natal às 15h'])
+        expect(acao).not_to have_key('ja_foi')
+        expect(segunda.reload).to be_corrigida
+      end
+
+      it 'a próxima que voltou sozinha e igual fica só no cartão de baixo', :aggregate_failures do
+        passar_a_hora(antiga)
+        recusar(antiga)
+        contexto_de_agora.propor(nome: 'DELETE inboxes/:id', dados: { caminho: { id: 1 }, corpo: {} }, descricao: { frase: 'Tirar a caixa' })
+        proxima = turno_de('Apagar a caixa')
+        nova, acao = responder_de_novo
+
+        expect(acao).to include('no_lugar_de' => [proxima.pedido_id], 'descricao' => { 'frase' => 'Tirar a caixa' })
+        expect(antiga.reload).not_to be_corrigida
+        expect([tocar(proxima).estado, tocar(nova).estado]).to eq(%w[corrigida feita])
+        expect(saidas).to eq([1])
+      end
+
+      it 'a que passou para o turno da pergunta sai uma vez, venha o toque de que aba vier', :aggregate_failures do
+        passar_a_hora(antiga)
+        esperava = turno_de('Apagar a caixa')
+        campanha(contexto_de_agora, 'Natal', frase: 'Natal sem público', conserto: { falta: 'Falta o público.', pedido: 'Quais?' })
+        nova, = responder_de_novo
+        2.times { tocar(esperava) }
+
+        expect(saidas).to eq([1])
+        expect(nova.reload.acao_estado).to eq('feita')
+      end
+
+      it 'o "Não" de uma aba antiga vale para o turno em que ela está', :aggregate_failures do
+        passar_a_hora(antiga)
+        esperava = turno_de('Apagar a caixa')
+        campanha(contexto_de_agora, 'Natal', frase: 'Natal sem público', conserto: { falta: 'Falta o público.', pedido: 'Quais?' })
+        nova, = responder_de_novo
+        recusar(esperava)
+
+        expect(nova.reload.acao_estado).to eq('cancelada')
+      end
+    end
+
+    it 'a que esperava e voltou com outra frase do modelo é uma só' do
+      passar_a_hora(antiga)
+      campanha(contexto_de_agora, 'Natal', frase: 'Natal às 15h')
+      contexto_de_agora.propor(nome: 'DELETE inboxes/:id', dados: { descricao: 'Tirar a caixa.', caminho: { id: '1' }, corpo: {} },
+                               descricao: { frase: 'Tirar a caixa' })
+      _nova, acao = responder_de_novo
+
+      expect(frases(acao)).to eq(['Natal às 15h', 'Tirar a caixa'])
+    end
+
+    it 'a que esperava com o mesmo nome, em outra caixa, continua na fila', :aggregate_failures do
+      passar_a_hora(antiga)
+      outra = { 'nome' => 'POST campaigns', 'dados' => { 'caminho' => {}, 'corpo' => { 'title' => 'Natal', 'inbox_id' => 9 } },
+                'descricao' => { 'frase' => 'Natal da outra caixa', 'conserto' => { 'falta' => 'Falta o público.' } } }
+      esperava = turno_de('Apagar a caixa')
+      esperava.update!(acao: esperava.acao.merge(outra))
+      campanha(contexto_de_agora, 'Natal', frase: 'Natal às 15h')
+      _nova, acao = responder_de_novo
+
+      expect(frases(acao)).to eq(['Natal às 15h', 'Natal da outra caixa'])
+      expect(esperava.reload).not_to be_trocada
+    end
+
+    it 'a que esperava com o mesmo nome e a mesma caixa também continua: só uma proposta voltou', :aggregate_failures do
+      passar_a_hora(antiga)
+      outra = { 'nome' => 'POST campaigns', 'dados' => { 'caminho' => {}, 'corpo' => { 'title' => 'Natal', 'message' => 'Outra' } },
+                'descricao' => { 'frase' => 'Natal para outro público', 'conserto' => { 'falta' => 'Falta o público.' } } }
+      esperava = turno_de('Apagar a caixa')
+      esperava.update!(acao: esperava.acao.merge(outra))
+      campanha(contexto_de_agora, 'Natal', frase: 'Natal às 15h')
+      _nova, acao = responder_de_novo
+
+      expect(frases(acao)).to eq(['Natal às 15h', 'Natal para outro público'])
+      expect(esperava.reload.acao_estado).to be_nil
+    end
+
+    describe 'com duas de mesmo nome, uma em cada caixa, e as duas pedindo algo' do
+      let(:falta) { { 'falta' => 'Falta o público.', 'pedido' => 'Quais?' } }
+      let(:esperava) { turno_de('Apagar a caixa') }
+
+      before do
+        { antiga => 8, esperava => 9 }.each do |turno, caixa|
+          dela = { 'nome' => 'POST campaigns', 'dados' => { 'caminho' => {}, 'corpo' => { 'title' => 'Natal', 'inbox_id' => caixa } },
+                   'descricao' => { 'frase' => "Natal da #{caixa}", 'conserto' => falta } }
+          turno.update!(acao: turno.acao.merge(dela))
+        end
+      end
+
+      def completa(caixa)
+        corpo = { 'title' => 'Natal', 'inbox_id' => caixa, 'audience' => [{ 'type' => 'Label', 'id' => 1 }] }
+        contexto_de_agora.propor(nome: 'POST campaigns', dados: { caminho: {}, corpo: corpo },
+                                 descricao: { frase: "Natal da #{caixa}, completa" })
+      end
+
+      it 'as duas completas são um cartão para cada campanha', :aggregate_failures do
+        [9, 8].each { |caixa| completa(caixa) }
+        _nova, acao = responder_de_novo
+
+        expect(frases(acao)).to eq(['Natal da 9, completa', 'Natal da 8, completa'])
+        expect(acao['no_lugar_de']).to contain_exactly(antiga.pedido_id, esperava.pedido_id)
+        expect(esperava.reload).to be_trocada
+      end
+
+      it 'só a que esperava voltou: a que está à vista continua, e a outra é um cartão só', :aggregate_failures do
+        completa(9)
+        _nova, acao = responder_de_novo
+
+        expect(acao['no_lugar_de']).to eq([esperava.pedido_id])
+        expect(antiga.reload.acao_estado).to be_nil
+        expect(esperava.reload).to be_trocada
+        expect(cartoes).to eq(['Natal da 8', 'Natal da 9, completa'])
+      end
+    end
+
+    it 'duas esperando com o mesmo nome e a mesma caixa, e uma voltou completa: a outra continua', :aggregate_failures do
+      falta = { 'nome' => 'POST campaigns', 'dados' => { 'caminho' => {}, 'corpo' => { 'title' => 'Natal', 'inbox_id' => 9 } },
+                'descricao' => { 'frase' => 'Natal da 9', 'conserto' => { 'falta' => 'Falta o público.' } } }
+      uma = turno_de('Apagar a caixa')
+      uma.update!(acao: uma.acao.merge(falta))
+      outra = conversa.turnos.create!(uma.attributes.slice('account_id', 'user_id', 'status', 'resposta', 'diagnostico', 'acao')
+                                         .merge('pedido_id' => SecureRandom.uuid, 'created_at' => uma.created_at + Rational(1, 1_000_000)))
+      corpo = { 'title' => 'Natal', 'inbox_id' => 9, 'audience' => [{ 'type' => 'Label', 'id' => 1 }] }
+      contexto_de_agora.propor(nome: 'POST campaigns', dados: { caminho: {}, corpo: corpo }, descricao: { frase: 'Natal da 9, completa' })
+      responder_de_novo
+
+      expect(uma.reload).to be_trocada
+      expect(outra.reload.acao_estado).to be_nil
+    end
+
+    it 'sem outra atrás, a antiga também dá lugar', :aggregate_failures do
+      turno_de('Apagar a caixa').update!(acao_estado: 'cancelada')
+      passar_a_hora(antiga)
+      campanha(contexto_de_agora, 'Natal', frase: 'Natal às 15h')
+      _nova, acao = responder_de_novo
+
+      expect(acao).to include('no_lugar_de' => [antiga.pedido_id])
+      expect(antiga.reload).to have_attributes(acao_estado: 'cancelada', corrigida?: true)
     end
   end
 

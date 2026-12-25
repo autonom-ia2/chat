@@ -3,10 +3,36 @@ module Autonomia::Guide::CartaoDaCampanha::Publico
   TODOS = ::Autonomia::Automacao::CampanhaSemEtiquetas::TODOS
   FORA = ::Autonomia::Automacao::CampanhaSemEtiquetas::TIPO
 
+  # O WhatsApp API aceita o público como texto JSON; o que não se lê é público vazio, como no envio.
+  def self.em_lista(publico)
+    Array.wrap(publico.is_a?(String) ? JSON.parse(publico) : publico).grep(Hash).map(&:with_indifferent_access)
+  rescue JSON::ParserError
+    []
+  end
+
+  # As etiquetas, ou a lista importada, de um pedido ou de uma campanha: [tipo, ids]. nil quando não dá para comparar.
+  def self.escolhido(publico, lista = nil)
+    return comparavel('lista', [lista]) if lista.present?
+
+    itens = em_lista(publico)
+    comparavel('etiqueta', itens.pluck(:id)) if itens.any? && itens.all? { |item| item[:type] == 'Label' }
+  end
+
+  def self.comparavel(tipo, ids)
+    ids = ids.map { |id| Integer(id.to_s, 10, exception: false) }
+    [tipo, ids] if ids.all?
+  end
+
+  # Os dois são conhecidos e não têm nada em comum. Lista com etiqueta não se compara: pode ser a mesma gente.
+  def self.outro?(este, outro)
+    este.present? && outro.present? && este.first == outro.first && !este.last.intersect?(outro.last)
+  end
+
   # Há público escolhido, mas hoje ninguém nele receberia.
   def vazio? = @vazio.present?
 
-  # Quantas pessoas vão receber, depois de lido o público; se a conta falhou, quem são. nil quando não dá para saber.
+  # Quantas pessoas vão receber, depois de lido o público, e quais, quando é uma etiqueta ou um público só; se a conta falhou,
+  # quem são. nil quando não dá para saber.
   attr_reader :pessoas
 
   def alcance = (texto('alcance', pessoas: pessoas) if envia? && sai?)
@@ -48,7 +74,7 @@ module Autonomia::Guide::CartaoDaCampanha::Publico
   def menos(quem, fora) = fora.empty? || vazio? ? quem : "#{quem}, #{texto('menos', nomes: entre_aspas(fora))}"
 
   def itens_do(publico, caixa)
-    itens = em_lista(publico).grep(Hash).map(&:with_indifferent_access)
+    itens = ::Autonomia::Guide::CartaoDaCampanha::Publico.em_lista(publico)
     caixa ? itens : itens.select { |item| item[:type] == 'Label' }
   end
 
@@ -56,7 +82,10 @@ module Autonomia::Guide::CartaoDaCampanha::Publico
     etiquetas = { count: dentro.size, nomes: entre_aspas(dentro) }
     return ninguem(('com_etiqueta' unless todos), **etiquetas) if total.zero?
 
-    todos ? texto('todos', pessoas: ate(total)) : texto('etiquetas', **etiquetas, pessoas: ate(total))
+    return texto('todos', pessoas: ate(total)) if todos
+
+    quem = texto('etiquetas', **etiquetas, pessoas: ate(total))
+    dentro.one? ? @pessoas = quem : quem
   end
 
   def sem_numero(dentro, todos)
@@ -95,13 +124,6 @@ module Autonomia::Guide::CartaoDaCampanha::Publico
     identidades.group_by(&:first).count { |_, da_pessoa| da_pessoa.one? }
   end
 
-  # O WhatsApp API aceita o público como texto JSON; o que não se lê é público vazio, como no envio.
-  def em_lista(publico)
-    Array.wrap(publico.is_a?(String) ? JSON.parse(publico) : publico)
-  rescue JSON::ParserError
-    []
-  end
-
   # O público salvo e quantas pessoas ele tem no canal, contadas quando ele foi salvo. Sem o canal não há conta: vai só o
   # nome, e nunca "ninguém".
   def pelo_publico(publico, canal)
@@ -111,7 +133,7 @@ module Autonomia::Guide::CartaoDaCampanha::Publico
     total = quantos_no(publico, canal) if canal
     return ninguem('do_publico', nome: nome) if total&.zero?
 
-    total ? texto('publico', nome: nome, pessoas: ate(total)) : nome
+    total ? @pessoas = texto('publico', nome: nome, pessoas: ate(total)) : nome
   end
 
   def quantos_no(publico, canal) = contados_no(publico, canal) || importados(publico, canal)
