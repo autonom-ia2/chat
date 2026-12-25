@@ -47,6 +47,9 @@ class Autonomia::Guide::OutrasConversas
     confirmadas.select { |turno| igual.call(turno.acao, nova) }.max_by(&:id) || a_da_apagada(nova)
   end
 
+  # Os cartões do mesmo pedido que já deram lugar a outro.
+  def que_deram_lugar = do_mesmo_pedido.select { |turno| turno.corrigida? && @novas.any? { |nova| mesmo?(turno.acao, nova) } }
+
   # A proposta nova que toma o lugar de cada antiga.
   def trocas
     a_travar.reject { |turno| CONFIRMADA.include?(turno.acao_estado) }

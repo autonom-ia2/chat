@@ -57,17 +57,17 @@ module Autonomia::Guide::LugarDaAcao
   end
 
   # A pessoa confirmou neste cartão: os que deram lugar a ele ficam sabendo, mesmo que a conversa dele seja apagada depois.
-  # Sem mexer na data das conversas deles.
+  # Sem mexer na data das conversas deles. Com a conversa do meio apagada, quem liga um ao outro é o próprio pedido.
   def contar_aos_antigos
-    marca = { ::Autonomia::Guide::TrocaNaFila::CONFIRMADA_NO_NOVO => confirmada_em.iso8601(6) }.to_json
     vistos = []
-    novos = [pedido_id]
+    novos = [pedido_id, *::Autonomia::Guide::OutrasConversas.new(self, [acao]).que_deram_lugar.map(&:pedido_id)]
     until novos.empty?
       vistos += novos
-      antigos = que_deram_lugar_a(novos).where.not(pedido_id: vistos)
-      novos = antigos.pluck(:pedido_id)
-      self.class.where(pedido_id: novos).update_all(['diagnostico = diagnostico || ?::jsonb', marca]) # rubocop:disable Rails/SkipsModelValidations
+      novos = que_deram_lugar_a(novos).where.not(pedido_id: vistos).pluck(:pedido_id)
     end
+    marca = { ::Autonomia::Guide::TrocaNaFila::CONFIRMADA_NO_NOVO => confirmada_em.iso8601(6) }.to_json
+    antigos = self.class.where(pedido_id: vistos.without(pedido_id))
+    antigos.update_all(['diagnostico = diagnostico || ?::jsonb', marca]) # rubocop:disable Rails/SkipsModelValidations
   end
 
   # A conversa do cartão novo foi apagada, mas a pessoa já tinha confirmado nele: a campanha está na conta. Sem olhar para

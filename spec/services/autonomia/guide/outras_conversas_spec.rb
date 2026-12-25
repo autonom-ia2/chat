@@ -106,6 +106,17 @@ RSpec.describe Autonomia::Guide::OutrasConversas do
     expect(propor(campanha).acao.dig('onde_ver', 'params', 'campaignId')).to eq(dela.display_id.to_s)
   end
 
+  it 'apagada a conversa do meio, a primeira ainda sabe o que foi confirmado na última' do
+    antiga = propor(campanha)
+    do_meio = propor(campanha)
+    ultima = propor(campanha)
+    do_meio.conversa.destroy!
+    tocar(ultima)
+    ultima.conversa.destroy!
+
+    expect(propor(campanha, onde: antiga.conversa).acao).to include('ja_foi' => true)
+  end
+
   it 'apagou a conversa nova sem confirmar: a campanha de um colega não vale por ela', :aggregate_failures do
     antiga = propor(campanha)
     propor(campanha).conversa.destroy!
