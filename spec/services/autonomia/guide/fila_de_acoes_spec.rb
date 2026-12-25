@@ -319,6 +319,102 @@ RSpec.describe Autonomia::Guide::FilaDeAcoes do
       expect(acao).not_to have_key('no_lugar_de')
       expect(antiga.reload.acao_estado).to eq('comecou')
     end
+
+    # A prova com duas conexões ao mesmo tempo está no PR; aqui fica cada ordem, uma depois da outra.
+    describe 'com o toque na antiga' do
+      let(:saidas) { [] }
+
+      before do
+        plataforma = instance_double(Autonomia::Guide::Acoes)
+        allow(plataforma).to receive(:executar) do |_acao, dados|
+          saidas << (dados[:corpo][:title] || dados[:caminho][:id])
+          Autonomia::Guide::Acoes::Resultado.new(ok: true, mensagem: 'Pronto.')
+        end
+        allow(Autonomia::Guide::Acoes).to receive(:new).and_return(plataforma)
+      end
+
+      def tocar(turno)
+        pedido = { acao: turno.acao['nome'], dados: turno.acao['dados'].deep_symbolize_keys, pedido_id: turno.pedido_id, agora: true }
+        Autonomia::Guide::AcaoConfirmada.new(account: conta, user: pessoa, account_user: nil, pedido: pedido).perform
+      end
+
+      it 'depois da troca, nada sai, e a tela é levada ao cartão novo', :aggregate_failures do
+        passar_a_hora(antiga)
+        campanha(contexto_de_agora, 'Natal', frase: 'Natal às 15h')
+        nova, = responder_de_novo
+
+        expect(tocar(antiga).estado).to eq('corrigida')
+        expect(saidas).to be_empty
+        expect(tocar(nova).estado).to eq('feita')
+        expect(saidas).to eq(['Natal'])
+      end
+
+      it 'antes da troca, a corrigida chega parada', :aggregate_failures do
+        passar_a_hora(antiga)
+        campanha(contexto_de_agora, 'Natal', frase: 'Natal às 15h')
+        turno = Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: SecureRandom.uuid, pergunta: 'às 15h', tela: 'home')
+        travel(1.second) { tocar(antiga) }
+        acao = Autonomia::Guide::Turno.concluir(turno.pedido_id, { text: 'Confira.', available: true, acao: contexto_de_agora.proposta }, {})
+
+        expect(acao).to include('ja_foi' => true)
+        expect(acao).not_to have_key('no_lugar_de')
+        expect(saidas).to eq(['Natal'])
+      end
+
+      it 'a que passou para o turno da pergunta sai uma vez, venha o toque de que aba vier', :aggregate_failures do
+        passar_a_hora(antiga)
+        esperava = turno_de('Apagar a caixa')
+        campanha(contexto_de_agora, 'Natal', frase: 'Natal sem público', conserto: { falta: 'Falta o público.', pedido: 'Quais?' })
+        nova, = responder_de_novo
+        2.times { tocar(esperava) }
+
+        expect(saidas).to eq([1])
+        expect(nova.reload.acao_estado).to eq('feita')
+      end
+
+      it 'o "Não" de uma aba antiga vale para o turno em que ela está', :aggregate_failures do
+        passar_a_hora(antiga)
+        esperava = turno_de('Apagar a caixa')
+        campanha(contexto_de_agora, 'Natal', frase: 'Natal sem público', conserto: { falta: 'Falta o público.', pedido: 'Quais?' })
+        nova, = responder_de_novo
+        recusar(esperava)
+
+        expect(nova.reload.acao_estado).to eq('cancelada')
+      end
+    end
+
+    it 'a que esperava e voltou com outra frase do modelo é uma só' do
+      passar_a_hora(antiga)
+      campanha(contexto_de_agora, 'Natal', frase: 'Natal às 15h')
+      contexto_de_agora.propor(nome: 'DELETE inboxes/:id', dados: { descricao: 'Tirar a caixa.', caminho: { id: '1' }, corpo: {} },
+                               descricao: { frase: 'Tirar a caixa' })
+      _nova, acao = responder_de_novo
+
+      expect(frases(acao)).to eq(['Natal às 15h', 'Tirar a caixa'])
+    end
+
+    it 'a que esperava com o mesmo nome, em outra caixa, continua na fila', :aggregate_failures do
+      passar_a_hora(antiga)
+      outra = { 'nome' => 'POST campaigns', 'dados' => { 'caminho' => {}, 'corpo' => { 'title' => 'Natal', 'inbox_id' => 9 } },
+                'descricao' => { 'frase' => 'Natal da outra caixa', 'conserto' => { 'falta' => 'Falta o público.' } } }
+      esperava = turno_de('Apagar a caixa')
+      esperava.update!(acao: esperava.acao.merge(outra))
+      campanha(contexto_de_agora, 'Natal', frase: 'Natal às 15h')
+      _nova, acao = responder_de_novo
+
+      expect(frases(acao)).to eq(['Natal às 15h', 'Natal da outra caixa'])
+      expect(esperava.reload).not_to be_trocada
+    end
+
+    it 'sem outra atrás, a antiga também dá lugar', :aggregate_failures do
+      turno_de('Apagar a caixa').update!(acao_estado: 'cancelada')
+      passar_a_hora(antiga)
+      campanha(contexto_de_agora, 'Natal', frase: 'Natal às 15h')
+      _nova, acao = responder_de_novo
+
+      expect(acao).to include('no_lugar_de' => [antiga.pedido_id])
+      expect(antiga.reload).to have_attributes(acao_estado: 'cancelada', corrigida?: true)
+    end
   end
 
   describe 'o que o Guia lembra' do

@@ -16,6 +16,8 @@ class Autonomia::Guide::AcaoConfirmada
   SEM_CERTEZA = 'sem_certeza'.freeze
   # A pessoa tocou depois da hora que o cartão mostrou (#4085): nada foi feito, e ele pergunta de novo.
   HORA_PASSOU = 'hora_passou'.freeze
+  # A ação voltou corrigida em outro cartão (`TrocaNaFila`) antes deste toque: nada foi feito, e a tela leva a ele.
+  CORRIGIDA = 'corrigida'.freeze
 
   RECUSADAS = [::Autonomia::Guide::Turno::ACAO_FALHOU, ::Autonomia::Guide::Turno::ACAO_CANCELADA].freeze
 
@@ -40,6 +42,8 @@ class Autonomia::Guide::AcaoConfirmada
     return sem_turno if turno.nil?
 
     desfecho = feita? ? guardado : com_a_trava { na_trava }
+    return perform if mudou_de_turno?
+
     desfecho.descricao = turno.acao['descricao'] if hora.passou?
     desfecho
   end
@@ -51,7 +55,8 @@ class Autonomia::Guide::AcaoConfirmada
 
     @acao = turno.acao['nome']
     @dados = turno.acao['dados'].to_h.deep_symbolize_keys
-    feita? ? guardado : com_a_trava { turno.transaction { guardar_o_nao } }
+    desfecho = feita? ? guardado : com_a_trava { turno.with_lock { guardar_o_nao } }
+    mudou_de_turno? ? recusar : desfecho
   end
 
   private
@@ -66,7 +71,6 @@ class Autonomia::Guide::AcaoConfirmada
 
   # Numa transação só: a conferência solta a ação antes de a recusa ser gravada, e a repetição de outra aba não pode pegá-la.
   def guardar_o_nao
-    turno.reload
     return guardado if feita?
 
     desfecho = conferir if comecou?
@@ -79,7 +83,16 @@ class Autonomia::Guide::AcaoConfirmada
   def turno
     return if @pedido_id.nil?
 
-    @turno ||= ::Autonomia::Guide::Turno.de(@account, @user).find_by(pedido_id: @pedido_id)
+    @turno ||= ::Autonomia::Guide::Turno.de(@account, @user).find_by(pedido_id: @pedido_id)&.onde_esta_a_acao
+  end
+
+  # A que esperava na fila passou para outro turno enquanto este toque pedia a trava: vale o de lá, com a trava dele.
+  def mudou_de_turno?
+    atual = turno.onde_esta_a_acao
+    return false if atual == turno
+
+    @turno = atual
+    true
   end
 
   # Sem o turno não há onde saber se já foi feito: só o toque da pessoa executa, a repetição da tela não.
@@ -89,14 +102,21 @@ class Autonomia::Guide::AcaoConfirmada
     turno.reload
     return guardado if feita?
     return conferir if comecou?
+
+    # A proposta corrigida trava o mesmo turno (`TrocaNaFila`): ou este toque começa antes dela, ou não começa.
+    parou = turno.with_lock { o_que_impede || comecar }
+    parou || executar
+  end
+
+  # -> o desfecho de quem não vai executar; nil quando a ação pode começar.
+  def o_que_impede
+    return Desfecho.new(estado: CORRIGIDA, mensagem: traduzir('corrigida')) if turno.corrigida?
+    return guardado if turno.trocada?
     # A recusa já foi dada e só a resposta se perdeu, ou a pessoa disse "Não" em outra aba antes de o "Sim" chegar aqui: a
     # repetição da tela não executa. Um toque novo da pessoa tenta de novo.
     return guardado if @repeticao && RECUSADAS.include?(turno.acao_estado)
 
-    return perguntar_a_hora if hora.passou? && !@agora
-
-    comecar
-    executar
+    perguntar_a_hora if hora.passou? && !@agora
   end
 
   def comecar
@@ -107,6 +127,7 @@ class Autonomia::Guide::AcaoConfirmada
     end
     turno.update!(acao_estado: ::Autonomia::Guide::Turno::ACAO_COMECOU, acao_resultado: nil,
                   diagnostico: turno.diagnostico.to_h.merge(::Autonomia::Guide::ConferenciaDaAcao::COMECOU_EM => Time.current.iso8601(6)))
+    nil
   end
 
   # A hora que o cartão mostrou, lida do turno: o que a tela manda não muda isso.

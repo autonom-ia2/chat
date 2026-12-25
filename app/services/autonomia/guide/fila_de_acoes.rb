@@ -13,12 +13,12 @@ class Autonomia::Guide::FilaDeAcoes
   CHAVE = 'fila_de'.freeze
 
   class << self
-    # -> o `acao` da resposta. Uma proposta só sai como sempre saiu.
-    def montar(propostas)
-      return propostas.first if propostas.size < 2
+    # -> o `acao` da resposta. Uma proposta só sai como sempre saiu. `paradas`: as que ficam depois de todas (`TrocaNaFila`).
+    def montar(propostas, paradas = [])
+      na_ordem = propostas.partition { |proposta| proposta.dig(:descricao, :conserto).nil? }.flatten(1) + paradas
+      return na_ordem.first if na_ordem.size < 2
 
-      na_ordem = propostas.partition { |proposta| proposta.dig(:descricao, :conserto).nil? }.flatten(1)
-      primeira, *proximas = na_ordem.map.with_index(1) { |proposta, posicao| proposta.merge(fila: { posicao: posicao, total: propostas.size }) }
+      primeira, *proximas = na_ordem.map.with_index(1) { |proposta, posicao| proposta.merge(fila: { posicao: posicao, total: na_ordem.size }) }
       proximas = proximas.map { |proposta| proposta.reverse_merge(pedido_id: SecureRandom.uuid) }
       primeira.merge(fila: primeira[:fila].merge(proximas: proximas))
     end

@@ -806,6 +806,72 @@ describe('AutonomiaGuideContainer', () => {
 
         await conferir();
       });
+
+      // A aba ficou aberta com o cartão antigo; a correção foi pedida em outra.
+      it('o toque numa aba atrasada não manda nada e traz o cartão novo', async () => {
+        await tocarTarde({ fila });
+        useAutonomiaGuideStore().definirConversa(9);
+        const turno = (pedidoId, acao, estado = null) => ({
+          pedido_id: pedidoId,
+          pergunta: `Pergunta ${pedidoId}`,
+          status: 'done',
+          resposta: 'Confira.',
+          acao,
+          acao_estado: estado,
+        });
+        AutonomiaGuideAPI.conversa.mockResolvedValueOnce({
+          data: {
+            id: 9,
+            turnos: [
+              turno(
+                'p1',
+                { ...CAMPANHA, fila: { posicao: 1, total: 2 } },
+                'cancelada'
+              ),
+              turno('p3', CORRIGIDA),
+            ],
+          },
+        });
+        AutonomiaGuideAPI.executarAcao.mockRejectedValueOnce({
+          response: {
+            status: 409,
+            data: { acao_estado: 'corrigida', error: 'Isto mudou.' },
+          },
+        });
+        const relogio = depois();
+        await findByLabel(wrapper, conserto.mesmo_assim).trigger('click');
+        await flushPromises();
+        relogio.mockRestore();
+
+        expect(AutonomiaGuideAPI.conversa).toHaveBeenCalledExactlyOnceWith(9);
+        await conferir();
+      });
+
+      it('a antiga foi confirmada antes: a corrigida chega parada, sem perguntar', async () => {
+        useAutonomiaGuideStore().addAssistantMessage({
+          content: 'Confira.',
+          acao: {
+            ...CAMPANHA,
+            descricao: { frase: 'Mandar amanhã às 15h.' },
+            ja_foi: true,
+          },
+          pedidoId: 'p3',
+        });
+        wrapper = mountGuide();
+        await flushPromises();
+
+        expect(cartoes()[0].classes('border-n-amber-7')).toBe(false);
+        expect(cartoes()[0].text()).toContain(
+          'AUTONOMIA_GUIDE.ACTION.ALREADY_SENT'
+        );
+        expect(cartoes()[0].text()).not.toContain(
+          'AUTONOMIA_GUIDE.ACTION.CANCELLED'
+        );
+        // Se ela quiser mesmo as duas, ainda dá.
+        expect(
+          findByLabel(wrapper, 'AUTONOMIA_GUIDE.ACTION.CONFIRM')
+        ).toBeTruthy();
+      });
     });
   });
 

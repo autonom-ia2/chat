@@ -206,8 +206,20 @@ class Autonomia::Guide::Turno < ApplicationRecord
 
   # Deu lugar a outro turno com a mesma ação antes de a pessoa a ver (`TrocaNaFila`).
   def trocada?
-    acao_estado == ACAO_CANCELADA && diagnostico.is_a?(Hash) && diagnostico[::Autonomia::Guide::TrocaNaFila::CHAVE] == true
+    acao_estado == ACAO_CANCELADA && deu_lugar_a(::Autonomia::Guide::TrocaNaFila::CHAVE).present?
   end
+
+  # A pessoa pediu outra hora, ou completou o que faltava, e a mesma ação voltou em outro cartão.
+  def corrigida? = deu_lugar_a(::Autonomia::Guide::TrocaNaFila::CORRIGIDA).present?
+
+  # O turno em que a ação deste está agora. O mesmo pedido, quando ela não mudou de lugar.
+  def onde_esta_a_acao
+    return self if !trocada? || corrigida?
+
+    conversa.turnos.find_by(pedido_id: deu_lugar_a(::Autonomia::Guide::TrocaNaFila::CHAVE))&.onde_esta_a_acao || self
+  end
+
+  def deu_lugar_a(chave) = diagnostico.is_a?(Hash) ? diagnostico[chave] : nil
 
   # Sem toque da pessoa, ou sem desfecho conhecido.
   def acao_aberta? = [nil, ACAO_COMECOU].include?(acao_estado)
