@@ -53,8 +53,16 @@ export const sendRegistrationToServer = subscription => {
   return null;
 };
 
-export const registerSubscription = (onSuccess = () => {}) => {
+const avisarQueNaoDeu = () =>
+  useAlert('This browser does not support desktop notification');
+
+// `onFail`: a tela diz com as palavras dela que não deu, no lugar do aviso.
+export const registerSubscription = (
+  onSuccess = () => {},
+  onFail = undefined
+) => {
   if (!window.chatwootConfig.vapidPublicKey) {
+    onFail?.();
     return;
   }
   navigator.serviceWorker.ready
@@ -71,22 +79,26 @@ export const registerSubscription = (onSuccess = () => {}) => {
     .catch(error => {
       // eslint-disable-next-line no-console
       console.error('Push subscription registration failed:', error);
-      useAlert('This browser does not support desktop notification');
+      (onFail || avisarQueNaoDeu)();
     });
 };
 
-export const requestPushPermissions = ({ onSuccess }) => {
+export const requestPushPermissions = ({ onSuccess, onFail }) => {
   if (!('Notification' in window)) {
     // eslint-disable-next-line no-console
     console.warn('Notification is not supported');
-    useAlert('This browser does not support desktop notification');
+    (onFail || avisarQueNaoDeu)();
   } else if (Notification.permission === 'granted') {
-    registerSubscription(onSuccess);
+    registerSubscription(onSuccess, onFail);
   } else if (Notification.permission !== 'denied') {
     Notification.requestPermission(permission => {
       if (permission === 'granted') {
-        registerSubscription(onSuccess);
+        registerSubscription(onSuccess, onFail);
+      } else {
+        onFail?.();
       }
     });
+  } else {
+    onFail?.();
   }
 };

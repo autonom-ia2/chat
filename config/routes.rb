@@ -146,6 +146,8 @@ Rails.application.routes.draw do
             end
             # A chave da OpenAI da pessoa, para o agente atender todos.
             resource :chave, only: [:create], module: 'primeiros_passos', controller: 'chaves'
+            # O primeiro dia de quem não administra a conta.
+            resource :colega, only: [:show], module: 'primeiros_passos', controller: 'colegas'
           end
           # Trilha de onboarding (épico #485): progresso pelo estado real da conta.
           resources :onboarding_progress, only: [:index], path: 'onboarding/progress' do

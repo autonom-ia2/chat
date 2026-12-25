@@ -2444,6 +2444,10 @@
     "controller": "api/v1/accounts/primeiros_passos#show",
     "parametros": []
   },
+  "primeiros_passos/colega": {
+    "controller": "api/v1/accounts/primeiros_passos/colegas#show",
+    "parametros": []
+  },
   "primeiros_passos/teste": {
     "controller": "api/v1/accounts/primeiros_passos/testes#show",
     "parametros": [

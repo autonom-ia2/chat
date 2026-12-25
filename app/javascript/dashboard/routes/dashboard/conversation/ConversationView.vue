@@ -1,4 +1,5 @@
 <script>
+import { defineAsyncComponent } from 'vue';
 import { mapGetters } from 'vuex';
 import { useUISettings } from 'dashboard/composables/useUISettings';
 import { useAccount } from 'dashboard/composables/useAccount';
@@ -17,6 +18,7 @@ import { pedidoDeConversaVazia } from 'dashboard/components-next/Conversation/Li
 import { usePodeComecarConversa } from 'dashboard/components-next/NovaConversa/usePodeComecarConversa';
 import { useListaNova } from 'dashboard/components-next/Conversation/ListaDeConversas/useListaNova';
 import { useBuscaNaConversa } from 'dashboard/components-next/conversa-canal/busca/useBuscaNaConversa';
+import { usePrimeiroDia } from 'dashboard/components-next/onboarding/primeiro-dia/usePrimeiroDia';
 
 export default {
   components: {
@@ -26,6 +28,12 @@ export default {
     SidepanelSwitch,
     ConversationSidebar,
     ConversaVazia,
+    PrimeiroDia: defineAsyncComponent(
+      () =>
+        import(
+          'dashboard/components-next/onboarding/primeiro-dia/PrimeiroDia.vue'
+        )
+    ),
   },
   beforeRouteLeave(to, from, next) {
     // Clear selected state if navigating away from a conversation to a route without a conversationId to prevent stale data issues
@@ -73,8 +81,11 @@ export default {
     const { accountId } = useAccount();
     // #3408: com o "Buscar mensagens" aberto, o painel do contato dá lugar a ele (como no WhatsApp Web).
     const { aberta: buscaAberta } = useBuscaNaConversa();
+    // #4087: quem não administra a conta e acabou de chegar entra pela tela do Guia, no lugar da lista.
+    const primeiroDia = usePrimeiroDia();
 
     return {
+      primeiroDia,
       buscaAberta,
       uiSettings,
       updateUISettings,
@@ -237,7 +248,14 @@ export default {
 </script>
 
 <template>
-  <section class="flex w-full h-full min-w-0">
+  <PrimeiroDia
+    v-if="primeiroDia.dia"
+    :inicio="primeiroDia.dia"
+    @encerrar="primeiroDia.encerrar"
+    @depois="primeiroDia.depois"
+  />
+  <section v-else-if="primeiroDia.olhando" class="flex-1 bg-n-surface-1" />
+  <section v-else class="flex w-full h-full min-w-0">
     <ChatList
       :show-conversation-list="showConversationList"
       :conversation-inbox="inboxId"
