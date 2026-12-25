@@ -333,7 +333,7 @@ pt_BR:
             pedido: 'Quero conectar um número para mandar esta campanha.'
           acesso:
             falta: 'Você ainda não tem acesso ao número que manda campanhas.'
-            rotulo: 'Pedir acesso'
+            rotulo: 'Ver quem pode liberar'
             pedido: 'Preciso de acesso ao número que manda campanhas. Quem pode liberar para mim?'
           mensagem:
             rotulo: 'Completar a mensagem'

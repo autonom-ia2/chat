@@ -145,6 +145,12 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido do
     expect(consertos).to all(include(falta: 'Hoje ninguém receberia esta campanha.', rotulo: 'Dizer quem recebe'))
   end
 
+  it 'sem número na conta, público só de e-mail pergunta quem recebe antes de conectar' do
+    so_email = publico_com({ 'email' => { 'enabled' => true, 'count' => 4 } })
+
+    expect(propor({ campaign_import_id: so_email.id, campaign: campanha })[:descricao][:conserto]).to include(rotulo: 'Dizer quem recebe')
+  end
+
   it 'com um número só, que o público não recebe, não pede para conectar outro' do
     caixa_de_sms
     descricao = propor({ campaign_import_id: publico.id, campaign: { title: 'Natal', message: 'Oi' } })[:descricao]
@@ -161,7 +167,7 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido do
     )
     conserto = I18n.with_locale(:pt_BR) { leitura.conserto_da_caixa(conta.account_users.find_by(user: pessoa)) }
 
-    expect(conserto).to include(falta: 'Você ainda não tem acesso ao número que manda campanhas.', rotulo: 'Pedir acesso')
+    expect(conserto).to include(falta: 'Você ainda não tem acesso ao número que manda campanhas.', rotulo: 'Ver quem pode liberar')
   end
 
   it 'sem nenhum número que sirva, leva a conectar um' do

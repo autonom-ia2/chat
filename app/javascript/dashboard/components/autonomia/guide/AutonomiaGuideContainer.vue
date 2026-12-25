@@ -1078,9 +1078,11 @@ const classeDoPainel = computed(() =>
                             'after:absolute after:inset-x-0 after:top-full after:h-4 after:bg-gradient-to-b after:from-n-amber-2 after:from-50% after:to-transparent after:pointer-events-none',
                             item.acao.descricao.conserto?.agora
                               ? '[@container(min-height:276px)]:sticky [@container(min-height:276px)_and_(max-height:439.98px)]:-top-[3.25rem] [@container(min-height:440px)]:-top-4'
-                              : item.acao.descricao.conserto
-                                ? '[@container(min-height:340px)]:sticky [@container(min-height:340px)]:-top-4'
-                                : '[@container(min-height:276px)]:sticky [@container(min-height:276px)_and_(max-height:339.98px)]:-top-[3.25rem] [@container(min-height:340px)]:-top-4',
+                              : item.acao.descricao.conserto?.opcoes
+                                ? '[@container(min-height:480px)]:sticky [@container(min-height:480px)]:-top-4'
+                                : item.acao.descricao.conserto
+                                  ? '[@container(min-height:340px)]:sticky [@container(min-height:340px)]:-top-4'
+                                  : '[@container(min-height:276px)]:sticky [@container(min-height:276px)_and_(max-height:339.98px)]:-top-[3.25rem] [@container(min-height:340px)]:-top-4',
                           ]
                         : 'mb-2'
                   "

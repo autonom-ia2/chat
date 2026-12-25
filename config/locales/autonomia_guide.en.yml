@@ -333,7 +333,7 @@ en:
             pedido: 'I want to connect a number to send this campaign.'
           acesso:
             falta: 'You do not have access to the number that sends campaigns yet.'
-            rotulo: 'Ask for access'
+            rotulo: 'See who can give access'
             pedido: 'I need access to the number that sends campaigns. Who can give it to me?'
           mensagem:
             rotulo: 'Complete the message'

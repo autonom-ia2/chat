@@ -56,8 +56,13 @@ class Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido
   # O número que serve existe na conta, mas a pessoa não o vê.
   def sem_acesso?(campos) = que_alcancam(a_vista, campos).empty? && que_alcancam(@account.inboxes, campos).any?
 
-  # A conta tem número, e o público salvo não recebe por nenhum.
-  def ninguem_recebe?(campos) = que_alcancam(@account.inboxes, campos).empty? && por_onde_sai(@account.inboxes, campos).any?
+  # O público salvo não recebe por nenhum número da conta, ou por nenhum canal deste pedido: conectar outro não resolve.
+  def ninguem_recebe?(campos)
+    recebidos = recebidos_por(publico_de(campos))
+    return false if recebidos.nil? || que_alcancam(@account.inboxes, campos).any?
+
+    por_onde_sai(@account.inboxes, campos).any? || !recebidos.intersect?(NO_PUBLICO.values_at(*canais(campos)))
+  end
 
   private
 
@@ -67,9 +72,11 @@ class Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido
     @account.inboxes.where(id: ::InboxMember.where(user_id: @account_user&.user_id).select(:inbox_id))
   end
 
+  def canais(campos) = possiveis(campos).select { |canal| ligado?(canal) }
+
   def por_onde_sai(caixas, campos)
-    canais = possiveis(campos).select { |canal| ligado?(canal) }
-    caixas.includes(:channel).select { |caixa| canais.include?(self.class.canal_de(caixa)) }
+    ligados = canais(campos)
+    caixas.includes(:channel).select { |caixa| ligados.include?(self.class.canal_de(caixa)) }
   end
 
   def que_alcancam(caixas, campos)
