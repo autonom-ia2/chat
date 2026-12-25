@@ -95,7 +95,7 @@ class Autonomia::Guide::ChatJob < ApplicationJob
     acao = ::Autonomia::Guide::Turno.concluir(pedido_id, @resultado.to_h, diagnostico_de(@resultado))
     return if acao.nil?
 
-    @resultado.acao = acao.presence
+    @resultado.acao = acao
     @resultado.text = ::Autonomia::Guide::TrocaNaFila.fala(acao) || @resultado.text
   end
 

@@ -373,8 +373,9 @@ RSpec.describe Autonomia::Guide::FilaDeAcoes do
 
         expect(tocar(antiga).estado).to eq('corrigida')
         expect(saidas).to be_empty
-        # A próxima já está na tela, na fila dela.
-        expect(frases(acao)).to eq(['Natal às 15h'])
+        # A próxima, que voltou igual, sai do cartão de cima e fica na fila deste.
+        expect(frases(acao)).to eq(['Natal às 15h', 'Tirar a caixa'])
+        expect(turno_de('Apagar a caixa')).to be_corrigida
         expect(cartoes).to eq(['Natal às 10h', 'Apagar a caixa', 'Natal às 15h'])
       end
 
@@ -390,16 +391,33 @@ RSpec.describe Autonomia::Guide::FilaDeAcoes do
         expect(turno.reload.resposta).to eq(I18n.t('autonomia.guide.ja_foi_e_segue'))
       end
 
-      it 'a próxima que voltou sozinha e igual já tem cartão: fica a resposta, sem outro', :aggregate_failures do
+      it 'duas de mesmo nome, e a primeira já foi: a segunda, que voltou igual, continua perguntando num cartão só', :aggregate_failures do
+        segunda = turno_de('Apagar a caixa')
+        corpo = { 'title' => 'Natal', 'audience' => [{ 'type' => 'Label', 'id' => 1 }] }
+        segunda.update!(acao: segunda.acao.merge('nome' => 'POST campaigns', 'dados' => { 'caminho' => {}, 'corpo' => corpo }))
+        passar_a_hora(antiga)
+        campanha(contexto_de_agora, 'Natal', frase: 'Natal às 15h')
+        contexto_de_agora.propor(nome: 'POST campaigns', dados: { caminho: {}, corpo: corpo }, descricao: { frase: 'Outra Natal' })
+        turno = Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: SecureRandom.uuid, pergunta: 'às 15h', tela: 'home')
+        travel(1.second) { tocar(antiga) }
+        acao = Autonomia::Guide::Turno.concluir(turno.pedido_id, { text: 'Mudei.', available: true, acao: contexto_de_agora.proposta }, {})
+
+        expect(frases(acao)).to eq(['Outra Natal', 'Natal às 15h'])
+        expect(acao).not_to have_key('ja_foi')
+        expect(segunda.reload).to be_corrigida
+      end
+
+      it 'a próxima que voltou sozinha e igual fica só no cartão de baixo', :aggregate_failures do
         passar_a_hora(antiga)
         recusar(antiga)
         contexto_de_agora.propor(nome: 'DELETE inboxes/:id', dados: { caminho: { id: 1 }, corpo: {} }, descricao: { frase: 'Tirar a caixa' })
+        proxima = turno_de('Apagar a caixa')
         nova, acao = responder_de_novo
 
-        expect(acao).to eq({})
-        expect(nova.reload).to have_attributes(status: 'done', acao: nil, resposta: 'Confira.')
+        expect(acao).to include('no_lugar_de' => [proxima.pedido_id], 'descricao' => { 'frase' => 'Tirar a caixa' })
         expect(antiga.reload).not_to be_corrigida
-        expect(cartoes).to eq(['Natal às 10h', 'Apagar a caixa'])
+        expect([tocar(proxima).estado, tocar(nova).estado]).to eq(%w[corrigida feita])
+        expect(saidas).to eq([1])
       end
 
       it 'a que passou para o turno da pergunta sai uma vez, venha o toque de que aba vier', :aggregate_failures do

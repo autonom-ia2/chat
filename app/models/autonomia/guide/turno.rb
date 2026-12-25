@@ -68,8 +68,7 @@ class Autonomia::Guide::Turno < ApplicationRecord
     # O desfecho do pedido, com o diagnóstico. Best-effort: a resposta sai pelo
     # `Pedido`, e uma falha aqui não pode segurá-la. Roda antes do `Pedido`
     # terminar: a pergunta seguinte (`ChatJob#encerrar`) já lê esta resposta no histórico.
-    # -> o `acao` que ficou, que pode ter recebido as que esperavam em outra fila (`TrocaNaFila`), ou vazio; nil se
-    # nada foi gravado.
+    # -> o `acao` que ficou, que pode ter recebido as que esperavam em outra fila (`TrocaNaFila`); nil se nada foi gravado.
     def concluir(pedido_id, resultado, diagnostico)
       turno = find_by(pedido_id: pedido_id)
       dados = resultado.to_h.with_indifferent_access
@@ -83,7 +82,7 @@ class Autonomia::Guide::Turno < ApplicationRecord
         campos = desfecho(dados).reject { |campo, valor| campo == :execution_id && valor.nil? }
         turno.update!(campos.merge(diagnostico: com_graficos(diagnostico, dados[:graficos])))
         ::Autonomia::Guide::FilaDeAcoes.guardar(turno, dados[:acao])
-        dados[:acao] || {}
+        dados[:acao]
       end
     rescue StandardError => e
       Rails.logger.warn("[autonomia][guide][turno] concluir pedido=#{pedido_id} #{e.class}")
