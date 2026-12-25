@@ -1,7 +1,7 @@
 # "Escolher quem recebe" (#4229): a pessoa diz quem recebe a conversa, e aqui se completa o que falta para ela chegar lá: o
 # funil, a caixa dentro dele, a passagem ligada e a pessoa na caixa.
 #
-# O resto do ajuste do CRM fica como está: quando chamar, como entregar, as outras etapas e os outros funis.
+# O resto do ajuste do CRM fica como está: quando chamar, como entregar, a etapa com regra própria ligada e os outros funis.
 # Tudo ou nada, numa transação: no fim, confere se a conversa chega mesmo a quem foi escolhido. Não chega, nada muda.
 #
 #   EscolherQuemRecebe.new(agente:, inboxes:, user:, pessoa: nil).perform   # pessoa nil: alguém da equipe. -> true | false
@@ -105,7 +105,7 @@ class Crm::Entrega::EscolherQuemRecebe
     criar_etapas(funil) if funil.stages.none? # sem etapa, a conversa não entra no funil
     quando = Crm::Ai::Config.handoff_settings(nil, funil)[:trigger].presence || I18n.t('crm.quem_recebe.quando')
     ajustes = { enabled: true, handoff: { enabled: true, trigger: quando, **destino }, **sem_escrever_ao_cliente(funil) }
-    Crm::Ai::SettingsUpdater.new(pipeline: funil, params: ajustes, stage_handoff: na_etapa(entrada.etapa)).perform
+    Crm::Ai::SettingsUpdater.new(pipeline: funil, params: ajustes, stage_handoff: nas_etapas(funil, entrada.etapa)).perform
   end
 
   # O funil estava com a IA desligada, e ela volta para passar a conversa. O que voltaria junto a escrever ao cliente fica de
@@ -123,12 +123,19 @@ class Crm::Entrega::EscolherQuemRecebe
     @pessoa ? { pool_type: 'user', pool_id: @pessoa.id } : { pool_type: 'inbox', pool_id: nil }
   end
 
-  # A etapa em que a conversa entra pode ter uma regra só dela, que vale no lugar da do funil: ligada, ganha o mesmo
-  # destino; desligada, volta a seguir a do funil.
-  def na_etapa(etapa)
-    propria = etapa&.metadata.to_h['ai_handoff']
-    return {} if propria.blank?
+  # A etapa pode ter uma regra só dela, que vale no lugar da do funil. A de entrada, ligada, ganha o mesmo destino. A desligada
+  # volta a seguir a do funil, para a conversa não ficar sem ninguém quando o card avança (#4236): a primeira tela da IA gravava
+  # todas assim a cada Salvar, sem ninguém pedir. Se a passagem já valia, a desligada é uma exceção da conta, e fica.
+  def nas_etapas(funil, entrada)
+    com_regra = funil.stages.select { |etapa| etapa.metadata.to_h['ai_handoff'].present? }
+    ligadas, desligadas = com_regra.partition { |etapa| Crm::Ai::Config::BOOLEAN.cast(etapa.metadata['ai_handoff']['enabled']) }
+    desligadas = [] if ja_valia?(funil, entrada)
 
-    { etapa.id.to_s => Crm::Ai::Config::BOOLEAN.cast(propria['enabled']) ? destino : { custom: false } }
+    ligadas.select { |etapa| etapa == entrada }.to_h { |etapa| [etapa.id.to_s, destino] }
+           .merge(desligadas.to_h { |etapa| [etapa.id.to_s, { custom: false }] })
+  end
+
+  def ja_valia?(funil, entrada)
+    Crm::Ai::Config.pipeline_ai_enabled?(funil) && [nil, entrada].all? { |etapa| Crm::Ai::Config.handoff_settings(etapa, funil)[:enabled] }
   end
 end
