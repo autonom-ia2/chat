@@ -31,7 +31,8 @@ module Autonomia::Guide::CartaoDaCampanha::Publico
   # Há público escolhido, mas hoje ninguém nele receberia.
   def vazio? = @vazio.present?
 
-  # Quantas pessoas vão receber, depois de lido o público; se a conta falhou, quem são. nil quando não dá para saber.
+  # Quantas pessoas vão receber, depois de lido o público, e quais, quando é uma etiqueta ou um público só; se a conta falhou,
+  # quem são. nil quando não dá para saber.
   attr_reader :pessoas
 
   def alcance = (texto('alcance', pessoas: pessoas) if envia? && sai?)
@@ -81,7 +82,10 @@ module Autonomia::Guide::CartaoDaCampanha::Publico
     etiquetas = { count: dentro.size, nomes: entre_aspas(dentro) }
     return ninguem(('com_etiqueta' unless todos), **etiquetas) if total.zero?
 
-    todos ? texto('todos', pessoas: ate(total)) : texto('etiquetas', **etiquetas, pessoas: ate(total))
+    return texto('todos', pessoas: ate(total)) if todos
+
+    quem = texto('etiquetas', **etiquetas, pessoas: ate(total))
+    dentro.one? ? @pessoas = quem : quem
   end
 
   def sem_numero(dentro, todos)
@@ -129,7 +133,7 @@ module Autonomia::Guide::CartaoDaCampanha::Publico
     total = quantos_no(publico, canal) if canal
     return ninguem('do_publico', nome: nome) if total&.zero?
 
-    total ? texto('publico', nome: nome, pessoas: ate(total)) : nome
+    total ? @pessoas = texto('publico', nome: nome, pessoas: ate(total)) : nome
   end
 
   def quantos_no(publico, canal) = contados_no(publico, canal) || importados(publico, canal)

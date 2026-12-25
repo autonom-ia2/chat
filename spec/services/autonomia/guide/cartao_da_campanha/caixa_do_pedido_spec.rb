@@ -38,7 +38,7 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido do
   it 'sem canal, usa o da caixa escolhida e conta a pessoa que está no público', :aggregate_failures do
     proposta = propor({ campaign_import_id: publico.id, campaign: campanha.merge(inbox_id: oficial.id) })
 
-    expect(proposta[:descricao][:frase]).to eq('Mandar para até 1 pessoa agora.')
+    expect(proposta[:descricao][:frase]).to eq('Mandar para até 1 pessoa do público Clientes agora.')
     expect(proposta[:descricao][:detalhe]).to include('Canal: Vendas (WhatsApp oficial)')
     expect(proposta[:descricao]).not_to include(:conserto)
     expect(proposta[:dados][:corpo]).to include(channel: 'whatsapp_cloud')
@@ -50,7 +50,7 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido do
       proposta = propor({ channel: canal, campaign_import_id: publico.id, campaign: campanha.merge(inbox_id: oficial.id) })
 
       expect(proposta[:dados][:corpo]).to include(channel: 'whatsapp_cloud')
-      expect(proposta[:descricao][:frase]).to eq('Mandar para até 1 pessoa agora.')
+      expect(proposta[:descricao][:frase]).to eq('Mandar para até 1 pessoa do público Clientes agora.')
       expect(proposta[:descricao]).not_to include(:conserto)
     end
   end
@@ -226,6 +226,6 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido do
     proposta = propor({ title: 'Natal', message: 'Oi', audience: [{ type: 'Label', id: vip.id }] }, acao: 'POST campaigns')
 
     expect(proposta[:dados][:corpo]).to include(inbox_id: sms.id)
-    expect(proposta[:descricao][:frase]).to eq('Mandar para até 1 pessoa agora.')
+    expect(proposta[:descricao][:frase]).to eq('Mandar para até 1 pessoa com a etiqueta "vip" agora.')
   end
 end

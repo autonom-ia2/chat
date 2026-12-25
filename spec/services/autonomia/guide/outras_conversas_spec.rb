@@ -106,14 +106,35 @@ RSpec.describe Autonomia::Guide::OutrasConversas do
       expect(propor(sem_nome('Natal', publico: 2)).acao).to include('ja_foi' => true)
     end
 
-    it 'na mesma conversa, com a hora vencida, para outras pessoas a primeira continua', :aggregate_failures do
-      clientes = propor(sem_nome('Natal'))
-      descricao = clientes.acao['descricao'].to_h.merge('conserto' => { 'falta' => 'A hora passou.', 'agora' => true })
-      clientes.update!(acao: clientes.acao.merge('descricao' => descricao))
-      propor(sem_nome('Natal', publico: 2), onde: clientes.conversa)
-      expect(clientes.reload).not_to be_corrigida
-      propor(sem_nome('Natal'), onde: clientes.conversa)
-      expect(clientes.reload).to be_corrigida
+    describe 'na mesma conversa, com a hora da primeira vencida' do
+      let(:clientes) do
+        propor(sem_nome('Natal')).tap do |turno|
+          descricao = turno.acao['descricao'].to_h.merge('conserto' => { 'falta' => 'A hora passou.', 'agora' => true })
+          turno.update!(acao: turno.acao.merge('descricao' => descricao))
+        end
+      end
+      let(:da_fila) { clientes.conversa.turnos.reload.last }
+
+      it 'para outras pessoas, a primeira vem depois da nova, com a mesma pergunta', :aggregate_failures do
+        fornecedores = propor(sem_nome('Natal', publico: 2), onde: clientes.conversa)
+        expect(fornecedores.acao).to include('no_lugar_de' => [clientes.pedido_id], 'fila' => { 'posicao' => 1, 'total' => 2 })
+        expect(da_fila).to have_attributes(fila_de: fornecedores.pedido_id, acao: include('dados' => clientes.acao['dados']))
+        expect(da_fila.acao.dig('descricao', 'conserto', 'agora')).to be(true)
+        [clientes, fornecedores, da_fila].each { |turno| tocar(turno) }
+        expect(saidas.size).to eq(2)
+      end
+
+      it 'e mais outras pessoas: nenhuma das duas some', :aggregate_failures do
+        fornecedores = propor(sem_nome('Natal', publico: 2), onde: clientes.conversa)
+        primeira = da_fila
+        propor(sem_nome('Natal', publico: 3), onde: clientes.conversa)
+        expect([fornecedores, primeira].map { |turno| turno.reload.acao_estado }).to eq([nil, nil])
+      end
+
+      it 'para as mesmas, é a correção dela' do
+        propor(sem_nome('Natal'), onde: clientes.conversa)
+        expect([clientes.reload.corrigida?, da_fila.acao['fila']]).to eq([true, nil])
+      end
     end
 
     it 'a anotação que falha não impede o envio', :aggregate_failures do
