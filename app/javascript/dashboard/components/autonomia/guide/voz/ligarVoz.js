@@ -81,6 +81,7 @@ export const ligarVoz = async ({
   aoAcabar,
 }) => {
   let acabou = false;
+  let pediu = false;
   let sessaoId = null;
   let conexao = null;
   let contexto = null;
@@ -222,6 +223,7 @@ export const ligarVoz = async ({
     await conexao.setLocalDescription(await conexao.createOffer());
     await rotasProntas(conexao);
     if (acabou) return null;
+    pediu = true;
     const aberta = await api.abrir({
       sdp: conexao.localDescription.sdp,
       conversaId: conversaId(),
@@ -249,12 +251,13 @@ export const ligarVoz = async ({
     await manterAcesa();
     if (acabou) return null;
   } catch (erro) {
-    // `recusada`: o servidor respondeu que não abre, ou abriu e a voz não chega a esta rede. Não foi a internet que caiu.
+    // `recusada`: este navegador não faz a ligação, o servidor respondeu que não abre, ou abriu e a voz não chega a esta
+    // rede. Não foi a internet que caiu.
     return acabou
       ? null
       : falhar(
           FIM.CAIU,
-          Boolean(erro.response || (sessaoId && navigator.onLine))
+          Boolean(!pediu || erro.response || (sessaoId && navigator.onLine))
         );
   }
 

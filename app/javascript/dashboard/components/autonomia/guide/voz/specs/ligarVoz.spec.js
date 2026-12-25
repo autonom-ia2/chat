@@ -126,6 +126,15 @@ describe('ligarVoz', () => {
     await expect(ligar()).rejects.toMatchObject({ recusada });
   });
 
+  it.each(['RTCPeerConnection', 'AudioContext'])(
+    'este navegador não faz a ligação (%s): é recusa, e não queda',
+    async falta => {
+      vi.stubGlobal(falta, undefined);
+      await expect(ligar()).rejects.toMatchObject({ recusada: true });
+      expect(api.abrir).not.toHaveBeenCalled();
+    }
+  );
+
   it.each([
     ['com internet, a voz não chega a esta rede', true],
     ['a internet caiu no meio', false],
