@@ -612,6 +612,7 @@ fora:
       - autonomia/agents/contratado
       - autonomia/contratados
       - autonomia/agents/onde_atende
+      - autonomia/agents/passagem
       - autonomia/agents/playground
       - autonomia/agents/sources
       - autonomia/agents/tools

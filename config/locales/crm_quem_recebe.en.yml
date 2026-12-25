@@ -1,0 +1,9 @@
+# What "Choose who receives" creates when missing (#4229): the pipeline for an account with none, and when to call the team.
+en:
+  crm:
+    quem_recebe:
+      nao_chega: "No one in this channel can receive the conversation now. Nothing changed."
+      quando: "The customer asks to talk to a person, or the attendant says they will call someone from the team."
+      funil:
+        nome: "Support"
+        etapas: ["New request", "In progress", "Waiting for customer", "Resolved"]

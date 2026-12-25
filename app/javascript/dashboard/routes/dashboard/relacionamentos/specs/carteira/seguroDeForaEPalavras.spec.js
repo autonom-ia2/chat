@@ -142,19 +142,46 @@ describe('useSeguroDeFora', () => {
     expect(seguro.corrigindo.value).toBe(false);
   });
 
-  it('o PDF que não é apólice não oferece ler de novo; a falha da leitura oferece e diz o que fazer', async () => {
+  // #4222
+  it('o PDF que a leitura disse que não é apólice pergunta; a pessoa diz que é e escreve os dados', async () => {
+    const emDuvida = id =>
+      Object.assign(recusa('nao_e_apolice'), { leituraId: id });
+    const fonte = fonteDeFora({
+      lerDeFora: vi
+        .fn()
+        .mockRejectedValueOnce(emDuvida(8))
+        .mockRejectedValueOnce(emDuvida(9)),
+      guardarDeFora: vi
+        .fn()
+        .mockRejectedValueOnce(recusa('leitura_expirou'))
+        .mockResolvedValueOnce({ id: 70 }),
+    });
+    const seguro = usar(fonte);
+    await seguro.abrir();
+    await seguro.ler({ anexoId: ANEXO });
+    expect(seguro.passo.value).toBe(PASSOS_DE_FORA.DUVIDA);
+    expect(seguro.erro.value).toBe('');
+
+    seguro.dizerQueE();
+    expect(seguro.passo.value).toBe(PASSOS_DE_FORA.LIDO);
+    expect(seguro.naoAchou.value).toEqual(['tipo', 'seguradora', 'termina']);
+    seguro.mudar('tipo', 'auto');
+    seguro.mudar('seguradora', 'Seguradora Escrita');
+    seguro.mudar('termina', '2027-03-10');
+
+    expect(await seguro.guardar(true)).toEqual({ id: 70 });
+    expect(fonte.guardarDeFora).toHaveBeenLastCalledWith(
+      PESSOA,
+      expect.objectContaining({ leituraId: 9, eApolice: true })
+    );
+  });
+
+  it('a falha da leitura oferece ler de novo e diz o que fazer', async () => {
     const lerDeFora = vi
       .fn()
-      .mockRejectedValueOnce(recusa('nao_e_apolice'))
       .mockRejectedValueOnce(recusa('nao_deu_para_ler'))
       .mockResolvedValueOnce(LIDA);
     const seguro = usar(fonteDeFora({ lerDeFora }));
-
-    await seguro.ler({ anexoId: ANEXO });
-    expect(seguro.erro.value).toBe(
-      'RELACIONAMENTOS_CARTEIRA.RECUSAS.NAO_E_APOLICE'
-    );
-    expect(seguro.podeTentarDeNovo.value).toBe(false);
 
     await seguro.ler({ anexoId: ANEXO });
     expect(seguro.erro.value).toBe(
@@ -164,7 +191,7 @@ describe('useSeguroDeFora', () => {
 
     seguro.tentarDeNovo();
     await flushPromises();
-    expect(lerDeFora).toHaveBeenCalledTimes(3);
+    expect(lerDeFora).toHaveBeenCalledTimes(2);
     expect(seguro.passo.value).toBe(PASSOS_DE_FORA.LIDO);
   });
 

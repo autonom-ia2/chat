@@ -71,6 +71,22 @@ RSpec.describe 'Carteira de seguros: leitura de PDF', type: :request do
       expect(seguro.pdf).to be_attached
     end
 
+    # #4222
+    it 'guarda o PDF que a pessoa disse que é a apólice, com a palavra dela no seguro e na história' do
+      guardar = lambda do |dito|
+        post "#{base}/seguros/#{seguro.id}/pdf", params: { arquivo: pdf, eApolice: dito }.compact, headers: admin.create_new_auth_token
+        expect(response).to have_http_status(:ok)
+      end
+      guardar.call(nil)
+      guardar.call('true')
+      expect(seguro.reload).to have_attributes(coberturas: { 'e_apolice' => {} }, coberturas_do_pdf: seguro.pdf.blob_id)
+
+      # Trocado o PDF, a palavra dela era do outro.
+      guardar.call(nil)
+      expect(seguro.reload.coberturas).to be_nil
+      expect(seguro.eventos.where(tipo: 'pdf_anexado').order(:id).map { |passo| passo.valores['e_apolice'] }).to eq([nil, true, nil])
+    end
+
     # #4066: a tela pula a comparação e guarda só o PDF; o aviso já volta no seguro.
     it 'diz quando o PDF fica para conferir, e guardar só ele traz o aviso' do
       allow(Carteira::Coberturas).to receive_messages(liberada?: true, confere?: true)

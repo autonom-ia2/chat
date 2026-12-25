@@ -5,6 +5,8 @@ import Button from 'dashboard/components-next/button/Button.vue';
 
 // #4066 — o botão que abre o seletor de arquivo, para o rodapé da gaveta: fica à vista enquanto a lista de PDFs é o caminho
 // principal. Quem usa recebe `arquivo` com o File escolhido. Sem lista, quem convida é a área grande (SoltarPdf.vue).
+// #4222 — com `rotulo`, é o botão cinza ao lado de outro azul ("Escolher outro PDF").
+defineProps({ rotulo: { type: String, default: '' } });
 const emit = defineEmits(['arquivo']);
 
 const SO_PDF = '.pdf,application/pdf';
@@ -24,6 +26,17 @@ const aoEscolher = evento => {
 <template>
   <div class="flex">
     <Button
+      v-if="rotulo"
+      slate
+      faded
+      size="lg"
+      class="w-full"
+      data-carteira="escolher-outro-pdf"
+      :label="rotulo"
+      @click="seletor.click()"
+    />
+    <Button
+      v-else
       outline
       size="lg"
       icon="i-lucide-folder-open"

@@ -166,9 +166,11 @@ const paramsDoPedido = ({ grupo, busca, ordem, pagina, filtros = {} }) =>
 // #2899 (E6.2) — a leitura do PDF anexado roda em segundo plano: a fonte
 // pergunta de PERGUNTA_MS em PERGUNTA_MS até sair de "lendo", por no máximo
 // TENTATIVAS vezes. O PDF que não é apólice e o que não deu para ler chegam
-// como a falha `RECUSADO` com o código (`nao_e_apolice`, `nao_deu_para_ler`).
+// como a falha `RECUSADO` com o código (`nao_e_apolice`, `nao_deu_para_ler`) e a
+// leitura (`leituraId`), com que a pessoa pode dizer que é a apólice.
 const PERGUNTA_MS = 2000;
-const TENTATIVAS = 120;
+// O bastante para o PDF que é lido duas vezes (#4222).
+const TENTATIVAS = 240;
 const LENDO = 'lendo';
 
 const esperarUmPouco = () =>
@@ -176,10 +178,11 @@ const esperarUmPouco = () =>
     setTimeout(resolve, PERGUNTA_MS);
   });
 
-const recusaDaLeitura = codigo =>
+const recusaDaLeitura = (codigo, leituraId) =>
   Object.assign(new Error('A leitura do PDF não deu.'), {
     name: RECUSADO,
     codigo,
+    leituraId,
   });
 
 // Pergunta pela leitura até ela sair de "lendo" e devolve a resposta final.
@@ -189,7 +192,8 @@ const esperarALeitura = async perguntar => {
     await esperarUmPouco();
     // eslint-disable-next-line no-await-in-loop
     const leitura = await noServidor(perguntar);
-    if (leitura.recusa) throw recusaDaLeitura(leitura.recusa);
+    if (leitura.recusa)
+      throw recusaDaLeitura(leitura.recusa, leitura.leituraId);
     if (leitura.estado !== LENDO) return leitura;
   }
   throw recusaDaLeitura('nao_deu_para_ler');
@@ -275,8 +279,7 @@ export const carteiraFonteReal = () => ({
     umSeguro(() => SegurosAPI.corrigir(id, correcaoDoServidor(dados))),
   cancelar: id => umSeguro(() => SegurosAPI.cancelar(id)),
   voltarAAtivo: id => umSeguro(() => SegurosAPI.voltarAAtivo(id)),
-  guardarPdf: (id, arquivo) =>
-    umSeguro(() => SegurosAPI.guardarPdf(id, arquivo)),
+  guardarPdf: (...pedido) => umSeguro(() => SegurosAPI.guardarPdf(...pedido)),
   tirarPdf: id => umSeguro(() => SegurosAPI.tirarPdf(id)),
   desfazerPdf: (id, guardado) =>
     umSeguro(() => SegurosAPI.desfazerPdf(id, guardado)),

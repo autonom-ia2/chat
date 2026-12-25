@@ -71,7 +71,7 @@ RSpec.describe 'Carteira de seguros: seguro de outra corretora', type: :request 
 
       expect(response).to have_http_status(:ok)
       expect(response.parsed_body.sole).to eq('id' => anexo.id, 'nome' => 'apolice-de-outra.pdf', 'quando' => anexo.created_at.to_i,
-                                              'doCliente' => true)
+                                              'doCliente' => true, 'url' => anexo.file_url)
     end
 
     it 'os que a pessoa mandou vêm antes dos da corretora, mesmo mais antigos, e não caem no limite' do
@@ -147,6 +147,32 @@ RSpec.describe 'Carteira de seguros: seguro de outra corretora', type: :request 
 
       get "#{caminho}/leitura/0", headers: admin.create_new_auth_token
       expect(response.parsed_body).to eq('error' => 'leitura_expirou')
+    end
+
+    # #4222
+    it 'o PDF que a pessoa disse que é a apólice é guardado com o que ela escreveu; sem ela dizer, não' do
+      leitura_id = ler_e_responder(campos: {}, estado: 'recusado')
+      guardar(leitura_id)
+      expect(response.parsed_body).to eq('error' => 'leitura_expirou')
+
+      campos = { tipo: 'auto', seguradora: 'Seguradora Escrita', termina: '2027-03-10', corretora: '' }
+      post caminho, params: { leituraId: leitura_id, querLembrete: true, campos: campos, eApolice: true }, headers: admin.create_new_auth_token,
+                    as: :json
+
+      expect(response).to have_http_status(:created)
+      seguro = pessoa.apolices.sole
+      expect(seguro).to have_attributes(de_fora: true, seguradora: 'Seguradora Escrita', coberturas: { 'e_apolice' => {} },
+                                        coberturas_do_pdf: seguro.pdf.blob_id)
+    end
+
+    it 'a palavra dela vale também quando a leitura saiu e a nova aceitou o PDF' do
+      leitura_id = ler_e_responder
+      campos = { tipo: 'auto', seguradora: 'Seguradora Escrita', termina: '2027-03-10', corretora: '' }
+      post caminho, params: { leituraId: leitura_id, querLembrete: true, campos: campos, eApolice: true }, headers: admin.create_new_auth_token,
+                    as: :json
+
+      expect(response).to have_http_status(:created)
+      expect(pessoa.apolices.sole.coberturas).to eq('e_apolice' => {})
     end
 
     it 'guarda com o lembrete: de fora, da pessoa da tela, com a corretora, o PDF e a história; a leitura sai' do

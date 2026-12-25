@@ -290,6 +290,32 @@ RSpec.describe Carteira::Pdf::Conferencia, :aggregate_failures do
     end
   end
 
+  # #4222
+  describe 'dizer que o PDF é a apólice' do
+    let(:em_duvida) { { 'caso' => 'nao_e_apolice' } }
+
+    it 'tira o aviso, pede a leitura na hora e não muda o cadastro; desfeito, o aviso volta' do
+      avisar(em_duvida)
+      antes = [versao, cadastro]
+
+      expect { usar('e_apolice') }.to have_enqueued_job(Carteira::LerCoberturasJob).with(apolice.id, apolice.pdf.blob_id, agora.to_i)
+                                                                                   .on_queue('leituras_agora').once
+      expect(described_class.aviso(apolice.reload)).to be_nil
+      expect(apolice.coberturas).to eq('e_apolice' => { 'aviso' => em_duvida })
+      expect(Carteira::DonoPeloPdfJob).not_to have_been_enqueued
+
+      desfazer(versao: antes.first)
+      expect([versao, cadastro]).to eq(antes)
+      expect(described_class.aviso(apolice)).to eq(em_duvida)
+    end
+
+    it 'só serve para o PDF em que ficou essa dúvida' do
+      avisar(igual)
+
+      expect(recusa { usar('e_apolice') }).to eq('pdf_ja_conferido')
+    end
+  end
+
   describe 'guardar a apólice nova' do
     def nova
       Carteira::Apolice.find_by!(account_id: account.id, numero: 'EX-000222')

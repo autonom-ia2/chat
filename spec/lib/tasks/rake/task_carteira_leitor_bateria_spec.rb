@@ -101,7 +101,7 @@ RSpec.describe Rake::Task do
       expect(Crm::Ai::ResponsesClient).not_to have_received(:new)
     end
 
-    # Segunda revisão: sem nova tentativa, o teto de gasto conta uma chamada por caso.
+    # Segunda revisão: sem nova tentativa, o teto de gasto conta as duas leituras de cada caso.
     it 'ligada, o cliente de verdade nasce com a chave do ambiente e sem nova tentativa' do
       with_modified_env(inteira) { CarteiraLeitorBateria.new }
 
@@ -146,7 +146,8 @@ RSpec.describe Rake::Task do
 
     expect(saida.string).to include('5 casos.', 'Campos errados: 0 (o aceite é 0).', 'Campos em "não achei" que o gabarito tinha: 0.')
     expect(saida.string).not_to include('ERRADO')
-    expect(cliente).to have_received(:create).exactly(5).times
+    # Cinco casos, e o que não é apólice é lido duas vezes (#4222).
+    expect(cliente).to have_received(:create).exactly(6).times
   end
 
   # O que a conferência de valor não separa (o contato do corretor está escrito por inteiro na página do CPF), o

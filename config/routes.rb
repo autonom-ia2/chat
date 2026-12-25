@@ -782,6 +782,9 @@ Rails.application.routes.draw do
               post 'base/desfazer', to: 'agents/base_de_seguros#desfazer'
               # #1720 — o "Salvar" da gaveta Onde e quando: porta, áreas e janela numa transação só.
               put 'onde_atende', to: 'agents/onde_atende#update'
+              # #4229 — a conversa chega a uma pessoa quando ele não sabe? E escolher quem recebe.
+              get 'passagem', to: 'agents/passagem#show'
+              put 'passagem', to: 'agents/passagem#update'
               # #4010 — o que o agente vende no Direct, escrito em cada post ou anúncio.
               get 'vendas', to: 'agents/vendas#index'
               # #2881 — as listas do modelo pronto de ramo pelo agente: o rascunho reaberto sem a conversa e, depois do

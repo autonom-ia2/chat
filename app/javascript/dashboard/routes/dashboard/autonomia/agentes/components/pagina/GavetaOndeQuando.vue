@@ -13,7 +13,6 @@ import OndeQuandoEscolha from '../OndeQuandoEscolha.vue';
 import NotaHorarioDoCanal from '../NotaHorarioDoCanal.vue';
 import { useHorarioUnicoCaixa } from 'dashboard/composables/useHorarioUnicoCaixa';
 import DialogoAcao from './DialogoAcao.vue';
-import NotaQuemRecebe from './NotaQuemRecebe.vue';
 import TambemRecebe from '../onde/TambemRecebe.vue';
 import {
   MOTIVO,
@@ -499,7 +498,6 @@ const rotuloVoltar = computed(() => {
             :horario="horarioAtual"
           />
         </section>
-        <NotaQuemRecebe :nome="nome" />
       </template>
 
       <template v-else>

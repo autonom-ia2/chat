@@ -8,6 +8,7 @@
 # - `confirmar`: o telefone, o e-mail ou o valor achados sem certeza são do cliente: passam a valer como estão.
 # - `recusar`: não são do cliente: viram "não achei" e não vão para lugar nenhum (o telefone do corretor, por exemplo).
 # - `fora: true` deixa o PDF de fora do lote; `fora: false` o traz de volta.
+# - `eApolice: true`, no PDF que a IA disse que não é uma apólice (#4222): é, e a pessoa escreve o que falta para o seguro entrar.
 # Só o PDF lido (ou deixado de fora) muda, e só enquanto o lote não foi trazido (`leitura_fechada`).
 class Carteira::Trazer::Pdfs::MudarItem
   ESCRITOS = { 'tipo' => 'tipo', 'seguradora' => 'seguradora', 'termina' => 'fim_vigencia', 'nome' => 'segurado_nome' }.freeze
@@ -24,6 +25,8 @@ class Carteira::Trazer::Pdfs::MudarItem
     @leitura.with_lock do
       @item.reload
       recusar('leitura_fechada') unless %w[lendo lida].include?(@leitura.estado)
+      next e_apolice if pedido['eApolice'] && @item.estado == 'recusado'
+
       recusar('item_fechado') unless %w[lido fora].include?(@item.estado)
 
       mudar_os_campos(pedido)
@@ -32,6 +35,10 @@ class Carteira::Trazer::Pdfs::MudarItem
   end
 
   private
+
+  def e_apolice
+    @item.update!(estado: 'lido', campos: { Carteira::ItemLido::E_APOLICE => true })
+  end
 
   def mudar_os_campos(pedido)
     escritos = escritos(pedido['campos'].to_h)
