@@ -104,6 +104,25 @@ RSpec.describe 'Autonomia passagem', type: :request do
       expect(ler).to include('passa' => false, 'sem_aviso' => ['Site'], 'quem' => { 'id' => ana.id, 'name' => 'Ana Souza' })
     end
 
+    it 'canal que falta, com a passagem ligada e a IA do funil desligada: quem já recebe no outro continua escolhido' do
+      funil!(whatsapp, handoff: { 'enabled' => true, 'pool_type' => 'user', 'pool_id' => ana.id })
+      site = create_crm_inbox(account: account, name: 'Site', members: [ana])
+      atende!(site)
+      funil!(site, nome: 'Site').update!(metadata: { 'ai' => { 'enabled' => false, 'handoff' => { 'enabled' => true } } })
+
+      expect(ler).to include('sem_aviso' => ['Site'], 'quem' => { 'id' => ana.id, 'name' => 'Ana Souza' })
+    end
+
+    it 'não oferece quem saiu do canal e, pelo acesso de antes, não cuidaria do funil' do
+      acesso!(ana, whatsapp, funil!(create_crm_inbox(account: account, name: 'Site'), nome: 'Outro'))
+      whatsapp.inbox_members.find_by!(user: ana).destroy!
+      loja = create_crm_inbox(account: account, name: 'Loja', members: [ana, rita])
+      atende!(loja)
+      [whatsapp, loja].each { |caixa| funil!(caixa, nome: caixa.name) }
+
+      expect(ler['pessoas'].pluck('name')).to eq(['Rita Lopes'])
+    end
+
     it 'não oferece quem está no canal e não cuida do funil' do
       acesso!(ana, whatsapp, funil!(create_crm_inbox(account: account, name: 'Site'), nome: 'Outro'))
       funil!(whatsapp, handoff: { 'enabled' => true })
@@ -249,6 +268,19 @@ RSpec.describe 'Autonomia passagem', type: :request do
         end
       end
 
+      it 'o pedido novo nasce na 1ª etapa, sem automação, até a conta ligar o movimento automático' do
+        ajusta!(enabled: false)
+        create_crm_stage(account: account, pipeline: funil, name: 'Agendar').update!(metadata: { 'ai_criteria' => 'O cliente quer marcar.' })
+        funil.update!(counts_as_sale: false)
+        expect(Crm::Subjects::Etapa.candidatas(funil).map(&:name)).to eq(['Agendar'])
+
+        escolher_no_leo
+        expect(Crm::Subjects::Etapa.candidatas(funil.reload)).to eq([])
+
+        Crm::Ai::SettingsUpdater.new(pipeline: funil, params: { auto_move_enabled: true }).perform
+        expect(Crm::Subjects::Etapa.candidatas(funil.reload).map(&:name)).to eq(['Agendar'])
+      end
+
       it 'com a IA já ligada, o que a conta ajustou continua como estava' do
         ajusta!(enabled: true, callback_mode: 'message', auto_move_enabled: true)
         escolher_no_leo
@@ -312,6 +344,22 @@ RSpec.describe 'Autonomia passagem', type: :request do
 
       Crm::InboxSetting.create!(account: account, inbox: site, crm_enabled: true, auto_create_card: false, subject_ai_mode: :auto)
       expect(ler['tambem']).to eq(['Site'])
+
+      # Escolher religa a IA do funil: o Site passa a cair nele também.
+      funil.update!(metadata: { 'ai' => { 'enabled' => false } })
+      expect(ler['tambem']).to eq(['Site'])
+    end
+
+    it 'avisa também o canal em que outro agente da equipe cuida do mesmo funil' do
+      Autonomia::Agents::Fase2.ligar!(account)
+      funil = funil!(whatsapp)
+      instagram = create_crm_inbox(account: account, name: 'Instagram')
+      Crm::PipelineInbox.create!(account: account, pipeline: funil, inbox: instagram, auto_create_card: false, created_by: rita)
+      Crm::InboxSetting.create!(account: account, inbox: instagram, crm_enabled: true, auto_create_card: false)
+      expect(ler['tambem']).to eq([])
+
+      da_equipe!('Bia', instagram, funil)
+      expect(ler['tambem']).to eq(['Instagram'])
     end
 
     it 'funil sem etapa não passa a conversa, e escolher cria as etapas' do

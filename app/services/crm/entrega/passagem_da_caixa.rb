@@ -37,6 +37,15 @@ class Crm::Entrega::PassagemDaCaixa
     @quem_cuida[pipeline_id] ||= Crm::Entrega::QuemCuida.na_caixa(inbox: inbox, pipeline_id: pipeline_id)
   end
 
+  # Mudar quem recebe num destes funis muda também para as conversas desta caixa? Conta o funil com a IA desligada: a escolha
+  # a religa.
+  def alcanca?(funis)
+    caem_em = do_card.map(&:pipeline) + (assunto_automatico? ? da_caixa.to_a : [])
+    return true if caem_em.intersect?(funis)
+
+    crm_ligado? && Crm::Ai::Config.areas_ligadas?(account) && da_caixa.where(id: funis).exists?(id: com_agente_da_equipe)
+  end
+
   private
 
   def account = inbox.account
@@ -50,11 +59,12 @@ class Crm::Entrega::PassagemDaCaixa
   # Também com a IA do funil desligada: é o funil dele, e a escolha feita na página dele não pode cair no de outro agente.
   def da_area
     return [] if Crm::Ai::Config.agent_inbox_for(inbox: inbox, agent: @agente).nil?
-    return [] unless account.crm_inbox_settings.exists?(inbox_id: inbox.id, crm_enabled: true)
+    return [] unless crm_ligado?
 
-    da_caixa.where(id: Crm::InboxAiAgent.where(inbox_id: inbox.id, autonomia_agent_id: @agente.id).select(:pipeline_id))
-            .map { |funil| pela_primeira_etapa(funil) }
+    da_caixa.where(id: com_agente_da_equipe.where(autonomia_agent_id: @agente.id)).map { |funil| pela_primeira_etapa(funil) }
   end
+
+  def com_agente_da_equipe = Crm::InboxAiAgent.where(inbox_id: inbox.id).select(:pipeline_id)
 
   def do_card
     vinculo = Crm::Conversations::FunilDaCaixa.vinculo(account: account, inbox_id: inbox.id)
@@ -64,10 +74,14 @@ class Crm::Entrega::PassagemDaCaixa
   # Caixa de vários funis: nenhum card nasce num funil fixo, e a IA de assunto escolhe entre os que têm a IA ligada. O card
   # nasce na primeira etapa (Crm::Subjects::Acoes), e não na etapa do vínculo.
   def pelo_assunto
-    return [] unless account.crm_inbox_settings.subject_ai_auto.exists?(inbox_id: inbox.id, crm_enabled: true)
+    return [] unless assunto_automatico?
 
     da_caixa.select { |funil| Crm::Subjects.ia_do_funil?(funil) }.map { |funil| pela_primeira_etapa(funil) }.select(&:etapa)
   end
+
+  def crm_ligado? = account.crm_inbox_settings.exists?(inbox_id: inbox.id, crm_enabled: true)
+
+  def assunto_automatico? = account.crm_inbox_settings.subject_ai_auto.exists?(inbox_id: inbox.id, crm_enabled: true)
 
   def da_caixa
     account.crm_pipelines.active.where(id: account.crm_pipeline_inboxes.where(inbox_id: inbox.id).select(:pipeline_id)).order(:position, :id)

@@ -112,6 +112,33 @@ describe('usePassagemDoAgente', () => {
     expect(passagem.leitura.value).toBeNull();
   });
 
+  it('ignores a save that ends after the agent changed', async () => {
+    const id = ref(7);
+    const passagem = await ler({ quem: ANA }, id);
+    let responder;
+    api.escolher.mockReturnValue(
+      new Promise(resolve => {
+        responder = resolve;
+      })
+    );
+    const salvar = passagem.salvar(5);
+    id.value = 8;
+    await passagem.carregar();
+    responder({ data: { passa: true, quem: EU } });
+    await salvar;
+    expect(passagem.quem.value).toBe('Ana');
+    expect(passagem.salvando.value).toBe(false);
+  });
+
+  it('closes the drawer when a new reading fails', async () => {
+    const passagem = await ler({ quem: ANA });
+    passagem.abrir();
+    api.ler.mockRejectedValue(new Error('500'));
+    await passagem.carregar();
+    expect(passagem.leitura.value).toBeNull();
+    expect(passagem.aberta.value).toBe(false);
+  });
+
   it('ignores the answer of another agent', async () => {
     const id = ref(7);
     let responder;

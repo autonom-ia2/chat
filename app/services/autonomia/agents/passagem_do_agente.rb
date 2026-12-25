@@ -33,8 +33,8 @@ class Autonomia::Agents::PassagemDoAgente
   end
 
   # Quem já cuida de todos estes canais. O administrador também pode escolher quem cuida só de um deles, ele mesmo e, em
-  # canal sem ninguém, qualquer um da conta: a pessoa entra no canal ao salvar. Nunca quem já está no canal e o acesso por
-  # funil deixa de fora: a conversa não chegaria a essa pessoa.
+  # canal sem ninguém, qualquer um da conta: a pessoa entra no canal ao salvar. Nunca quem o acesso por funil deixa de
+  # fora: a conversa não chegaria a essa pessoa.
   def pessoas
     @pessoas ||= em_ordem(administrador? ? alcancaveis : em_todos)
   end
@@ -98,9 +98,13 @@ class Autonomia::Agents::PassagemDoAgente
   end
 
   def destino_unico
-    regras = passagens.flat_map { |passagem| passagem.entradas.map { |entrada| passagem.regra(entrada) } }
-    destinos = regras.select { |regra| regra[:enabled] }.map { |regra| [regra[:pool_type], regra[:pool_id]] }.uniq
+    destinos = regras_que_valem.select { |regra| regra[:enabled] }.map { |regra| [regra[:pool_type], regra[:pool_id]] }.uniq
     destinos.first if destinos.one?
+  end
+
+  def regras_que_valem
+    valem = passagens.select(&:acontece?).presence || passagens
+    valem.flat_map { |passagem| passagem.entradas.map { |entrada| passagem.regra(entrada) } }
   end
 
   # Quem saiu dos canais não recebe mais: a entrega vai para alguém da equipe (HandoffMemberSelector).
@@ -119,8 +123,8 @@ class Autonomia::Agents::PassagemDoAgente
   def em_todos = equipes.values.reduce(:&)
 
   def alcancaveis
-    (equipes.values.flatten + [@contexto[:user]] + da_conta).reject do |user|
-      equipes.any? { |passagem, equipe| equipe.exclude?(user) && passagem.inbox.members.include?(user) }
+    passagens.reduce((equipes.values.flatten + [@contexto[:user]] + da_conta).uniq) do |lista, passagem|
+      funis_ids(passagem).reduce(lista) { |users, id| ::Crm::Entrega::QuemCuida.cuidariam(users, inbox: passagem.inbox, pipeline_id: id) }
     end
   end
 
@@ -159,7 +163,7 @@ class Autonomia::Agents::PassagemDoAgente
   def tambem
     @account.inboxes.where(id: ::Crm::PipelineInbox.where(pipeline_id: funis_alvo.map(&:id)).select(:inbox_id))
             .where.not(id: inboxes.map(&:id)).order(:name, :id)
-            .select { |inbox| ::Crm::Entrega::PassagemDaCaixa.new(inbox).entradas.map(&:pipeline).intersect?(funis_alvo) }.map(&:name)
+            .select { |inbox| ::Crm::Entrega::PassagemDaCaixa.new(inbox).alcanca?(funis_alvo) }.map(&:name)
   end
 
   # O que falta também precisa ser dele: ligar o canal a um funil, e pôr gente num canal sem ninguém.

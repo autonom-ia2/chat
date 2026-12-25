@@ -109,11 +109,12 @@ class Crm::Entrega::EscolherQuemRecebe
   end
 
   # O funil estava com a IA desligada, e ela volta para passar a conversa. O que voltaria junto a escrever ao cliente fica de
-  # fora: o retorno combinado vira só lembrete para a equipe, e a IA não move o card sozinha se há automação de etapa.
+  # fora: o retorno combinado vira só lembrete para a equipe e, se há automação de etapa, a IA não move o card sozinha nem
+  # cria um já numa etapa adiante.
   def sem_escrever_ao_cliente(funil)
     return {} if Crm::Ai::Config.pipeline_ai_enabled?(funil)
 
-    { callback_mode: 'reminder', **(self.class.automacao_ligada?(funil) ? { auto_move_enabled: false } : {}) }
+    { callback_mode: 'reminder', **(self.class.automacao_ligada?(funil) ? { auto_move_enabled: false, assunto_na_etapa: false } : {}) }
   end
 
   def destino

@@ -34,7 +34,10 @@ export function usePassagemDoAgente(agenteId, { nome, focar }) {
       const { data } = await AutonomiaPassagemAPI.ler(id);
       if (agenteId.value === id) leitura.value = data;
     } catch {
-      if (agenteId.value === id) leitura.value = null;
+      if (agenteId.value === id) {
+        leitura.value = null;
+        aberta.value = false;
+      }
     }
   };
 
@@ -109,23 +112,25 @@ export function usePassagemDoAgente(agenteId, { nome, focar }) {
       fechar();
       return;
     }
+    const id = agenteId.value;
     salvando.value = true;
     falhou.value = false;
     try {
       const { data } =
         escolha === ATUAL
-          ? await AutonomiaPassagemAPI.manter(agenteId.value)
+          ? await AutonomiaPassagemAPI.manter(id)
           : await AutonomiaPassagemAPI.escolher(
-              agenteId.value,
+              id,
               escolha === EQUIPE ? null : escolha
             );
+      if (agenteId.value !== id) return;
       leitura.value = data;
       fechar();
       useAlert(t(`${NS}.SALVO`));
       await nextTick();
       document.getElementById(focar)?.focus();
     } catch {
-      falhou.value = true;
+      falhou.value = agenteId.value === id;
     } finally {
       salvando.value = false;
     }
