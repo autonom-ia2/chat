@@ -59,9 +59,14 @@ const WIDTH_CLASSES = [
 
 const selectedPeriodKey = ref('WEEK');
 const payload = ref(null);
+const doRelatorio = ref({ ids: new Set(), desde: 0 });
 const isLoading = ref(true);
 const loadError = ref(false);
 const isExporting = ref(false);
+// Os usos que chegam ao vivo durante uma leitura do relatório esperam por ela.
+const naEspera = [];
+// Trocou o período no meio da leitura: só a última vale.
+let ultimaLeitura = 0;
 
 const selectedPeriod = computed(
   () =>
@@ -87,7 +92,11 @@ const requestParams = computed(() => ({
 const totals = computed(() => payload.value?.totals || {});
 // #1969: os valores em dinheiro são os custos da conta (administrador ou Financeiro em Ver). Sem eles o servidor manda
 // só uso e tokens, e a página mede tudo pelo número de usos.
-const comValores = computed(() => payload.value?.com_valores === true);
+const podeVerValores = computed(() => payload.value?.com_valores === true);
+// Sem gasto no relatório, só há uso antigo de que não se sabe quem pagou: também mede pelos usos.
+const comValores = computed(
+  () => podeVerValores.value && totals.value.period_spend != null
+);
 const metricOf = row =>
   Number((comValores.value ? row?.cost_usd : row?.usage_count) || 0);
 const exchangeRate = computed(() => payload.value?.exchange_rate || {});
@@ -95,11 +104,23 @@ const rateUnavailable = computed(
   () => exchangeRate.value.rate_unavailable === true
 );
 const spendByResource = computed(() => payload.value?.spend_by_resource || []);
+// #4085: o que roda na chave da plataforma, só com o número de usos. Não entra no gasto nem nos recursos.
+const onUsCount = computed(() =>
+  Number(payload.value?.por_nossa_conta?.usage_count || 0)
+);
 const historyRows = computed(() => payload.value?.history?.rows || []);
 const timeSeries = computed(() => payload.value?.time_series || []);
 
 const formatNumber = value =>
   new Intl.NumberFormat(resolvedLocale.value).format(Number(value || 0));
+
+const onUsLabel = computed(() =>
+  t(
+    'CRM_AI_USAGE.SEM_VALORES.USOS',
+    { n: formatNumber(onUsCount.value) },
+    onUsCount.value
+  )
+);
 
 const formatMoney = (value, currency = 'BRL') =>
   new Intl.NumberFormat(resolvedLocale.value, {
@@ -107,22 +128,28 @@ const formatMoney = (value, currency = 'BRL') =>
     currency,
   }).format(Number(value || 0));
 
+// Sem valor é "não se sabe quem pagou", e não zero.
 const formatMoneyPayload = value => {
-  if (!value) return formatMoney(0);
+  if (value?.cost_usd == null) return '—';
   if (value.rate_unavailable || value.cost_brl == null) {
     return formatMoney(value.cost_usd, 'USD');
   }
   return formatMoney(value.cost_brl, 'BRL');
 };
 
-const formatDateTime = value => {
+// No celular a data cabe numa linha: "23/12, 14:12".
+const DATA_CURTA = {
+  day: '2-digit',
+  month: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+};
+const DATA_INTEIRA = { dateStyle: 'medium', timeStyle: 'short' };
+const formatDateTime = (value, formato = DATA_INTEIRA) => {
   if (!value) return '—';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '—';
-  return new Intl.DateTimeFormat(resolvedLocale.value, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(date);
+  return new Intl.DateTimeFormat(resolvedLocale.value, formato).format(date);
 };
 
 const formatBucket = value => {
@@ -134,13 +161,14 @@ const formatBucket = value => {
       minute: '2-digit',
     }).format(date);
   }
-  return new Intl.DateTimeFormat(resolvedLocale.value, {
-    day: '2-digit',
-    month: 'short',
-  }).format(date);
+  // Na semana, só o dia: com o mês, a data não cabe embaixo da barra no celular. Em 30 dias o mesmo dia pode vir de dois
+  // meses.
+  const umaSemana = selectedPeriod.value.key === 'WEEK';
+  return new Intl.DateTimeFormat(
+    resolvedLocale.value,
+    umaSemana ? { day: 'numeric' } : { day: '2-digit', month: '2-digit' }
+  ).format(date);
 };
-
-const formatTokens = row => formatNumber(row?.total_tokens || 0);
 
 const moneyForDelta = delta => {
   const costUsd = Number(delta?.cost_usd || 0);
@@ -204,6 +232,21 @@ const periodSeriesLabel = computed(() => {
   // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
   return t(PERIOD_SERIES_LABEL_KEYS[selectedPeriod.value.key]);
 });
+const emptyLabel = section =>
+  comValores.value
+    ? // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+      t(`CRM_AI_USAGE.EMPTY.${section}`)
+    : t('CRM_AI_USAGE.SEM_VALORES.VAZIO');
+const headerDescription = computed(() => {
+  // Com uso antigo sem valor no período, a soma pode ser menor que o gasto real.
+  if (comValores.value && totals.value.sem_valor_count)
+    return t('CRM_AI_USAGE.HEADER.DESCRICAO_PARCIAL');
+  if (comValores.value || !payload.value)
+    return t('CRM_AI_USAGE.HEADER.DESCRIPTION');
+  return podeVerValores.value
+    ? t('CRM_AI_USAGE.SEM_VALORES.DESCRICAO_USOS')
+    : t('CRM_AI_USAGE.SEM_VALORES.DESCRICAO');
+});
 const resourceSectionLabel = computed(() =>
   comValores.value
     ? t('CRM_AI_USAGE.SECTIONS.SPEND_BY_RESOURCE')
@@ -220,7 +263,7 @@ const weeklySpendChart = computed(() => ({
       color: '#2563eb',
       data: timeSeries.value.map(point =>
         comValores.value
-          ? Number(point[chartMoneyKey.value] || point.cost_usd || 0)
+          ? (point[chartMoneyKey.value] ?? point.cost_usd)
           : Number(point.usage_count || 0)
       ),
     },
@@ -266,15 +309,26 @@ const topCards = computed(() =>
 );
 
 const fetchUsage = async () => {
+  ultimaLeitura += 1;
+  const leitura = ultimaLeitura;
   isLoading.value = true;
   loadError.value = false;
   try {
-    const { data } = await CrmAiUsageAPI.get(requestParams.value);
+    // Sem `until`, o servidor vai até agora: a recarga traz também o uso que acabou de chegar.
+    const { since, group_by: groupBy } = requestParams.value;
+    const { data } = await CrmAiUsageAPI.get({ since, group_by: groupBy });
+    if (leitura !== ultimaLeitura) return;
     payload.value = data.payload;
+    const ids = historyRows.value.map(row => row.id);
+    const temMais = data.payload.history?.total_count > ids.length;
+    doRelatorio.value = {
+      ids: new Set(ids),
+      desde: temMais ? Math.min(...ids) : 0,
+    };
   } catch (error) {
-    loadError.value = true;
+    if (leitura === ultimaLeitura) loadError.value = true;
   } finally {
-    isLoading.value = false;
+    if (leitura === ultimaLeitura) isLoading.value = false;
   }
 };
 
@@ -283,6 +337,8 @@ const exportCsv = async () => {
   try {
     const { data } = await CrmAiUsageAPI.export({
       ...requestParams.value,
+      // Até agora, e não até a abertura da tela: o que chegou ao vivo também sai.
+      until: new Date().toISOString(),
       export_format: 'csv',
     });
     const url = URL.createObjectURL(data);
@@ -296,10 +352,15 @@ const exportCsv = async () => {
   }
 };
 
+const temValor = delta => comValores.value && delta.cost_usd != null;
+
 const applyDeltaToTotals = delta => {
   const currentTotals = totals.value;
   const usageCount = Number(currentTotals.usage_count || 0) + 1;
-  if (!comValores.value) {
+  if (delta.por_nossa_conta) {
+    payload.value.por_nossa_conta = { usage_count: onUsCount.value + 1 };
+  }
+  if (!temValor(delta)) {
     payload.value.totals = { ...currentTotals, usage_count: usageCount };
     return;
   }
@@ -307,14 +368,16 @@ const applyDeltaToTotals = delta => {
     currentTotals.period_spend,
     moneyForDelta(delta)
   );
+  const paidCount = Number(currentTotals.paid_count || 0) + 1;
   payload.value.totals = {
     ...currentTotals,
     usage_count: usageCount,
+    paid_count: paidCount,
     period_spend: periodSpend,
     average_cost: {
-      cost_usd: periodSpend.cost_usd / usageCount,
+      cost_usd: periodSpend.cost_usd / paidCount,
       cost_brl:
-        periodSpend.cost_brl == null ? null : periodSpend.cost_brl / usageCount,
+        periodSpend.cost_brl == null ? null : periodSpend.cost_brl / paidCount,
       rate_unavailable: periodSpend.rate_unavailable,
     },
   };
@@ -393,14 +456,20 @@ const applyDeltaToSeries = delta => {
           }),
         };
   const usageCount = Number(base.usage_count || 0) + 1;
-  const updated = comValores.value
-    ? { ...addMoney(base, moneyForDelta(delta)), usage_count: usageCount }
+  const updated = temValor(delta)
+    ? {
+        ...addMoney(
+          base.cost_usd == null ? moneyForDelta({}) : base,
+          moneyForDelta(delta)
+        ),
+        usage_count: usageCount,
+      }
     : { usage_count: usageCount };
 
   if (index >= 0) {
     series.splice(index, 1, { ...base, ...updated });
   } else {
-    series.push({ timestamp, ...updated });
+    series.push({ ...base, ...updated });
   }
   payload.value.time_series = series.sort(
     (left, right) => new Date(left.timestamp) - new Date(right.timestamp)
@@ -408,7 +477,7 @@ const applyDeltaToSeries = delta => {
 };
 
 const applyDeltaToHistory = delta => {
-  const rows = historyRows.value.filter(row => row.id !== delta.id);
+  const rows = [...historyRows.value];
   rows.unshift({
     id: delta.id,
     created_at: delta.created_at,
@@ -418,7 +487,8 @@ const applyDeltaToHistory = delta => {
     cached_tokens: delta.cached_tokens,
     output_tokens: delta.output_tokens,
     total_tokens: delta.total_tokens,
-    ...(comValores.value ? moneyForDelta(delta) : {}),
+    ...(delta.por_nossa_conta ? { por_nossa_conta: true } : {}),
+    ...(temValor(delta) ? moneyForDelta(delta) : {}),
   });
 
   payload.value.history = {
@@ -429,19 +499,39 @@ const applyDeltaToHistory = delta => {
 };
 
 const applyRealtimeUsage = delta => {
-  if (!payload.value || isLoading.value) return;
+  if (isLoading.value) {
+    naEspera.push(delta);
+    return;
+  }
+  if (!payload.value) return;
+  // O aviso sai de uma fila: o uso pode já ter vindo no relatório, até fora da primeira página do histórico. Um id no meio
+  // da página que não veio nela é novo: foi gravado depois da leitura.
+  const { ids, desde } = doRelatorio.value;
+  if (ids.has(delta?.id) || delta?.id < desde) return;
+  if (historyRows.value.some(row => row.id === delta?.id)) return;
 
   const createdAt = new Date(delta?.created_at);
   if (Number.isNaN(createdAt.getTime()) || createdAt < periodStart.value)
     return;
 
+  // O primeiro uso com valor: a tela passa a mostrar o gasto.
+  if (podeVerValores.value && !comValores.value && delta.cost_usd != null) {
+    fetchUsage();
+    return;
+  }
+
   applyDeltaToTotals(delta);
-  applyDeltaToResource(delta);
+  // Quem não vê valores vê os usos por recurso; quem vê, só o que tem valor.
+  if (temValor(delta) || (!comValores.value && !delta.por_nossa_conta))
+    applyDeltaToResource(delta);
   applyDeltaToSeries(delta);
   applyDeltaToHistory(delta);
 };
 
 watch(selectedPeriodKey, fetchUsage);
+watch(isLoading, carregando => {
+  if (!carregando) naEspera.splice(0).forEach(applyRealtimeUsage);
+});
 
 useEmitter(BUS_EVENTS.CRM_AI_USAGE_CREATED, applyRealtimeUsage);
 
@@ -451,10 +541,10 @@ onMounted(fetchUsage);
 <template>
   <div class="flex flex-col w-full h-full overflow-auto bg-n-background">
     <header
-      class="flex flex-col gap-4 px-6 py-5 border-b sm:flex-row sm:items-center sm:justify-between border-n-weak"
+      class="flex flex-col gap-4 px-4 py-4 border-b sm:px-8 sm:py-6 sm:flex-row sm:items-center sm:justify-between border-n-weak"
     >
       <div class="min-w-0">
-        <div class="flex items-center gap-2 mb-1">
+        <div class="flex items-center gap-2 mb-2">
           <h1 class="m-0 text-xl font-semibold text-n-slate-12">
             {{ t('CRM_AI_USAGE.HEADER.TITLE') }}
           </h1>
@@ -465,17 +555,13 @@ onMounted(fetchUsage);
           </span>
         </div>
         <p class="m-0 text-sm text-n-slate-11">
-          {{
-            comValores
-              ? t('CRM_AI_USAGE.HEADER.DESCRIPTION')
-              : t('CRM_AI_USAGE.SEM_VALORES.DESCRICAO')
-          }}
+          {{ headerDescription }}
         </p>
       </div>
 
       <div class="flex flex-wrap items-center gap-3">
         <div
-          class="flex items-center h-9 p-1 border rounded-lg border-n-weak bg-n-alpha-black2"
+          class="flex items-center p-1 border rounded-lg border-n-weak bg-n-alpha-black2"
           role="group"
           :aria-label="t('CRM_AI_USAGE.PERIOD_LABEL')"
         >
@@ -483,10 +569,11 @@ onMounted(fetchUsage);
             v-for="period in PERIODS"
             :key="period.key"
             type="button"
-            class="h-7 px-3 text-sm rounded-md text-n-slate-11"
+            :aria-pressed="selectedPeriodKey === period.key"
+            class="h-11 px-4 text-sm rounded-md text-n-slate-11"
             :class="
               selectedPeriodKey === period.key
-                ? 'bg-n-solid-1 text-n-slate-12 shadow-sm'
+                ? 'bg-n-solid-1 dark:bg-n-solid-3 text-n-slate-12 shadow-sm'
                 : 'hover:bg-n-alpha-2'
             "
             @click="selectedPeriodKey = period.key"
@@ -500,6 +587,7 @@ onMounted(fetchUsage);
           slate
           faded
           sm
+          class="min-h-11"
           :is-loading="isExporting"
           @click="exportCsv"
         />
@@ -522,27 +610,22 @@ onMounted(fetchUsage);
       <Button :label="t('CRM_AI_USAGE.ACTIONS.RETRY')" sm @click="fetchUsage" />
     </div>
 
-    <div v-else class="flex flex-col gap-6 p-6">
+    <div v-else class="flex flex-col gap-4 p-4 sm:gap-6 sm:p-8">
       <p
         v-if="comValores && rateUnavailable"
         class="px-3 py-2 m-0 text-sm border rounded-lg border-n-amber-5 bg-n-amber-2 text-n-amber-11"
       >
         {{ t('CRM_AI_USAGE.RATE_UNAVAILABLE') }}
       </p>
-      <p
-        v-if="!comValores"
-        data-sem-valores
-        class="flex items-start gap-2 px-3 py-2 m-0 text-sm rounded-lg bg-n-slate-2 text-n-slate-11"
-      >
-        <span class="i-lucide-lock size-4 mt-0.5 shrink-0" aria-hidden="true" />
-        {{ t('CRM_AI_USAGE.SEM_VALORES.AVISO') }}
-      </p>
 
-      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div
+        class="grid grid-cols-1 gap-4 sm:gap-6"
+        :class="{ 'sm:grid-cols-2 xl:grid-cols-4': comValores }"
+      >
         <div
           v-for="card in topCards"
           :key="card.key"
-          class="p-4 border rounded-xl border-n-weak bg-n-solid-1"
+          class="p-4 border rounded-xl sm:p-6 border-n-weak bg-n-solid-1"
         >
           <ReportMetricCard
             :label="card.label"
@@ -557,25 +640,34 @@ onMounted(fetchUsage);
         :until="requestParams.until"
       />
 
-      <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <section class="p-5 border rounded-xl border-n-weak bg-n-solid-1">
+      <div class="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2">
+        <section
+          class="p-4 border rounded-xl sm:p-6 border-n-weak bg-n-solid-1"
+        >
           <h2 class="mb-4 text-sm font-medium text-n-slate-12">
             {{ resourceSectionLabel }}
           </h2>
-          <p v-if="!hasResourceSpend" class="m-0 text-sm text-n-slate-11">
-            {{ t('CRM_AI_USAGE.EMPTY.RESOURCE') }}
+          <p
+            v-if="!hasResourceSpend && (comValores || !onUsCount)"
+            class="m-0 text-sm text-n-slate-11"
+          >
+            {{ emptyLabel('RESOURCE') }}
           </p>
-          <div v-else class="flex flex-col gap-3" data-test-id="resource-bars">
+          <div
+            v-if="hasResourceSpend"
+            class="flex flex-col gap-3"
+            data-test-id="resource-bars"
+          >
             <div
               v-for="resource in resourceRows"
               :key="resource.resource"
-              class="grid items-center grid-cols-[minmax(0,11rem)_minmax(0,1fr)_5rem] gap-3"
+              class="grid items-center grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,11rem)_minmax(0,1fr)_5rem] gap-x-3 gap-y-2"
             >
               <span class="text-sm truncate text-n-slate-11">
                 {{ resource.resource }}
               </span>
               <div
-                class="h-5 overflow-hidden rounded-md bg-n-alpha-black2"
+                class="h-5 overflow-hidden rounded-md order-last col-span-2 sm:order-none sm:col-span-1 bg-n-alpha-black2"
                 :aria-label="resource.resource"
               >
                 <div
@@ -588,19 +680,45 @@ onMounted(fetchUsage);
               </span>
             </div>
           </div>
+          <div
+            v-if="onUsCount"
+            data-por-nossa-conta
+            class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3"
+            :class="{
+              'mt-3 pt-3 sm:mt-4 sm:pt-4 border-t border-n-weak':
+                hasResourceSpend || comValores,
+            }"
+          >
+            <div class="flex flex-col gap-2">
+              <span class="text-sm text-n-slate-12">
+                {{ t('CRM_AI_USAGE.ON_US.LABEL') }}
+              </span>
+              <span class="text-sm text-n-slate-11">
+                {{ t('CRM_AI_USAGE.ON_US.HINT') }}
+              </span>
+            </div>
+            <span
+              class="text-sm font-medium text-right whitespace-nowrap text-n-slate-12"
+            >
+              {{ onUsLabel }}
+            </span>
+          </div>
         </section>
 
-        <section class="p-5 border rounded-xl border-n-weak bg-n-solid-1">
+        <section
+          class="p-4 border rounded-xl sm:p-6 border-n-weak bg-n-solid-1"
+        >
           <h2 class="mb-4 text-sm font-medium text-n-slate-12">
             {{ periodSeriesLabel }}
           </h2>
           <p v-if="!hasTimeSeries" class="m-0 text-sm text-n-slate-11">
-            {{ t('CRM_AI_USAGE.EMPTY.SERIES') }}
+            {{ emptyLabel('SERIES') }}
           </p>
           <div v-else class="h-64">
             <BarChart
               :data="weeklySpendChart"
               :height="232"
+              :timeseries="selectedPeriodKey !== 'WEEK'"
               :aria-label="periodSeriesLabel"
             />
           </div>
@@ -610,7 +728,7 @@ onMounted(fetchUsage);
       <section
         class="overflow-hidden border rounded-xl border-n-weak bg-n-solid-1"
       >
-        <div class="flex flex-col gap-1 p-5 border-b border-n-weak">
+        <div class="flex flex-col gap-2 p-4 border-b sm:p-6 border-n-weak">
           <h2 class="m-0 text-sm font-medium text-n-slate-12">
             {{ t('CRM_AI_USAGE.SECTIONS.HISTORY') }}
           </h2>
@@ -622,19 +740,18 @@ onMounted(fetchUsage);
           <table class="min-w-full text-sm">
             <thead class="bg-n-alpha-black2 text-n-slate-11">
               <tr>
-                <th class="px-5 py-3 font-medium text-left">
+                <th class="ps-4 pe-2 sm:px-6 py-3 font-medium text-left">
                   {{ t('CRM_AI_USAGE.TABLE.WHEN') }}
                 </th>
-                <th class="px-5 py-3 font-medium text-left">
+                <th
+                  class="px-2 last:pe-4 sm:px-6 sm:last:pe-6 py-3 font-medium text-left"
+                >
                   {{ t('CRM_AI_USAGE.TABLE.RESOURCE') }}
                 </th>
-                <th class="px-5 py-3 font-medium text-left">
-                  {{ t('CRM_AI_USAGE.TABLE.ACCOUNT') }}
-                </th>
-                <th class="px-5 py-3 font-medium text-right">
-                  {{ t('CRM_AI_USAGE.TABLE.TOKENS') }}
-                </th>
-                <th v-if="comValores" class="px-5 py-3 font-medium text-right">
+                <th
+                  v-if="comValores"
+                  class="ps-2 pe-4 sm:px-6 py-3 font-medium text-right"
+                >
                   {{ t('CRM_AI_USAGE.TABLE.COST') }}
                 </th>
               </tr>
@@ -642,8 +759,8 @@ onMounted(fetchUsage);
             <tbody>
               <tr v-if="!historyRows.length">
                 <td
-                  :colspan="comValores ? 5 : 4"
-                  class="px-5 py-8 text-center text-n-slate-11"
+                  :colspan="comValores ? 3 : 2"
+                  class="px-4 sm:px-6 py-8 text-center text-n-slate-11"
                 >
                   {{ t('CRM_AI_USAGE.EMPTY.HISTORY') }}
                 </td>
@@ -653,33 +770,41 @@ onMounted(fetchUsage);
                 :key="row.id"
                 class="border-t border-n-weak"
               >
-                <td class="px-5 py-3 text-n-slate-11">
-                  {{ formatDateTime(row.created_at) }}
+                <td
+                  class="ps-4 pe-2 sm:px-6 py-3 whitespace-nowrap text-n-slate-11"
+                >
+                  <span class="sm:hidden">
+                    {{ formatDateTime(row.created_at, DATA_CURTA) }}
+                  </span>
+                  <span class="max-sm:hidden">
+                    {{ formatDateTime(row.created_at) }}
+                  </span>
                 </td>
-                <td class="px-5 py-3 font-medium text-n-slate-12">
+                <td
+                  class="px-2 last:pe-4 sm:px-6 sm:last:pe-6 py-3 font-medium text-n-slate-12"
+                >
                   {{ row.resource }}
-                </td>
-                <td class="px-5 py-3 text-n-slate-11">
-                  {{ row.account?.name || '—' }}
-                </td>
-                <td class="px-5 py-3 text-right text-n-slate-11">
-                  {{ formatTokens(row) }}
                 </td>
                 <td
                   v-if="comValores"
-                  class="px-5 py-3 font-medium text-right text-n-slate-12"
+                  class="ps-2 pe-4 sm:px-6 py-3 text-right sm:whitespace-nowrap"
+                  :class="
+                    row.por_nossa_conta || row.cost_usd == null
+                      ? 'font-normal text-n-slate-11'
+                      : 'font-medium text-n-slate-12 whitespace-nowrap'
+                  "
                 >
-                  {{ formatMoneyPayload(row) }}
+                  {{
+                    row.por_nossa_conta
+                      ? t('CRM_AI_USAGE.ON_US.LABEL')
+                      : formatMoneyPayload(row)
+                  }}
                 </td>
               </tr>
             </tbody>
           </table>
         </div>
       </section>
-
-      <p class="m-0 text-sm text-center text-n-slate-11">
-        {{ t('CRM_AI_USAGE.PRIVACY_FOOTER') }}
-      </p>
     </div>
   </div>
 </template>

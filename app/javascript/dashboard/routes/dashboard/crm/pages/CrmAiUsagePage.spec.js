@@ -58,6 +58,7 @@ const makePayload = (overrides = {}) => ({
   },
   totals: {
     usage_count: 2,
+    paid_count: 2,
     period_spend: { cost_usd: 22.445455, cost_brl: 123.45 },
     average_cost: { cost_usd: 11.222727, cost_brl: 61.725 },
     cache_savings: { cost_usd: 1, cost_brl: 5.5 },
@@ -180,7 +181,186 @@ describe('CrmAiUsagePage', () => {
     expect(wrapper.text()).toContain('Criação de e-mail');
     expect(wrapper.text()).toContain('R$128.95');
     expect(wrapper.text()).toContain('3');
-    expect(wrapper.text()).toContain('90');
+    expect(wrapper.find('tbody tr').text()).toContain('Criação de e-mail');
+  });
+
+  // #4085: o que roda na chave da plataforma conta como uso, à parte, e nunca entra no gasto da conta.
+  it('shows what is on us apart, and a live use on us never changes the spend', async () => {
+    const base = makePayload();
+    const wrapper = await mountPage(
+      makePayload({
+        totals: { ...base.totals, usage_count: 5 },
+        por_nossa_conta: { usage_count: 3 },
+        history: {
+          ...base.history,
+          rows: [
+            ...base.history.rows,
+            {
+              id: 1,
+              created_at: '2026-06-28T10:00:00Z',
+              resource: 'Guia da Plataforma',
+              total_tokens: 15,
+              por_nossa_conta: true,
+            },
+          ],
+        },
+      })
+    );
+    const onUs = () => wrapper.get('[data-por-nossa-conta]').text();
+
+    expect(onUs()).toContain('On us');
+    expect(onUs()).toContain("You don't pay for this.");
+    expect(onUs()).toContain('3 uses');
+    expect(wrapper.findAll('tbody tr')[1].text()).toContain('On us');
+
+    emitterHandlers[BUS_EVENTS.CRM_AI_USAGE_CREATED]({
+      id: 9,
+      resource: 'Guia da Plataforma',
+      created_at: '2026-06-28T12:01:00Z',
+      total_tokens: 90,
+      por_nossa_conta: true,
+    });
+    await wrapper.vm.$nextTick();
+
+    expect(onUs()).toContain('4 uses');
+    expect(wrapper.text()).toContain('R$123.45');
+    expect(wrapper.get('[data-test-id="resource-bars"]').text()).not.toContain(
+      'Guia da Plataforma'
+    );
+
+    emitterHandlers[BUS_EVENTS.CRM_AI_USAGE_CREATED]({
+      id: 10,
+      resource: 'Assistente de respostas',
+      created_at: '2026-06-28T12:02:00Z',
+      total_tokens: 90,
+      cost_usd: 1,
+    });
+    await wrapper.vm.$nextTick();
+
+    // R$ 123,45 + 5,50 divididos pelos 3 usos pagos, não pelos 7.
+    expect(wrapper.text()).toContain('R$42.98');
+  });
+
+  it('does not count again a live use the report already brought', async () => {
+    const wrapper = await mountPage();
+
+    // Mais antigo que a primeira linha do histórico e fora dela: já está no total.
+    emitterHandlers[BUS_EVENTS.CRM_AI_USAGE_CREATED]({
+      id: 1,
+      resource: 'Assistente de respostas',
+      created_at: '2026-06-28T11:00:00Z',
+      total_tokens: 130,
+      cost_usd: 1,
+    });
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.text()).toContain('R$123.45');
+    expect(wrapper.text()).not.toContain('R$128.95');
+  });
+
+  it('counts a live use that was saved after the report but took an earlier id', async () => {
+    const base = makePayload();
+    const [linha] = base.history.rows;
+    const wrapper = await mountPage({
+      ...base,
+      history: { ...base.history, rows: [{ ...linha, id: 5 }, linha] },
+    });
+    const usoAoVivo = {
+      id: 4,
+      resource: 'Assistente de respostas',
+      created_at: '2026-06-28T11:00:00Z',
+      total_tokens: 130,
+      cost_usd: 1,
+    };
+
+    emitterHandlers[BUS_EVENTS.CRM_AI_USAGE_CREATED](usoAoVivo);
+    await wrapper.vm.$nextTick();
+    expect(wrapper.text()).toContain('R$128.95');
+
+    // O mesmo uso de novo, ou um que já estava na página, não soma outra vez.
+    emitterHandlers[BUS_EVENTS.CRM_AI_USAGE_CREATED](usoAoVivo);
+    emitterHandlers[BUS_EVENTS.CRM_AI_USAGE_CREATED]({ ...usoAoVivo, id: 5 });
+    await wrapper.vm.$nextTick();
+    expect(wrapper.text()).toContain('R$128.95');
+  });
+
+  it('shows an old use nobody knows who paid for without a value', async () => {
+    const base = makePayload();
+    const [pago] = base.history.rows;
+    const { cost_usd: usd, cost_brl: brl, ...antigo } = pago;
+    const wrapper = await mountPage({
+      ...base,
+      history: { ...base.history, rows: [pago, { ...antigo, id: 1 }] },
+    });
+    expect(wrapper.findAll('tbody tr')[1].text()).toContain('—');
+
+    // Ao vivo, o que vem sem valor não mexe no gasto.
+    emitterHandlers[BUS_EVENTS.CRM_AI_USAGE_CREATED]({
+      id: 10,
+      resource: 'Assistente de respostas',
+      created_at: '2026-06-28T12:02:00Z',
+      total_tokens: 130,
+    });
+    await wrapper.vm.$nextTick();
+    expect(wrapper.text()).toContain('R$123.45');
+    expect(wrapper.text()).toContain('R$61.73');
+    expect(wrapper.get('tbody tr').text()).toContain('—');
+  });
+
+  it('says some older uses are not in the spend only when the period has any', async () => {
+    const textoDoTopo = async totals => {
+      const base = makePayload();
+      const wrapper = await mountPage({
+        ...base,
+        totals: { ...base.totals, ...totals },
+      });
+      return wrapper.get('header').text();
+    };
+
+    const aviso = 'Spending does not include some older uses.';
+    expect(await textoDoTopo({ sem_valor_count: 3 })).toContain(aviso);
+    expect(await textoDoTopo({ sem_valor_count: 0 })).not.toContain(aviso);
+  });
+
+  it('measures by uses when nobody knows who paid for any of them, until the first one with a value', async () => {
+    const wrapper = await mountPage(
+      makePayload({
+        totals: { usage_count: 7 },
+        spend_by_resource: [{ resource: 'Resumos', usage_count: 7 }],
+        time_series: [{ timestamp: '2026-06-28T00:00:00Z', usage_count: 7 }],
+      })
+    );
+
+    expect(wrapper.text()).toContain('See how much AI was used.');
+    expect(wrapper.text()).not.toContain('handles finance');
+    expect(wrapper.text()).toContain('7 uses');
+    expect(wrapper.text()).not.toContain('—');
+    expect(wrapper.text()).not.toContain('R$');
+
+    const comGasto = makePayload();
+    comGasto.history.rows[0].id = 9;
+    CrmAiUsageAPI.get.mockResolvedValueOnce({ data: { payload: comGasto } });
+    const aoVivo = id => ({
+      id,
+      resource: 'Resumos',
+      created_at: '2026-06-28T12:01:00Z',
+      total_tokens: 130,
+      cost_usd: 1,
+    });
+    emitterHandlers[BUS_EVENTS.CRM_AI_USAGE_CREATED](aoVivo(9));
+    // Chega enquanto o relatório é relido: espera, e entra depois.
+    emitterHandlers[BUS_EVENTS.CRM_AI_USAGE_CREATED](aoVivo(10));
+    await flushPromises();
+    expect(CrmAiUsageAPI.get).toHaveBeenCalledTimes(2);
+    // Até agora, no relógio do servidor, e não até a abertura da tela.
+    expect(CrmAiUsageAPI.get.mock.calls[1][0]).not.toHaveProperty('until');
+    expect(wrapper.text()).toContain('R$128.95');
+  });
+
+  it('leaves the line out when nothing ran on us', async () => {
+    const wrapper = await mountPage();
+
+    expect(wrapper.find('[data-por-nossa-conta]').exists()).toBe(false);
   });
 
   // #1969: sem financial_view o servidor manda só contagens; a tela mostra uso, nunca dinheiro.
@@ -210,10 +390,9 @@ describe('CrmAiUsagePage', () => {
       },
     });
 
-    expect(wrapper.find('[data-sem-valores]').exists()).toBe(true);
     expect(wrapper.text()).toContain('AI uses');
     expect(wrapper.text()).toContain('Usage by feature');
-    expect(wrapper.text()).toContain('Follow how much AI is used');
+    expect(wrapper.text()).toContain('See how much AI was used');
     expect(wrapper.text()).toContain('2 uses');
     expect(wrapper.text()).not.toContain('R$');
     expect(wrapper.text()).not.toContain('Weekly spend');
@@ -229,6 +408,53 @@ describe('CrmAiUsagePage', () => {
 
     expect(wrapper.text()).toContain('3 uses');
     expect(wrapper.text()).not.toContain('R$');
+  });
+
+  it('keeps the chosen period, and the use that came meanwhile, whatever order the answers land in', async () => {
+    const respostas = [];
+    CrmAiUsageAPI.get.mockImplementation(
+      () =>
+        new Promise((resolve, reject) => {
+          respostas.push({ resolve, reject });
+        })
+    );
+    const wrapper = mount(CrmAiUsagePage, {
+      global: { stubs: { 'fluent-icon': true } },
+    });
+    const escolher = nome =>
+      wrapper
+        .findAll('button')
+        .find(button => button.text() === nome)
+        .trigger('click');
+    await escolher('Today');
+    emitterHandlers[BUS_EVENTS.CRM_AI_USAGE_CREATED]({
+      id: 10,
+      resource: 'Resumos',
+      created_at: '2026-06-28T12:00:00Z',
+      total_tokens: 130,
+      cost_usd: 1,
+    });
+
+    // A resposta da semana chega primeiro, e depois a de hoje.
+    const semana = makePayload();
+    semana.totals.period_spend = { cost_usd: 100, cost_brl: 550 };
+    respostas[0].resolve({ data: { payload: semana } });
+    await flushPromises();
+    expect(wrapper.text()).not.toContain('R$555.50');
+    respostas[1].resolve({ data: { payload: makePayload() } });
+    await flushPromises();
+    expect(wrapper.text()).toContain('R$128.95');
+
+    // A do mês falha depois de a pessoa já ter voltado para hoje.
+    await escolher('Month');
+    await escolher('Today');
+    respostas[3].resolve({ data: { payload: makePayload() } });
+    await flushPromises();
+    respostas[2].reject(new Error('rede'));
+    await flushPromises();
+    expect(wrapper.text()).toContain('R$123.45');
+    expect(wrapper.text()).not.toContain('Could not load AI usage');
+    CrmAiUsageAPI.get.mockReset();
   });
 
   it('refetches on period change with the selected group_by', async () => {

@@ -9,6 +9,7 @@ FactoryBot.define do
     cached_tokens { 0 }
     output_tokens { 500 }
     cost_estimate { 0.003 }
+    chave { 'conta' }
     latency_ms { 250 }
     created_at { Time.current }
   end

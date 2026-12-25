@@ -124,6 +124,6 @@ class ConversationAudience::Wave
   def record_usage(usage)
     Crm::Ai::UsageRecorder.record(account: @account, feature: ConversationAudience::Reader::FEATURE,
                                   model: ConversationAudience::Reader::MODEL, usage: usage,
-                                  reasoning_effort: ConversationAudience::Reader::EFFORT)
+                                  reasoning_effort: ConversationAudience::Reader::EFFORT, chave: @credential[:source])
   end
 end

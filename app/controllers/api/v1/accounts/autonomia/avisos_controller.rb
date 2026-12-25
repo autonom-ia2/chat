@@ -1,8 +1,8 @@
 # Os avisos do Guia para quem está pedindo (#935): a bolinha conta os novos, e abrir o Guia marca
 # como vistos.
 #
-# Cada pessoa vê só os dela: o aviso de outra pessoa responde 404, igual a um que não existe. Só
-# administrador recebe aviso (`AvisoPolicy`).
+# Cada pessoa vê só os dela, e só os que ainda receberia hoje: o resto responde 404, igual a um que
+# não existe. Quem recebe aviso: `AvisoPolicy`.
 class Api::V1::Accounts::Autonomia::AvisosController < Api::V1::Accounts::BaseController
   AVISO = ::Autonomia::Guide::Aviso
   POR_PAGINA = 50
@@ -36,7 +36,11 @@ class Api::V1::Accounts::Autonomia::AvisosController < Api::V1::Accounts::BaseCo
   end
 
   def avisos
-    AVISO.de(Current.account, Current.user)
+    meus = AVISO.de(Current.account, Current.user)
+    return meus if Current.account_user.administrator?
+
+    acesso = ::Autonomia::Guide::AcessoDoTurno.new(Current.account_user)
+    meus.where(id: meus.pluck(:id).select { |id| acesso.recebe_aviso?(id) })
   end
 
   def estado_valido?
