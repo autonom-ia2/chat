@@ -203,21 +203,30 @@ describe('useAnexarPdf com a leitura', () => {
     expect(fonte.guardarPdfLido).not.toHaveBeenCalled();
   });
 
-  it('recusa o PDF que não é apólice com a frase dele e não guarda nada', async () => {
+  // #4222
+  it('o PDF que a leitura disse que não é apólice só é guardado quando a pessoa diz que é', async () => {
     const fonte = {
       lerPdf: vi.fn().mockRejectedValue(recusa('nao_e_apolice')),
-      guardarPdfLido: vi.fn(),
-      guardarPdf: vi.fn(),
+      guardarPdf: vi
+        .fn()
+        .mockRejectedValueOnce(new Error('rede'))
+        .mockResolvedValueOnce({ id: 7, temPdf: true }),
     };
     const pdf = comFonte(fonte);
 
     await pdf.ler(ARQUIVO);
-    expect(pdf.erro.value).toBe(
-      'RELACIONAMENTOS_CARTEIRA.RECUSAS.NAO_E_APOLICE'
-    );
-    expect(pdf.naoLido.value).toBeNull();
-    expect(fonte.guardarPdfLido).not.toHaveBeenCalled();
+    expect(pdf.emDuvida.value).toBe(ARQUIVO);
+    expect(pdf.erro.value).toBe('');
     expect(fonte.guardarPdf).not.toHaveBeenCalled();
+
+    expect(await pdf.guardarEmDuvida()).toBeNull();
+    expect(pdf.emDuvida.value).toBe(ARQUIVO);
+    expect(pdf.erro.value).not.toBe('');
+
+    expect(await pdf.guardarEmDuvida()).toEqual({ id: 7, temPdf: true });
+    expect(fonte.guardarPdf).toHaveBeenLastCalledWith(7, ARQUIVO, {
+      eApolice: true,
+    });
   });
 
   it('o PDF que não deu para ler pode ser guardado sem leitura', async () => {

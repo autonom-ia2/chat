@@ -131,7 +131,7 @@ describe('o rodapé', () => {
     ['renovacao', DO_RODAPE.GUARDAR_NOVA_DO_PDF, DO_RODAPE.GUARDAR_OUTRO_PDF],
     ['outro', DO_RODAPE.GUARDAR_OUTRO_PDF, DO_RODAPE.PDF_CERTO],
     ['numero', DO_RODAPE.GUARDAR_OUTRO_PDF, null],
-    ['nao_e_apolice', DO_RODAPE.GUARDAR_OUTRO_PDF, null],
+    ['nao_e_apolice', DO_RODAPE.E_A_APOLICE, DO_RODAPE.GUARDAR_OUTRO_PDF],
   ])('no caso %s, o azul é %s', (caso, azul, secundario) => {
     expect(rodape(SEGURO, { caso })).toMatchObject({ azul, secundario });
   });
@@ -175,18 +175,18 @@ describe('o rodapé', () => {
   describe('com outro na fila, ninguém fica preso num PDF que não resolve agora', () => {
     const NA_FILA = { naFila: true, temProximo: true };
 
-    it.each(['numero', 'nao_e_apolice'])(
-      'no caso %s, "Conferir o próximo" fica ao lado',
-      caso => {
-        const { azul, secundario, menu } = rodape(SEGURO, { caso, ...NA_FILA });
+    it('no caso numero, "Conferir o próximo" fica ao lado', () => {
+      const { azul, secundario, menu } = rodape(SEGURO, {
+        caso: 'numero',
+        ...NA_FILA,
+      });
 
-        expect(azul).toBe(DO_RODAPE.GUARDAR_OUTRO_PDF);
-        expect(secundario).toBe(DO_RODAPE.CONFERIR_PROXIMO);
-        expect(menu).not.toContain(DO_RODAPE.CONFERIR_PROXIMO);
-      }
-    );
+      expect(azul).toBe(DO_RODAPE.GUARDAR_OUTRO_PDF);
+      expect(secundario).toBe(DO_RODAPE.CONFERIR_PROXIMO);
+      expect(menu).not.toContain(DO_RODAPE.CONFERIR_PROXIMO);
+    });
 
-    it.each(['igual', 'renovacao', 'outro'])(
+    it.each(['igual', 'renovacao', 'outro', 'nao_e_apolice'])(
       'no caso %s, ele abre o "⋯", antes da ação do dia',
       caso => {
         const comProximo = rodape(EM_RENOVACAO, { caso, ...NA_FILA });
@@ -337,6 +337,45 @@ describe('a gaveta', () => {
     await clicar(w, daCarteira('gaveta-acao'));
 
     expect(conferirPdf).toHaveBeenCalledTimes(1);
+  });
+
+  // #4222
+  it('"É a apólice" gira enquanto guarda, avisa, e o "Desfazer" devolve a pergunta', async () => {
+    const emDuvida = {
+      ...SEGURO,
+      pdfParaConferir: {
+        caso: 'nao_e_apolice',
+        versao: 'v9',
+        segurado: null,
+        mudancas: [],
+      },
+    };
+    let responder;
+    const conferirPdf = vi.fn(
+      () =>
+        new Promise(resolve => {
+          responder = resolve;
+        })
+    );
+    const desfazerConferencia = vi.fn().mockResolvedValue(emDuvida);
+    const w = await abrir(emDuvida, { conferirPdf, desfazerConferencia });
+    expect(textoDe(w, `${AVISO} h3`)).toBe('Este PDF é a apólice?');
+
+    await clicar(w, daCarteira('gaveta-acao'));
+    expect(conferirPdf).toHaveBeenCalledWith(7, {
+      usar: 'e_apolice',
+      versao: 'v9',
+    });
+    expect(azul(w).find('.animate-spin').exists()).toBe(true);
+
+    responder(CONFERIDO);
+    await assentar();
+    expect(w.find(AVISO).exists()).toBe(false);
+    expect(avisoVivo(w)).toContain('Certo, é a apólice.');
+
+    await clicar(w, daCarteira('desfazer'));
+    expect(desfazerConferencia).toHaveBeenCalledWith(7, 'v9');
+    expect(textoDe(w, `${AVISO} h3`)).toBe('Este PDF é a apólice?');
   });
 
   it('fora da fila, o seguro que vence logo usa o PDF pelo aviso, e o foco vai ao título', async () => {

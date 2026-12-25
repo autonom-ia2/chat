@@ -3,6 +3,7 @@
 # em cache. Guardar e tirar pedem poder editar a pessoa e devolvem o seguro como ficou.
 # Guardar aceita, no lugar do arquivo, o PDF já lido pelo anexar (E6.2, #2899): `leituraId` e `usar` (os campos que a
 # pessoa escolheu trocar pelo que o PDF diz; vazio guarda só o PDF). Ver seguros/pdf_leituras_controller.rb.
+# Com o arquivo, `eApolice: true` é a pessoa dizendo que é a apólice, depois de a IA dizer que não é (#4222).
 class Api::V1::Accounts::Relacionamentos::Seguros::PdfController < Api::V1::Accounts::Relacionamentos::CarteiraController
   before_action :sem_parametros, only: :show
   before_action :achar_seguro
@@ -16,7 +17,7 @@ class Api::V1::Accounts::Relacionamentos::Seguros::PdfController < Api::V1::Acco
   end
 
   def create
-    return responder_guardado(pdf.guardar(corpo(:arquivo)['arquivo'])) unless params.key?(:leituraId)
+    return guardar_o_arquivo unless params.key?(:leituraId)
 
     pedido = corpo(:leituraId, usar: [])
     responder_guardado(pdf.guardar_lido(pedido['leituraId'], pedido['usar']))
@@ -30,6 +31,11 @@ class Api::V1::Accounts::Relacionamentos::Seguros::PdfController < Api::V1::Acco
   end
 
   private
+
+  def guardar_o_arquivo
+    pedido = corpo(:arquivo, :eApolice)
+    responder_guardado(pdf.guardar(pedido['arquivo'], e_apolice: pedido['eApolice'].to_s == 'true'))
+  end
 
   def responder_guardado(seguro)
     ::Carteira::ComAEquipe::PdfResolvido.avisar(seguro, user: Current.user)

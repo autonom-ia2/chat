@@ -44,7 +44,8 @@ module Autonomia::PerguntaRepetida
     return aberta if aberta == dela
 
     # Travadas, na ordem em que o fim do turno as grava: o que outra aba escrever nela agora espera, e não some junto.
-    turno.with_lock do
+    ::Autonomia::Guide::Turno.na_vez_da_pessoa(turno.user_id) do
+      turno.lock!
       da_pergunta = [turno, *da_fila(turno).lock]
       dela.lock!
       unless dela.turnos.where.not(id: da_pergunta.map(&:id)).exists?

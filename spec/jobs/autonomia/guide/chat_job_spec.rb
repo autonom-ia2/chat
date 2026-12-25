@@ -50,6 +50,22 @@ RSpec.describe Autonomia::Guide::ChatJob do
     expect(idioma.to_s).to eq('pt_BR')
   end
 
+  # #4085 — sem ficar gravado, o cartão não saberia se já foi feito, e o antigo continuaria valendo ao lado dele.
+  it 'não entrega o cartão que não ficou gravado: sobra o "Tentar de novo"', :aggregate_failures do
+    conversa = Autonomia::Guide::Conversa.create!(account: conta, user: admin, titulo: 'x')
+    turno = Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: pedido, pergunta: 'x', tela: 'home')
+    resposta = resposta_do_guia('O cartão está pronto.')
+    resposta.acao = { nome: 'POST campaigns', dados: {}, descricao: { frase: 'Natal' } }
+    allow(Autonomia::Guide::Chat).to receive(:new).and_return(instance_double(Autonomia::Guide::Chat, perform: resposta))
+    allow(Autonomia::Guide::TrocaNaFila).to receive(:no_desfecho).and_raise(ActiveRecord::LockWaitTimeout)
+
+    rodar
+
+    expect(Autonomia::Guide::TrocaNaFila).to have_received(:no_desfecho).twice
+    expect(Autonomia::Guide::Pedido.ler(pedido, account: conta, user: admin)).to eq('status' => 'failed')
+    expect(turno.reload.status).to eq('failed')
+  end
+
   # A tela busca até o pedido sair de "pendente". Se o job morrer sem marcar,
   # ela espera os três minutos inteiros para então dizer que falhou.
   it 'marca a falha quando o Guia estoura, em vez de deixar a tela esperando' do

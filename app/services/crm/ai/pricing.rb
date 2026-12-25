@@ -12,6 +12,10 @@ module Crm
     # A chave da ENV é o modelo em UPPER, com tudo que não for [A-Z0-9] virando "_".
     # Não cobre Batch (-50%), Flex/Priority, nem áudio/TTS — só os modelos de texto em uso no CRM.
     module Pricing
+      # A busca na internet da Responses API: US$ 10 por mil, além dos tokens do que ela traz (mesma página, conferida em
+      # 23/12/2026).
+      BUSCA_NA_WEB = 0.01
+
       ZERO_RATE = { input: 0.0, cached: 0.0, output: 0.0 }.freeze
 
       # USD / 1M tokens. TRÊS tarifas de INPUT:
@@ -44,6 +48,10 @@ module Crm
         # acrescente a linha nova aqui (ou use CRM_AI_PRICE_JEV_<VERSAO>).
         'jev-1.13.0' => { input: 0.042, cached: 0.042, output: 0.0 }
       }.freeze
+
+      def self.custo_das_buscas(quantas)
+        quantas.to_i * BUSCA_NA_WEB
+      end
 
       def self.rate(model)
         env = ENV.fetch("CRM_AI_PRICE_#{model.to_s.upcase.gsub(/[^A-Z0-9]/, '_')}", nil)

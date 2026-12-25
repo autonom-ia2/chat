@@ -28,7 +28,11 @@ module Carteira::ComCoberturas
 
   private
 
+  # O que a pessoa disse do arquivo (`e_apolice`; #4222) continua valendo: só a leitura se refaz.
   def esquecer_coberturas
+    dito = coberturas.to_h[Carteira::Coberturas::EApolice::CHAVE]
+    return assign_attributes(Carteira::Coberturas::EApolice.colunas(coberturas_do_pdf, dito)) if dito
+
     assign_attributes(coberturas: nil, coberturas_do_pdf: nil, coberturas_pedidas_em: nil, coberturas_falhas: nil)
   end
 end

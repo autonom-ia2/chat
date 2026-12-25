@@ -5,7 +5,7 @@ class Api::V1::Accounts::Relacionamentos::Seguros::PdfConferenciasController < A
   before_action :achar_seguro
   before_action :poder_editar
 
-  # POST seguros/:id/pdf/conferencia: { usar: 'pdf' | 'cadastro' | 'certo' | 'apolice_nova', versao: }. Devolve o seguro como
+  # POST seguros/:id/pdf/conferencia: { usar: 'pdf' | 'cadastro' | 'certo' | 'e_apolice' | 'apolice_nova', versao: }. Devolve o seguro como
   # ficou; em `apolice_nova`, o seguro novo.
   def create
     pedido = corpo(:usar, :versao)

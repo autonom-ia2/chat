@@ -40,7 +40,7 @@ const acao = computed(() => {
   <section
     data-falta-um-passo
     aria-labelledby="falta-um-passo-titulo"
-    class="flex flex-col gap-4 p-5 shadow-sm rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak sm:flex-row sm:items-center"
+    class="flex flex-col gap-4 p-5 shadow-sm rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak dark:ring-n-slate-6 sm:flex-row sm:items-center"
   >
     <div class="flex items-start flex-1 min-w-0 gap-3">
       <span

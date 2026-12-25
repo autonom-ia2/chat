@@ -1,0 +1,9 @@
+# O que "Escolher quem recebe" cria quando falta (#4229): o funil da conta sem nenhum e a frase de quando chamar a equipe.
+pt_BR:
+  crm:
+    quem_recebe:
+      nao_chega: "Ninguém deste canal pode receber a conversa agora. Nada mudou."
+      quando: "O cliente pedir para falar com uma pessoa, ou o atendente disser que vai chamar alguém da equipe."
+      funil:
+        nome: "Atendimento"
+        etapas: ["Novo pedido", "Em atendimento", "Esperando o cliente", "Resolvido"]

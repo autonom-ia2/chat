@@ -75,6 +75,10 @@ RSpec.describe Autonomia::Guide::Memoria do
     expect(described_class.new(account: conta, autor_id: admin.id, texto: 'x' * 200)).to be_valid
   end
 
+  it 'fato só existe na da corretora' do
+    expect(described_class.new(account: conta, user: ana, autor_id: ana.id, texto: 'Campinas', chave: 'cidade')).not_to be_valid
+  end
+
   # AC-M5 — LGPD.
   describe 'o que sai junto' do
     it 'some com a conta, pelo banco' do

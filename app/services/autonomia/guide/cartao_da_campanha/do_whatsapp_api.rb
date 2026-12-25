@@ -4,6 +4,7 @@ class Autonomia::Guide::CartaoDaCampanha::DoWhatsappApi < Autonomia::Guide::Cart
 
   def existe? = @id.nil? || gravada.present?
   def pede_publico? = true
+  def falta_a_caixa? = canal_da(caixa) != 'whatsapp_api'
   def para_no_meio? = true
   def por_etiqueta? = gravada.nil?
   def nome = gravada ? gravada.title : @valores['title']
@@ -16,7 +17,8 @@ class Autonomia::Guide::CartaoDaCampanha::DoWhatsappApi < Autonomia::Guide::Cart
     return do_publico_escolhido if gravada.scheduled?
 
     # O envio interrompido no meio volta para a fila ao retomar, e cancela junto.
-    faltam(gravada.whatsapp_api_campaign_recipients.where(status: %i[pending sending]).count, ja_saiu: gravada.sent_count.to_i.positive?)
+    total = contar { gravada.whatsapp_api_campaign_recipients.where(status: %i[pending sending]).count }
+    faltam(total, ja_saiu: gravada.sent_count.to_i.positive?)
   end
 
   # A plataforma recusa esta campanha sem hora: sem ela, a linha não aparece. A hora é lida no fuso da conta, como no envio.

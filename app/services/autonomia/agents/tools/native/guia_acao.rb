@@ -68,6 +68,8 @@ class Autonomia::Agents::Tools::Native::GuiaAcao < Autonomia::Agents::Tools::Nat
     return tem_volta if conhecida_com_volta?(@params['acao'].to_s, dados)
     return sem_leitura(nao_lidos) if nao_lidos.any?
 
+    dados = ::Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido
+            .new(@operador.account, @params['acao'], @operador.account_user).completar(dados)
     descricao = @operador.acoes.descrever(@params['acao'].to_s, dados)
     lugar = @operador.propor(nome: @params['acao'].to_s, dados: dados, descricao: descricao)
     @operador.tentativas.avancou unless lugar[:depois_de]
@@ -112,36 +114,51 @@ class Autonomia::Agents::Tools::Native::GuiaAcao < Autonomia::Agents::Tools::Nat
     return uma_de_cada_vez(descricao, lugar) if lugar[:depois_de]
     return [falta_algo(descricao, lugar), trocada(lugar)].compact.join(' ') if descricao[:conserto]
 
-    o_que_dizer = lugar[:total] < 2 ? 'que é só confirmar ali embaixo' : 'quantas são e que ela responde uma de cada vez ali embaixo'
+    o_que_dizer = sozinha?(lugar) ? 'que é só confirmar ali embaixo' : 'quantas são e que ela responde uma de cada vez ali embaixo'
     [preparada(descricao, lugar), trocada(lugar),
      "Responda em UMA frase curta dizendo #{o_que_dizer}; não repita os valores e não diga que você não faz alterações."].compact.join(' ')
   end
 
   def preparada(descricao, lugar)
-    if lugar[:total] < 2
+    if sozinha?(lugar)
       return "Proposta preparada. A tela já está mostrando \"#{descricao[:frase]}\" com os botões de confirmar e cancelar logo " \
              'abaixo da sua resposta.'
     end
 
-    "Proposta preparada: \"#{descricao[:frase]}\". São #{lugar[:total]} neste turno. A tela mostra uma de cada vez, na ordem, com os " \
-      'botões de confirmar e cancelar logo abaixo da sua resposta: respondeu uma, a próxima aparece sozinha.'
+    "Proposta preparada: \"#{descricao[:frase]}\". São #{quantas(lugar)}. A tela mostra uma de cada vez, na ordem, com os " \
+      "botões de confirmar e cancelar logo abaixo da sua resposta: respondeu uma, a próxima aparece sozinha.#{a_que_falta(lugar)}"
+  end
+
+  # Proposta antes desta, ela já tinha mandado o Guia falar do botão, e agora o primeiro cartão é outro.
+  def a_que_falta(lugar)
+    ' A que ainda pede algo fica por último: não fale do botão dela.' if lugar[:falta_em_outra]
   end
 
   # A correção não pode apagar calada o que era outra mudança (#4085).
   def trocada(lugar)
-    return if lugar[:no_lugar_de].blank?
+    return mudada(lugar) if lugar[:no_lugar_de].blank?
 
     "Ela tomou o lugar de \"#{lugar[:no_lugar_de]}\", que saiu. Se eram duas mudanças, chame propor_acao de novo com as duas no " \
       'mesmo corpo.'
+  end
+
+  # O cartão que a pessoa ainda não tinha respondido (`TrocaNaFila`). "Manda também na sexta" é outro pedido, e não a hora nova.
+  def mudada(lugar)
+    return if lugar[:mudadas].blank?
+
+    frases = lugar[:mudadas].map { |frase| "\"#{frase}\"" }.join('; ')
+    "Ela tomou o lugar do cartão #{frases}, que a pessoa ainda não tinha respondido e que sai da tela. Se ela quer as duas, " \
+      'proponha também a que saiu, igual ao que era.'
   end
 
   # A campanha sem público ou com a mensagem pela metade (#4085): o cartão mostra o que falta e o botão que resolve.
   def falta_algo(descricao, lugar)
     return ninguem_hoje(descricao, lugar) if descricao[:conserto][:mesmo_assim]
 
-    "Ainda não dá para confirmar \"#{descricao[:frase]}\". A tela mostra o que falta e o botão " \
-      "\"#{descricao[:conserto][:rotulo]}\" #{onde(lugar)}. Diga em UMA frase curta o que falta e que é só " \
-      'tocar no botão ou responder aqui; não diga que está pronto.'
+    opcoes = descricao[:conserto][:opcoes]
+    botao = opcoes ? "um botão para cada número (#{opcoes.pluck(:rotulo).join('; ')})" : "o botão \"#{descricao[:conserto][:rotulo]}\""
+    "Ainda não dá para confirmar \"#{descricao[:frase]}\". A tela mostra o que falta e #{botao} #{onde(lugar)}. " \
+      "Diga em UMA frase curta o que falta e que #{como_resolver(lugar)}; não diga que está pronto."
   end
 
   # Duas campanhas a que falta algo: a pessoa completa uma, e o Guia segue com a outra.
@@ -152,16 +169,37 @@ class Autonomia::Agents::Tools::Native::GuiaAcao < Autonomia::Agents::Tools::Nat
 
   # A que falta algo fica no fim da fila (`FilaDeAcoes`).
   def onde(lugar)
-    return 'logo abaixo da sua resposta' if lugar[:total] < 2
+    return 'logo abaixo da sua resposta' if sozinha?(lugar)
 
-    "por último, depois das outras: são #{lugar[:total]} neste turno, e a pessoa responde uma de cada vez"
+    "por último, depois das outras: são #{quantas(lugar)}, e a pessoa responde uma de cada vez"
+  end
+
+  # O primeiro cartão abaixo da resposta é o de outra ação: falar do botão levaria a pessoa a confirmar a errada.
+  def como_resolver(lugar)
+    return 'é só tocar no botão ou responder aqui' if sozinha?(lugar)
+
+    'antes ela responde ao que está logo abaixo (diga o que é, em poucas palavras); não fale do botão'
+  end
+
+  def sozinha?(lugar) = lugar[:total] < 2 && lugar[:esperavam].blank?
+
+  # Com as que já esperavam a resposta da pessoa antes desta pergunta (`TrocaNaFila`).
+  def quantas(lugar)
+    esperavam = Array(lugar[:esperavam])
+    return "#{lugar[:total]} neste turno" if esperavam.empty?
+
+    "#{lugar[:total] + esperavam.size}, com o que já esperava a resposta dela (#{esperavam.map { |frase| "\"#{frase}\"" }.join('; ')}), " \
+      'que não se propõe de novo'
   end
 
   # Com hora marcada dá para deixar assim: a etiqueta pode ganhar gente até lá.
   def ninguem_hoje(descricao, lugar)
     "A tela mostra \"#{descricao[:frase]}\" e o botão \"#{descricao[:conserto][:rotulo]}\" #{onde(lugar)}. " \
-      'Diga em UMA frase curta que hoje ninguém receberia e que dá para escolher outras pessoas no botão; ' \
-      'não diga que está pronto.'
+      "Diga em UMA frase curta que hoje ninguém receberia e que #{escolher_outras(lugar)}; não diga que está pronto."
+  end
+
+  def escolher_outras(lugar)
+    sozinha?(lugar) ? 'dá para escolher outras pessoas no botão' : como_resolver(lugar)
   end
 
   # Alterar ou apagar aponta para UM registro, e o id dele sai de uma leitura da

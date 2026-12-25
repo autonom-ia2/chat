@@ -42,11 +42,11 @@ RSpec.describe Carteira::Trazer::Pdfs::Conferir do
       expect(faltando[:confira]).to eq([{ campo: 'telefone', valor: '11900000077' }])
     end
 
-    it 'mostra o PDF que não é apólice e o que não deu para ler' do
+    it 'o PDF que a IA disse que não é apólice espera a pessoa; o que não deu para ler, não' do
       item({}, [], estado: 'recusado')
       item({}, [], posicao: 1, estado: 'falhou')
 
-      expect(conferir).to include(recusados: 1, naoDeuParaLer: 1, seguros: 0)
+      expect(conferir).to include(recusados: 1, naoDeuParaLer: 1, seguros: 0, precisam: 1)
     end
   end
 
@@ -62,6 +62,38 @@ RSpec.describe Carteira::Trazer::Pdfs::Conferir do
 
       described_class.new(faltando).call('fora' => true)
       expect(faltando.reload.estado).to eq('fora')
+    end
+
+    # #4222
+    it 'o PDF que a pessoa disse que é a apólice entra com o que ela escreveu, e a palavra dela vai com ele' do
+      em_duvida = item({}, [], estado: 'recusado')
+      expect { described_class.new(em_duvida).call('campos' => { 'tipo' => 'auto' }) }.to raise_error(CustomExceptions::CarteiraRecusa)
+
+      described_class.new(em_duvida).call('eApolice' => true)
+      vista = Carteira::Trazer::Pdfs::Conferir.new(leitura.reload).call
+      expect(vista[:itens].sole).to include(estado: 'lido', faltam: contain_exactly('tipo', 'seguradora', 'termina', 'nome'))
+
+      described_class.new(em_duvida).call('campos' => { 'tipo' => 'auto', 'seguradora' => 'Seguradora Exemplo', 'termina' => '2027-05-01',
+                                                        'nome' => 'Pessoa Escrita Exemplo' })
+      trazer!
+
+      apolice = Carteira::Apolice.find_by!(account_id: account.id, leitura_id: leitura.id)
+      expect(apolice.contact.name).to eq('Pessoa Escrita Exemplo')
+      expect(apolice).to have_attributes(coberturas: { 'e_apolice' => {} }, coberturas_do_pdf: apolice.pdf.blob_id)
+    end
+
+    # #4222: o leitor aceitou o papel pelo cadastro, que não diz o CPF.
+    it 'o PDF sem CPF de um seguro que já está na carteira entra nele, na mesma ficha; com outro nome, não' do
+      marina = create(:contact, account: account, name: 'Marina Exemplo de Souza')
+      seguro = criar_apolice(marina, seguradora: 'Seguradora Exemplo', numero: 'EX-000777', fim_vigencia: '2027-05-01')
+      sem_cpf = completo.except('segurado_documento', 'segurado_telefone')
+      certo = item(sem_cpf.merge('segurado_nome' => 'MARINA EXEMPLO DE SOUZA'))
+      outro = item(sem_cpf.merge('segurado_nome' => 'Renata Amostra Lima'), posicao: 1)
+
+      expect { trazer! }.not_to change(account.contacts, :count)
+      expect(certo.reload).to have_attributes(estado: 'trazido', apolice: seguro, contact: marina)
+      expect(seguro.reload.pdf).to be_attached
+      expect(outro.reload.estado).to eq('nao_entrou')
     end
 
     it 'recusa data antes do começo, tipo desconhecido e lote já trazido' do

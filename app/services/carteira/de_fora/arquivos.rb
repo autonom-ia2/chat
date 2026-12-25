@@ -18,7 +18,8 @@ class Carteira::DeFora::Arquivos
 
   def call
     pdfs.limit(TETO).map do |anexo|
-      { id: anexo.id, nome: anexo.file.filename.to_s, quando: anexo.created_at.to_i, doCliente: anexo.message.incoming? }
+      { id: anexo.id, nome: anexo.file.filename.to_s, quando: anexo.created_at.to_i, doCliente: anexo.message.incoming?,
+        url: anexo.file_url }
     end
   end
 

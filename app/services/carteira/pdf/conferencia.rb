@@ -9,6 +9,7 @@
 # - `certo`: o PDF que parecia de outro segurado é deste seguro. O que sobrar de diferente continua como aviso;
 # - `apolice_nova`: o PDF é da renovação. Nasce o seguro novo (Carteira::Renovacao::ApoliceNova) com o que foi lido, o PDF passa
 #   para ele e este fica renovado. Devolve o seguro novo.
+# - `e_apolice`: a IA disse que o PDF não é uma apólice, e é (#4222). Nada muda no cadastro, e a leitura não pergunta isso de novo.
 # Conferido o PDF, as coberturas são lidas em seguida (Carteira::Coberturas.pedir).
 #
 # `desfazer` devolve o cadastro, o dono do seguro e o aviso, sem ler de novo. Pedir de novo não muda nada. A apólice nova não se desfaz
@@ -31,7 +32,9 @@ class Carteira::Pdf::Conferencia
   CADASTRO = 'cadastro'.freeze
   CERTO = 'certo'.freeze
   APOLICE_NOVA = 'apolice_nova'.freeze
-  CABE = { DIFERENCA::IGUAL => [PDF, CADASTRO], DIFERENCA::RENOVACAO => [APOLICE_NOVA, CADASTRO], DIFERENCA::OUTRO => [CERTO] }.freeze
+  E_APOLICE = 'e_apolice'.freeze
+  CABE = { DIFERENCA::IGUAL => [PDF, CADASTRO], DIFERENCA::RENOVACAO => [APOLICE_NOVA, CADASTRO], DIFERENCA::OUTRO => [CERTO],
+           DIFERENCA::NAO_E_APOLICE => [E_APOLICE] }.freeze
   # Nestes, só trocar o PDF resolve.
   SEM_SAIDA = { DIFERENCA::NUMERO => 'apolice_repetida', DIFERENCA::NAO_E_APOLICE => 'nao_e_apolice' }.freeze
 
@@ -72,7 +75,7 @@ class Carteira::Pdf::Conferencia
 
     @pode_fechar = pode_fechar
     seguro = @apolice.with_lock(requires_new: true) { resolver(o_que, versao) }
-    Carteira::DonoPeloPdfJob.pedir(seguro) if o_que != CADASTRO || tem_o_numero?
+    Carteira::DonoPeloPdfJob.pedir(seguro) if [CADASTRO, E_APOLICE].exclude?(o_que) || tem_o_numero?
     COBERTURAS.pedir(seguro, agora: true)
     seguro
   rescue ActiveRecord::RecordNotUnique
@@ -85,7 +88,7 @@ class Carteira::Pdf::Conferencia
     @apolice.with_lock(requires_new: true) do
       next if versao?(self.class.aviso(@apolice), versao)
 
-      marca = @apolice.coberturas.to_h['conferido'].to_h
+      marca = @apolice.coberturas.to_h.values_at('conferido', E_APOLICE).compact.first.to_h
       recusar('nada_para_desfazer') unless versao?(marca['aviso'], versao)
       voltar(marca)
     end
@@ -109,12 +112,18 @@ class Carteira::Pdf::Conferencia
 
     return guardar_a_nova if o_que == APOLICE_NOVA
 
+    resolver_aqui(o_que)
+    @apolice
+  end
+
+  # O que se resolve neste seguro mesmo.
+  def resolver_aqui(o_que)
     case o_que
     when PDF then usar_o_pdf
     when CADASTRO then so_conferir(CADASTRO)
     when CERTO then e_deste_seguro
+    when E_APOLICE then COBERTURAS::EApolice.marcar(@apolice, { 'aviso' => @aviso })
     end
-    @apolice
   end
 
   # lidas: o que já respondia ao cliente (`mesmo_carro`), para o desfazer devolver sem ler de novo.

@@ -14,6 +14,9 @@
 // servidor não cria dois. Se ainda assim não der, o que a pessoa conferiu fica.
 // A leitura que saiu do servidor é refeita por dentro, com a mesma resposta. O
 // que está na tela é o que vai: todos os campos seguem, inclusive os vazios.
+//
+// #4222 — o PDF que a leitura disse que não é uma apólice para em DUVIDA: a
+// pessoa diz que é (`dizerQueE`) e escreve os dados, ou escolhe outro.
 import { computed, ref } from 'vue';
 import {
   doCampoDeData,
@@ -34,6 +37,7 @@ export const PASSOS_DE_FORA = {
   ERRO: 'erro',
   ARQUIVO: 'arquivo',
   LENDO: 'lendo',
+  DUVIDA: 'duvida',
   LIDO: 'lido',
 };
 
@@ -120,6 +124,8 @@ export const useSeguroDeFora = ({ fonte, pessoaId }) => {
   // A leitura saiu e não deu para refazer: só resta pedir para ler de novo.
   const precisaLer = ref(false);
   const ultimaResposta = ref(null);
+  // A leitura disse que não é uma apólice, e a pessoa disse que é.
+  const dito = ref(false);
   // De quem é a leitura que está na tela.
   let dona = null;
   let rodada = 0;
@@ -135,10 +141,15 @@ export const useSeguroDeFora = ({ fonte, pessoaId }) => {
     guardando.value = null;
     relendo.value = false;
     precisaLer.value = false;
+    dito.value = false;
   };
 
   const abrir = async () => {
-    const emAndamento = [PASSOS_DE_FORA.LENDO, PASSOS_DE_FORA.LIDO];
+    const emAndamento = [
+      PASSOS_DE_FORA.LENDO,
+      PASSOS_DE_FORA.DUVIDA,
+      PASSOS_DE_FORA.LIDO,
+    ];
     if (dona === pessoaId() && emAndamento.includes(passo.value)) {
       erro.value = '';
       precisaLer.value = false;
@@ -217,11 +228,39 @@ export const useSeguroDeFora = ({ fonte, pessoaId }) => {
     } catch (falha) {
       if (minha !== rodada) return;
       const codigo = codigoDaRecusa(falha);
+      if (codigo === NAO_E_APOLICE) {
+        leituraId.value = falha.leituraId;
+        passo.value = PASSOS_DE_FORA.DUVIDA;
+        return;
+      }
       erro.value = fraseDaRecusa(codigo, NAO_LEU);
-      // O que não é apólice, ou é grande demais, não muda lendo de novo: só outro arquivo.
-      if ([NAO_E_APOLICE, ARQUIVO_GRANDE].includes(codigo))
-        ultimaOrigem.value = null;
+      // O que é grande demais não muda lendo de novo: só outro arquivo.
+      if (codigo === ARQUIVO_GRANDE) ultimaOrigem.value = null;
       voltarAEscolher();
+    }
+  };
+
+  // "É a apólice": nada foi lido, e a pessoa escreve o que o seguro precisa.
+  const dizerQueE = () => {
+    receber({ leituraId: leituraId.value, lido: {}, tambem: [] });
+    dito.value = true;
+  };
+
+  // O PDF escolhido, para "Ver PDF": `arquivo` do computador ou `url` do que
+  // está na conversa.
+  const escolhido = computed(() => {
+    const { arquivo, anexoId } = ultimaOrigem.value || {};
+    const daConversa = arquivos.value.find(({ id }) => id === anexoId);
+    return { arquivo: arquivo ?? null, url: daConversa?.url ?? '' };
+  });
+
+  // Do PDF que a pessoa disse que é a apólice, a releitura só precisa existir.
+  const lerOuSerDito = async pessoa => {
+    try {
+      return await fonte.lerDeFora(pessoa, ultimaOrigem.value);
+    } catch (falha) {
+      if (dito.value && codigoDaRecusa(falha) === NAO_E_APOLICE) return falha;
+      throw falha;
     }
   };
 
@@ -231,7 +270,7 @@ export const useSeguroDeFora = ({ fonte, pessoaId }) => {
     const minha = rodada;
     relendo.value = true;
     try {
-      const lida = await fonte.lerDeFora(pessoa, ultimaOrigem.value);
+      const lida = await lerOuSerDito(pessoa);
       if (minha !== rodada) return null;
       leituraId.value = lida.leituraId;
       precisaLer.value = false;
@@ -321,6 +360,7 @@ export const useSeguroDeFora = ({ fonte, pessoaId }) => {
       leituraId: leituraId.value,
       querLembrete,
       campos: camposParaGuardar(),
+      ...(dito.value && { eApolice: true }),
     };
     const minha = rodada;
     try {
@@ -377,6 +417,9 @@ export const useSeguroDeFora = ({ fonte, pessoaId }) => {
     relendo,
     precisaLer,
     ultimaResposta,
+    dito,
+    escolhido,
+    dizerQueE,
     podeTentarDeNovo: computed(() => Boolean(erro.value && ultimaOrigem.value)),
     abrir,
     ler,

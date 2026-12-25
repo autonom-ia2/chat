@@ -40,21 +40,21 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
       expect(texto[:detalhe]).to eq(<<~TEXTO.chomp)
         Campanha: Natal
         Canal: Vendas (SMS)
-        Para quem: até 2 pessoas com a etiqueta "vip"
 
         Mensagem que o cliente recebe:
         Oi [#{rotulo('cliente.primeiro_nome')}]!
         Tem presente.
       TEXTO
+      expect(texto[:frase]).to start_with('Mandar para até 2 pessoas com a etiqueta "vip" ')
       expect(texto[:ajustes]).to eq(0)
     end
 
     it 'com hora marcada, a frase diz o dia e o cartão diz que dá para cancelar', :aggregate_failures do
       pessoa('Ana', '+5511911110001')
       travel_to(Time.zone.parse('2030-12-01T12:00:00Z')) do
-        expect(descrever('POST campaigns', corpo: corpo)).to include(frase: 'Mandar para até 1 pessoa no dia 24/12 (terça), às 10h.',
-                                                                     campanha: 'Natal',
-                                                                     volta: 'Dá para cancelar até a hora do envio.')
+        expect(descrever('POST campaigns', corpo: corpo))
+          .to include(frase: 'Mandar para até 1 pessoa com a etiqueta "vip" no dia 24/12 (terça), às 10h.', campanha: 'Natal',
+                      volta: 'Dá para cancelar até a hora do envio.')
         expect(descrever('POST campaigns', corpo: corpo.merge(scheduled_at: '2030-12-24T13:30:00Z'))[:frase]).to end_with('às 10h30.')
         expect(descrever('POST campaigns', corpo: corpo.merge(scheduled_at: '2031-12-24T13:00:00Z'))[:frase]).to include('24/12/2031')
       end
@@ -64,7 +64,7 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
       pessoa('Ana', '+5511911110001')
       texto = descrever('POST campaigns', corpo: corpo.except(:scheduled_at))
 
-      expect(texto[:frase]).to eq('Mandar para até 1 pessoa agora.')
+      expect(texto[:frase]).to eq('Mandar para até 1 pessoa com a etiqueta "vip" agora.')
       expect(texto.keys).not_to include(:alcance, :volta, :conserto)
     end
 
@@ -93,6 +93,17 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
       expect(texto.keys).not_to include(:alcance)
     end
 
+    it 'conta que falha ou demora não vira ninguém: diz quem recebe, e dá para mandar', :aggregate_failures do
+      pessoa('Ana', '+5511911110001')
+      allow(Contact).to receive(:campaign_reachable).and_raise(ActiveRecord::QueryCanceled)
+      texto = descrever('POST campaigns', corpo: corpo.except(:scheduled_at))
+
+      expect(texto[:frase]).to eq('Mandar para as pessoas com a etiqueta "vip" agora.')
+      expect(texto[:detalhe]).to include('Campanha: Natal', 'Para quem: as pessoas com a etiqueta "vip" (não deu para contar agora)', 'Tem presente.')
+      expect(texto.keys).not_to include(:conserto, :alcance)
+      expect(texto.values.join).not_to include('ninguém')
+    end
+
     it 'não monta campanha na conta nem revela caixa ou etiqueta de outra conta', :aggregate_failures do
       outra = create(:account)
       corpo_de_fora = corpo.merge(inbox_id: create(:inbox, account: outra, name: 'Caixa alheia').id,
@@ -110,14 +121,15 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
     pessoa('Sem telefone', nil, email: 'nada@example.org')
     create(:contact_inbox, inbox: canal.inbox, contact: pessoa('Só no WhatsApp', nil), source_id: 'BR.abc123')
     create(:contact_inbox, inbox: canal.inbox, contact: pessoa('Número sem identidade', nil), source_id: '5511911110009')
-    detalhe = descrever('POST campaigns', corpo: {
-                          title: 'Entrega', inbox_id: canal.inbox.id, message: 'texto que não sai', audience: [{ type: 'Label', id: etiqueta.id }],
-                          template_params: { name: 'sample_shipping_confirmation', language: 'id', processed_params: { body: { '1' => '3' } } }
-                        })[:detalhe]
+    texto = descrever('POST campaigns', corpo: {
+                        title: 'Entrega', inbox_id: canal.inbox.id, message: 'texto que não sai', audience: [{ type: 'Label', id: etiqueta.id }],
+                        template_params: { name: 'sample_shipping_confirmation', language: 'id', processed_params: { body: { '1' => '3' } } }
+                      })
 
-    expect(detalhe).to include('Canal: Loja (WhatsApp oficial)', 'Para quem: até 2 pessoas com a etiqueta "vip"',
-                               "Mensagem que o cliente recebe:\nPaket Anda sudah dikirim. Paket akan sampai dalam 3 hari kerja.")
-    expect(detalhe).not_to include('texto que não sai')
+    expect(texto[:frase]).to eq('Mandar para até 2 pessoas com a etiqueta "vip" agora.')
+    expect(texto[:detalhe]).to include('Canal: Loja (WhatsApp oficial)',
+                                       "Mensagem que o cliente recebe:\nPaket Anda sudah dikirim. Paket akan sampai dalam 3 hari kerja.")
+    expect(texto[:detalhe]).not_to include('texto que não sai')
   end
 
   it 'no site, diz quem vê, quando aparece e que dá para desligar', :aggregate_failures do
@@ -157,8 +169,8 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
                 audience: [{ type: 'Label', id: etiqueta.id }].to_json }
       texto = descrever('POST whatsapp_api_campaigns', caminho: { id: antiga.id }, corpo: corpo)
 
-      expect(texto[:frase]).to start_with('Mandar para até 1 pessoa no dia 24/12')
-      expect(texto[:detalhe]).to include('Campanha: Nova', 'com a etiqueta "vip"')
+      expect(texto[:frase]).to start_with('Mandar para até 1 pessoa com a etiqueta "vip" no dia 24/12')
+      expect(texto[:detalhe]).to include('Campanha: Nova')
       expect(texto.values.join).not_to include(antiga.title)
     end
 
@@ -252,10 +264,11 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
     corpo = { channel: 'whatsapp_cloud', campaign_import_id: publico.id,
               campaign: { title: 'Entrega', inbox_id: canal.inbox.id, variable_bindings: { '1' => { source: 'fixed', value: '20' } },
                           template_params: { name: 'sample_shipping_confirmation', language: 'id', processed_params: { body: { '1' => '10' } } } } }
-    detalhe = descrever('POST campaign_journey/campaigns', corpo: corpo)[:detalhe]
+    texto = descrever('POST campaign_journey/campaigns', corpo: corpo)
 
-    expect(detalhe).to include('Para quem: até 1.284 pessoas do público Clientes', 'dalam 20 hari kerja')
-    expect(detalhe).not_to include('dalam 10')
+    expect(texto[:frase]).to eq('Mandar para até 1.284 pessoas do público Clientes agora.')
+    expect(texto[:detalhe]).to include('dalam 20 hari kerja')
+    expect(texto[:detalhe]).not_to include('dalam 10', 'Para quem')
   end
 
   it 'lista antiga, sem a conta por canal, diz quantos contatos entraram', :aggregate_failures do
@@ -265,8 +278,7 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
     corpo = { channel: 'sms', campaign_import_id: publico.id, campaign: { title: 'Natal', inbox_id: caixa.id, message: 'Oi' } }
     texto = descrever('POST campaign_journey/campaigns', corpo: corpo)
 
-    expect(texto[:detalhe]).to include('Para quem: até 900 pessoas do público Clientes')
-    expect(texto[:frase]).to eq('Mandar para até 900 pessoas agora.')
+    expect(texto[:frase]).to eq('Mandar para até 900 pessoas do público Clientes agora.')
   end
 
   it 'variável do modelo sem ligação com o público leva a completar, mesmo preenchida no modelo' do
@@ -347,6 +359,15 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
 
     it 'com pouca gente, cada pessoa recebe uma' do
       expect(com_publico_de(120, 'respostas')).to include('Cada pessoa recebe a versão 1 ou a versão 2.')
+    end
+
+    it 'sem a conta, não promete a segunda etapa' do
+      com_publico_de(1284, 'respostas')
+      allow(CampaignJourney::RecipientPreview).to receive(:new).and_raise(ActiveRecord::QueryCanceled)
+      corpo = { channel: 'sms', campaign_import_id: conta.campaign_imports.last.id,
+                campaign: { title: 'Teste', inbox_id: caixa.id, message: '10% hoje', duas_versoes: { segunda: { message_body: '20% hoje' } } } }
+
+      expect(descrever('POST campaign_journey/campaigns', corpo: corpo)[:detalhe]).to include('Cada pessoa recebe a versão 1 ou a versão 2.')
     end
   end
 
@@ -442,6 +463,15 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
 
       expect(conserto).to include(rotulo: 'Dizer quem recebe')
       expect(conserto.keys).not_to include(:mesmo_assim)
+    end
+
+    it 'e-mail com a conta que falha não vira ninguém', :aggregate_failures do
+      allow(CampaignJourney::EmailAudienceRecipients).to receive(:new).and_raise(ActiveRecord::QueryCanceled)
+      texto = descrever('POST email_campaigns/campaigns/:id/send_now', caminho: { id: email.id })
+
+      expect(texto[:frase]).to eq('Mandar para as pessoas da lista desta campanha agora.')
+      expect(texto[:detalhe]).to include('Para quem: as pessoas da lista desta campanha (não deu para contar agora)')
+      expect(texto.keys).not_to include(:conserto)
     end
 
     it 'ao retomar, conta só quem ainda não recebeu' do

@@ -9,8 +9,10 @@
 // Cada linha já vem escolhida ou não como o servidor manda (`usar`: o campo
 // sem certeza, o corrigido à mão e tudo, quando o PDF pode ser de outra
 // apólice, vêm sem escolha) e a pessoa troca. Nada mudou: o PDF já é guardado.
-// O arquivo que não é apólice e o que não deu para ler voltam ao começo com a
-// frase do que fazer; o que não deu para ler pode ser guardado sem leitura.
+// O que não deu para ler volta ao começo com a frase do que fazer, e pode ser
+// guardado sem leitura.
+// #4222 — o que a leitura disse que não é uma apólice (`emDuvida`) fica com a
+// pessoa: ela diz que é, e ele é guardado (`guardarEmDuvida`), ou escolhe outro.
 // #4126 — guardar o que foi lido que falha não perde a leitura: a comparação
 // continua na tela, com o que a pessoa escolheu; quando nada mudou e não há o que
 // comparar, "Tentar de novo" guarda sem ler outra vez (`podeTentarDeNovo`). Só a
@@ -27,6 +29,7 @@ import { useLimiteDoPdf } from './useLimiteDoPdf';
 
 const NAO_GUARDOU = 'RELACIONAMENTOS_CARTEIRA.PDF.NAO_GUARDOU';
 const NAO_LEU = 'nao_deu_para_ler';
+const NAO_E_APOLICE = 'nao_e_apolice';
 const LEITURA_EXPIROU = 'leitura_expirou';
 export const ETAPAS = { SOLTAR: 'soltar', LENDO: 'lendo', MUDOU: 'mudou' };
 
@@ -41,6 +44,8 @@ export const useAnexarPdf = fonte => {
   const escolhidos = ref([]);
   // O arquivo que não deu para ler, para guardar sem leitura se a pessoa quiser.
   const naoLido = shallowRef(null);
+  // O arquivo que a leitura disse que não é uma apólice.
+  const emDuvida = shallowRef(null);
   // Lido, sem nada para comparar, e ainda não guardado.
   const podeTentarDeNovo = ref(false);
   // Muda toda vez que a tela passa para outro seguro: a resposta que chega de
@@ -56,6 +61,7 @@ export const useAnexarPdf = fonte => {
     leitura.value = null;
     escolhidos.value = [];
     naoLido.value = null;
+    emDuvida.value = null;
     podeTentarDeNovo.value = false;
   };
 
@@ -88,6 +94,14 @@ export const useAnexarPdf = fonte => {
     return tentar(() => fonte.guardarPdf(seguro.value.id, arquivo));
   };
 
+  // A pessoa disse que é a apólice. Se não der para guardar, a pergunta continua.
+  const guardarEmDuvida = () => {
+    erro.value = '';
+    return tentar(() =>
+      fonte.guardarPdf(seguro.value.id, emDuvida.value, { eApolice: true })
+    );
+  };
+
   // Devolve o seguro como ficou, ou null: a frase do erro fica em `erro`.
   const guardarLido = async usar => {
     erro.value = '';
@@ -111,6 +125,7 @@ export const useAnexarPdf = fonte => {
     if (!conferir(arquivo)) return null;
     etapa.value = ETAPAS.LENDO;
     naoLido.value = null;
+    emDuvida.value = null;
     const minhaRodada = rodada;
     let lida;
     try {
@@ -119,6 +134,10 @@ export const useAnexarPdf = fonte => {
       if (minhaRodada !== rodada) return null;
       const codigo = codigoDaRecusa(falha);
       etapa.value = ETAPAS.SOLTAR;
+      if (codigo === NAO_E_APOLICE) {
+        emDuvida.value = arquivo;
+        return null;
+      }
       erro.value = chaveDaRecusa(codigo, NAO_GUARDOU);
       if (codigo === NAO_LEU) naoLido.value = arquivo;
       return null;
@@ -155,6 +174,8 @@ export const useAnexarPdf = fonte => {
     comecar,
     conferir,
     guardar,
+    emDuvida,
+    guardarEmDuvida,
     ler,
     guardarLido,
     trocarEscolha,

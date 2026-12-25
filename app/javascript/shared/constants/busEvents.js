@@ -5,6 +5,8 @@ export const BUS_EVENTS = {
   GUIDE_SEGREDO_CONFERIDO: 'guide_segredo_conferido',
   VAI_ATENDER_NO_CELULAR: 'vai_atender_no_celular',
   GUIDE_PEDIDO_ANDAMENTO: 'GUIDE_PEDIDO_ANDAMENTO',
+  // #4082 — o Guia anotou algo da empresa em segundo plano (ActionCable `guide.memoria.updated`).
+  GUIDE_MEMORIA_UPDATED: 'GUIDE_MEMORIA_UPDATED',
   MONITOR_UPDATED: 'MONITOR_UPDATED',
   SHOW_ALERT: 'SHOW_ALERT',
   START_NEW_CONVERSATION: 'START_NEW_CONVERSATION',

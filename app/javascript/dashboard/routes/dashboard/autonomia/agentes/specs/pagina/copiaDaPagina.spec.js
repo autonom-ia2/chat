@@ -29,7 +29,6 @@ vi.mock('../../composables/usePermissoesDaJornada', async () => {
     usePermissoesDaJornada: () => ({
       podeConectarCanal: computed(() => true),
       podeEscolherQuemRecebe: computed(() => true),
-      crmLigado: computed(() => true),
     }),
   };
 });
@@ -107,6 +106,8 @@ describe('cópia da página do agente em pt_BR', () => {
         textoOnde: 'No WhatsApp do Centro, sempre.',
         quantasFontes: 2,
         quantasPerguntas: 1,
+        quemRecebe: 'Alguém da equipe',
+        podeEscolherQuemRecebe: true,
       },
     });
     const texto = wrapper.text();
@@ -121,12 +122,8 @@ describe('cópia da página do agente em pt_BR', () => {
     expect(texto).toContain(
       'Chama-se Bia. Para ouvir como fala, faça um teste.'
     );
-    expect(texto).toContain(
-      'Quando não souber, Bia passa a conversa para a sua equipe.'
-    );
-    expect(texto).toContain('Escolher quem recebe');
-    expect(texto).toContain(
-      'Para mudar quando Bia passa, use Mudar conversando.'
+    expect(wrapper.get('[data-linha="passa"]').text()).toBe(
+      'Quem recebe quando Bia não souberAlguém da equipeAlterar'
     );
   });
 

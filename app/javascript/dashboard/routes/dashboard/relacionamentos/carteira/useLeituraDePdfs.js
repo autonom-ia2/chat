@@ -14,7 +14,7 @@
 // mesmo lote, ou pede o "Trazer" outra vez (o servidor é idempotente).
 // Enquanto envia, um segundo envio é ignorado: duas arrastadas seguidas nunca
 // criam dois lotes.
-import { ref } from 'vue';
+import { ref, shallowRef } from 'vue';
 import { chaveDaRecusa, codigoDaRecusa } from './recusas';
 
 export const ETAPAS_DOS_PDFS = {
@@ -43,6 +43,8 @@ export const useLeituraDePdfs = (fonte, { aoMudarLote = () => {} } = {}) => {
   const semAcompanhar = ref(false);
   // O lote está trazendo e não anda há tempo demais.
   const parado = ref(false);
+  // Os arquivos que a pessoa enviou nesta página, na ordem do lote (#4222).
+  const enviados = shallowRef([]);
   let relogio = null;
   let enviando = false;
   let ultimoAvanco = 0;
@@ -139,6 +141,7 @@ export const useLeituraDePdfs = (fonte, { aoMudarLote = () => {} } = {}) => {
     try {
       const criado = await tentar(() => fonte.enviar(arquivos));
       if (!criado) return;
+      enviados.value = arquivos;
       aoMudarLote(criado.id);
       // Já na leitura, antes da primeira resposta: a zona de soltar não volta.
       lote.value = {
@@ -183,6 +186,7 @@ export const useLeituraDePdfs = (fonte, { aoMudarLote = () => {} } = {}) => {
   const recomecar = () => {
     parar();
     lote.value = null;
+    enviados.value = [];
     andamento.value = null;
     zerarAcompanhamento();
     etapa.value = ETAPAS_DOS_PDFS.ENVIAR;
@@ -192,6 +196,7 @@ export const useLeituraDePdfs = (fonte, { aoMudarLote = () => {} } = {}) => {
   return {
     etapa,
     lote,
+    enviados,
     andamento,
     erro,
     ocupado,

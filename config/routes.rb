@@ -784,6 +784,9 @@ Rails.application.routes.draw do
               post 'base/desfazer', to: 'agents/base_de_seguros#desfazer'
               # #1720 — o "Salvar" da gaveta Onde e quando: porta, áreas e janela numa transação só.
               put 'onde_atende', to: 'agents/onde_atende#update'
+              # #4229 — a conversa chega a uma pessoa quando ele não sabe? E escolher quem recebe.
+              get 'passagem', to: 'agents/passagem#show'
+              put 'passagem', to: 'agents/passagem#update'
               # #4010 — o que o agente vende no Direct, escrito em cada post ou anúncio.
               get 'vendas', to: 'agents/vendas#index'
               # #2881 — as listas do modelo pronto de ramo pelo agente: o rascunho reaberto sem a conversa e, depois do
@@ -876,7 +879,9 @@ Rails.application.routes.draw do
             patch 'guide/voz/:id', to: 'guide_voz#update'
             delete 'guide/voz/:id', to: 'guide_voz#destroy'
             # #933 — o que o Guia lembra: o painel "O que eu sei".
-            resources :guide_memorias, only: [:index, :update, :destroy]
+            resources :guide_memorias, only: [:index, :update, :destroy] do
+              post :desfazer, on: :collection
+            end
             # #935 — o Guia volta sozinho: as vigias ("me avisa se…") e os avisos de cada pessoa.
             resources :vigias, only: [:index, :show, :create, :update, :destroy]
             # #2414 F5 — a Automação livre pelo editor: o catálogo de passos, as automações, ligar, desligar, o histórico

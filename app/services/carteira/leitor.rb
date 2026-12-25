@@ -20,6 +20,8 @@
 # 4. só as páginas escolhidas vão ao modelo, que responde num esquema fechado se é uma apólice e o que está em cada
 #    campo, com "não achei" por campo (Carteira::Leitor::Campos). Cada valor é conferido contra o que está escrito,
 #    inteiro, numa das páginas enviadas (Carteira::Leitor::Ancora);
+#    O "não é uma apólice" da IA não vale sozinho (#4222): se o papel confere com o `cadastro:` (Carteira::Leitor::DoCadastro), ele é
+#    aceito com o que está no cadastro; se não, ela lê mais uma vez, e só dois "não" recusam;
 # 5. telefone e e-mail só da página do CPF/CNPJ do segurado (Carteira::Leitor::ContatoDoSegurado), e sempre "a
 #    confirmar": saem em `valores_a_confirmar`, fora de `campos`, e quem recebe mostra para a pessoa confirmar antes de
 #    gravar na ficha. O valor do seguro escrito sem "R$" antes vai pelo mesmo caminho.
@@ -49,11 +51,12 @@ class Carteira::Leitor
     @cliente = cliente
   end
 
-  def ler(caminho, documento: nil, nome: nil)
+  # cadastro: o Carteira::Leitor::DoCadastro com que o papel pode conferir.
+  def ler(caminho, documento: nil, nome: nil, cadastro: nil)
     return Resultado.recusado(Resultado::DESLIGADA) unless Liberado.para?(@account)
 
     paginas = Paginas.new(caminho, documento: documento, nome: nome, ocr: @ocr)
-    ler_as_paginas(paginas)
+    ler_as_paginas(paginas, cadastro)
   rescue Paginas::Ilegivel => e
     # O motivo da página (nao_existe, grande_demais, nao_e_pdf ou a classe do erro do leitor de PDF) segue para o
     # registro: é um código nosso ou um nome de classe, nunca texto do arquivo.
@@ -71,17 +74,35 @@ class Carteira::Leitor
 
   private
 
-  def ler_as_paginas(paginas)
+  def ler_as_paginas(paginas, cadastro)
     escolhidas = paginas.escolhidas
     return nao_deu(:sem_texto, paginas) if escolhidas.empty?
 
-    lido = Campos.new(account: @account, cliente: @cliente).ler(escolhidas)
+    lido = perguntar(escolhidas, cadastro)
     enviadas = escolhidas.map(&:numero)
     return Resultado.recusado(Resultado::NAO_E_APOLICE, paginas_total: paginas.total, paginas_enviadas: enviadas) unless lido.e_apolice
 
     contato = ContatoDoSegurado.new(escolhidas, documento: lido.campos['segurado_documento'], numero: lido.campos['numero'])
     Resultado.lido(campos: lido.campos, a_confirmar: lido.a_confirmar.merge(contato.call(lido.resposta)), paginas_total: paginas.total,
                    paginas_enviadas: enviadas)
+  end
+
+  def perguntar(escolhidas, cadastro)
+    pergunta = Campos.new(account: @account, cliente: @cliente)
+    lido = pergunta.ler(escolhidas)
+    return lido if lido.e_apolice
+
+    do_cadastro = cadastro&.campos(escolhidas)
+    return contar(:confere_com_o_cadastro, Campos::Lido.new(e_apolice: true, campos: do_cadastro, a_confirmar: {}, resposta: {})) if do_cadastro
+
+    segunda = pergunta.ler(escolhidas)
+    contar(segunda.e_apolice ? :aceito_na_segunda : :recusado_duas_vezes, segunda)
+  end
+
+  # Quantas vezes o primeiro "não" da IA estava errado: só a conta e o que aconteceu.
+  def contar(o_que, lido)
+    Rails.logger.info("[carteira][leitor] account_id=#{@account.id} primeiro_nao=#{o_que}")
+    lido
   end
 
   def nao_deu(motivo, paginas, enviadas: [], detalhe: nil)

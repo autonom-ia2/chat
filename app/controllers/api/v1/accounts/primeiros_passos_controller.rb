@@ -26,19 +26,15 @@ class Api::V1::Accounts::PrimeirosPassosController < Api::V1::Accounts::BaseCont
 
   # "Não é a minha empresa": o que estava sendo montado para ela não vale mais, nem se a pessoa sair agora.
   def destroy
-    ficha.recusar_empresa
+    Onboarding::Montagem::NaFila.recusar(Current.account, Current.user)
     head :ok
   end
 
   private
 
-  def ficha
-    Onboarding::Montagem::Ficha.new(Current.account)
-  end
-
   # As de agora: se ela desistir antes de o pedido rodar, ele não vale mais.
   def com_as_recusas(pedido)
-    pedido.merge(recusas: ficha.recusas)
+    pedido.merge(recusas: Onboarding::Montagem::Ficha.new(Current.account).recusas)
   end
 
   def chave_da_vez

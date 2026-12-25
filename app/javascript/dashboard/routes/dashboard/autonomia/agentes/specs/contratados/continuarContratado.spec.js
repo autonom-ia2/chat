@@ -29,7 +29,6 @@ vi.mock('../../composables/usePermissoesDaJornada', async () => {
     usePermissoesDaJornada: () => ({
       podeConectarCanal: computed(() => true),
       podeEscolherQuemRecebe: computed(() => true),
-      crmLigado: computed(() => true),
     }),
   };
 });

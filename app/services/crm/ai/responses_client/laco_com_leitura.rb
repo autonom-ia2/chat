@@ -67,7 +67,7 @@ module Crm::Ai::ResponsesClient::LacoComLeitura
     payload = parse_raw(response, operation: operacao, model: laco.model, started_at: started_at)
     laco.usadas |= tools_used(payload)
     log_call(laco.model, laco.tools, laco.usadas, started_at)
-    record_usage(payload['usage'], laco.model, laco.reasoning_effort, started_at, feature: feature_da_ida(laco))
+    record_usage(payload, laco.model, laco.reasoning_effort, started_at, feature: feature_da_ida(laco))
     [payload, started_at]
   end
 

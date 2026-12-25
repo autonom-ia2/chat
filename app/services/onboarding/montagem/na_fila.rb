@@ -31,6 +31,19 @@ module Onboarding::Montagem::NaFila
     Etapas.new(contexto, inputs).public_send(etapa)
   end
 
+  # "Não é a minha empresa": a montagem e as anotações do Guia deixam de valer juntas, com a conta travada: nada do que ainda
+  # roda entra no meio. O pedido de uma empresa que ela já tinha abandonado não derruba a nova. -> valeu?
+  def recusar(account, user, ficha = Onboarding::Montagem::Ficha.new(account))
+    account.with_lock do
+      next false if ficha.atrasada?
+
+      contado = ficha.contado
+      ficha.recusar_empresa
+      Onboarding::Empresa::NaMemoria.new(account: account, autor: user).esquecer(contado)
+      true
+    end
+  end
+
   class Etapas
     # CNPJ tem 14 algarismos. Faltou um ou dois, ainda era um.
     QUASE_UM_CNPJ = 12
@@ -44,6 +57,7 @@ module Onboarding::Montagem::NaFila
       @account, @user = contexto.values_at(:account, :user)
       @inputs = inputs
       @ficha = Onboarding::Montagem::Ficha.new(@account, recusas: inputs[:recusas])
+      @memoria = Onboarding::Empresa::NaMemoria.new(account: @account, autor: @user)
     end
 
     def empresa
@@ -70,10 +84,8 @@ module Onboarding::Montagem::NaFila
       return retrato.merge(NAO_DEU) if antes.nil?
 
       resultado = Onboarding::Montagem::Proposta.new(account: @account, empresa: @empresa, atual: antes).corrigir(@inputs[:pedido])
-      @ficha.recusar_empresa if resultado['outra_empresa']
-      resposta = resultado.slice('fala', 'mudou', 'outra_empresa').symbolize_keys
-      resposta = NAO_DEU if resposta[:mudou] && !resposta[:outra_empresa] && !gravar(resultado['proposta'], antes: antes)
-      retrato.merge(resposta)
+      valeu = aplicar(resultado, antes)
+      retrato.merge(valeu ? resultado.slice('fala', 'mudou', 'outra_empresa').symbolize_keys : NAO_DEU)
     end
 
     # O que ela disse na hora de conectar o WhatsApp. Se for sobre o que já está montado, corrige daqui mesmo.
@@ -113,10 +125,16 @@ module Onboarding::Montagem::NaFila
 
     def descobrir(resposta)
       resultado = Onboarding::Empresa::Descoberta.new(nome: @account.name, email: @user.email, pessoa: @user.name, resposta: resposta).perform
-      achadas = resultado.achadas.map { |achada| com_nome(achada.to_h.stringify_keys) }
-      @ficha.guardar_empresa(achadas.first) if resultado.situacao == :clara
+      lidas = resultado.achadas.map { |achada| achada.to_h.stringify_keys }
+      achadas = lidas.map { |lida| com_nome(lida) }
+      guardar(achadas.first, lidas.first) if resultado.situacao == :clara
       @ficha.guardar_candidatas(resultado.situacao == :duvida ? achadas : [])
       resposta_da_tela(resultado.situacao, achadas)
+    end
+
+    # `lida`: como veio da fonte, antes de emprestar o nome da conta.
+    def guardar(empresa, lida = empresa)
+      @ficha.guardar_empresa(empresa) { @memoria.anotar(lida) }
     end
 
     # Empresário individual sem nome fantasia não tem nome para mostrar: vale o da conta.
@@ -147,7 +165,7 @@ module Onboarding::Montagem::NaFila
       achada = descobrir(candidata.slice('site', 'cnpj').symbolize_keys)
       return achada if achada[:situacao] == :clara
 
-      @ficha.guardar_empresa(candidata)
+      guardar(candidata)
       resposta_da_tela(:clara, [candidata])
     end
 
@@ -227,7 +245,7 @@ module Onboarding::Montagem::NaFila
 
     def so_o_que_contou
       dados = { 'nome' => @account.name, 'conta' => conta }
-      @ficha.guardar_empresa(dados)
+      @ficha.guardar_empresa(dados) { @memoria.esquecer }
       @ficha.guardar_candidatas([])
       resposta_da_tela(:clara, [dados])
     end
@@ -240,16 +258,26 @@ module Onboarding::Montagem::NaFila
       { situacao: situacao, achadas: achadas.map { |achada| Onboarding::Montagem::Retrato.empresa(achada) } }
     end
 
+    # -> o que a IA entendeu vale? Atrasado, nem "é outra empresa": a tela apagaria a nova.
+    def aplicar(resultado, antes)
+      return Onboarding::Montagem::NaFila.recusar(@account, @user, @ficha) if resultado['outra_empresa']
+
+      !resultado['mudou'] || gravar(resultado['proposta'], antes: antes)
+    end
+
     # Enquanto a IA pensava, a pessoa pode ter dito que a empresa é outra, ou outra aba pode ter montado ou corrigido: o que
     # chega atrasado não entra. -> gravou?
     def gravar(proposta, antes: nil)
       @account.with_lock do
+        next false if @ficha.atrasada?
         next false if @ficha.identidade != @empresa.slice(*Onboarding::Montagem::Ficha::DA_EMPRESA)
         next false if antes ? Onboarding::Montagem::Atual.de(@account) != antes : @ficha.proposta.present?
 
         Onboarding::Montagem::Montador.new(account: @account, user: @user, empresa: @empresa, proposta: proposta, antes: antes).perform
         Onboarding::Montagem::HorarioNasCaixas.new(@account).trocar(proposta['horario'])
+        contado = @ficha.contado
         @ficha.guardar_proposta(proposta)
+        @memoria.contou(@ficha.contado, no_lugar_de: contado)
         true
       end
     end

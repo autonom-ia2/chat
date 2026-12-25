@@ -15,6 +15,7 @@ export const USAR = {
   CADASTRO: 'cadastro',
   CERTO: 'certo',
   APOLICE_NOVA: 'apolice_nova',
+  E_APOLICE: 'e_apolice',
 };
 
 // Só letra e número contam, como no servidor (Carteira::Chave): ponto, traço e

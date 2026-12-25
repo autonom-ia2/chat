@@ -24,6 +24,8 @@ vi.mock('dashboard/api/relacionamentosSeguros', () => ({
     guardarPdf: vi.fn(),
     tirarPdf: vi.fn(),
     desfazerPdf: vi.fn(),
+    lerDeFora: vi.fn(),
+    leituraDeFora: vi.fn(),
   },
 }));
 
@@ -259,10 +261,26 @@ describe('escritas', () => {
     });
     responde('guardarPdf', { ...DO_SERVIDOR, temPdf: true });
 
-    const seguro = await real().guardarPdf(7, arquivo);
+    const seguro = await real().guardarPdf(7, arquivo, { eApolice: true });
 
-    expect(SegurosAPI.guardarPdf).toHaveBeenCalledWith(7, arquivo);
+    expect(SegurosAPI.guardarPdf).toHaveBeenCalledWith(7, arquivo, {
+      eApolice: true,
+    });
     expect(seguro).toEqual({ ...NA_TELA, temPdf: true });
+  });
+
+  // #4222
+  it('a recusa da leitura traz a leitura, para a pessoa poder dizer que é a apólice', async () => {
+    vi.useFakeTimers();
+    responde('lerDeFora', { leituraId: 5 });
+    responde('leituraDeFora', { leituraId: 5, recusa: 'nao_e_apolice' });
+
+    const recusado = expect(
+      real().lerDeFora(23, { anexoId: 31 })
+    ).rejects.toMatchObject({ codigo: 'nao_e_apolice', leituraId: 5 });
+    await vi.advanceTimersByTimeAsync(2000);
+    await recusado;
+    vi.useRealTimers();
   });
 
   it('pdf devolve só o link, pedido de novo a cada chamada', async () => {

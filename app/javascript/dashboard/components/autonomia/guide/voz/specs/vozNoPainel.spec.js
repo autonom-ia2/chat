@@ -1132,6 +1132,58 @@ describe('a conversa por voz no painel do Guia', () => {
           expect(doCartao(semPublico.rotulo)).toBeUndefined();
         });
 
+        it.each([
+          ['a corrigida chega antes de a antiga sair', false],
+          ['a antiga sai primeiro', true],
+        ])(
+          'disse a nova hora com outra na fila, e %s: a voz não diz que deixou como está',
+          async (_, saiAntes) => {
+            const campanha = title => ({
+              ...CAMPANHA,
+              dados: { corpo: { title } },
+            });
+            await tocarTarde({
+              ...campanha('Natal'),
+              fila: {
+                posicao: 1,
+                total: 2,
+                proximas: [
+                  {
+                    ...campanha('Ano novo'),
+                    pedido_id: 'p2',
+                    fila: { posicao: 2, total: 2 },
+                  },
+                ],
+              },
+            });
+            const antiga = store.messages.find(({ acao }) => acao);
+            store.addUserMessage('Amanhã às 15h');
+            await flushPromises();
+            contar.mockClear();
+            const trocar = () => {
+              antiga.acaoSubstituida = true;
+              store.marcarAcao(antiga.id, 'cancelada');
+            };
+            if (saiAntes) trocar();
+            store.addAssistantMessage({
+              content: 'Confira.',
+              acao: campanha('Natal'),
+              pedidoId: 'p3',
+            });
+            if (!saiAntes) trocar();
+            await flushPromises();
+            // Um assunto por vez: primeiro a corrigida, e a próxima só depois dela.
+            expect(contar.mock.calls).toEqual([
+              ['GUIA_VOZ.PARA_A_VOZ.NO_PAINEL'],
+            ]);
+            store.marcarAcao(store.messages.at(-1).id, 'cancelada');
+            await flushPromises();
+            expect(contar.mock.calls.at(-1)[0]).toContain(
+              'GUIA_VOZ.PARA_A_VOZ.PROXIMA'
+            );
+          }
+        );
+
         const internet = async (olhar, ligada) => {
           olhar.mockReturnValue(ligada);
           window.dispatchEvent(new Event(ligada ? 'online' : 'offline'));

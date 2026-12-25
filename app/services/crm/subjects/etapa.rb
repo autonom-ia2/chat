@@ -29,7 +29,10 @@ module Crm::Subjects::Etapa
     pipeline.stages.order(:position, :id).first
   end
 
+  # Vazio no funil em que a IA voltou só para passar a conversa (#4229): lá o card nasce na 1ª etapa, sem automação.
   def candidatas(pipeline)
+    return [] if Crm::Ai::Config.pipeline_ai_settings(pipeline)[:assunto_na_etapa] == false
+
     pipeline.stages.order(:position, :id).select { |stage| candidata?(pipeline, stage) }
   end
 
