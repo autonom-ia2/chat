@@ -9,8 +9,10 @@ import {
   useAutonomiaGuideStore,
   motivoUtilizavel,
 } from 'dashboard/store/modules/autonomiaGuide';
+import { useTelaComGuia } from '../telaComGuia';
 import AutonomiaGuideContainer from '../AutonomiaGuideContainer.vue';
 import { declararContexto } from 'dashboard/composables/useContextoDaTela';
+import { useObservarJanelas } from 'dashboard/composables/useJanelaAberta';
 import {
   useGuiaPedido,
   usePedidoPendente,
@@ -530,6 +532,42 @@ describe('AutonomiaGuideContainer', () => {
     expect(wrapper.get('[data-cartao-acao]').classes()).not.toContain(
       'border-n-amber-7'
     );
+  });
+
+  it('com poucos números para escolher, cada um é um botão e um toque responde', async () => {
+    const store = useAutonomiaGuideStore();
+    const opcoes = ['Loja Centro', 'Loja Norte'].map(rotulo => ({
+      rotulo,
+      pedido: `Quero que saia pelo número ${rotulo}.`,
+    }));
+    const conserto = {
+      falta: 'De qual número a campanha sai?',
+      rotulo: 'Escolher o número',
+      pedido: 'Quais eu posso usar?',
+      opcoes,
+    };
+    store.addAssistantMessage({
+      content: 'Falta o número.',
+      acao: { ...ACAO, descricao: { ...ACAO.descricao, conserto } },
+    });
+    pedidoAberto();
+    wrapper = mountGuide();
+    await flushPromises();
+
+    expect(wrapper.find('[data-conserto]').exists()).toBe(false);
+    const botoes = wrapper.findAll('[data-opcao]');
+    expect(botoes.map(botao => botao.text())).toEqual([
+      'Loja Centro',
+      'Loja Norte',
+    ]);
+
+    await botoes[1].trigger('click');
+    await flushPromises();
+
+    expect(AutonomiaGuideAPI.executarAcao).not.toHaveBeenCalled();
+    expect(AutonomiaGuideAPI.chat).toHaveBeenCalledOnce();
+    expect(wrapper.text()).toContain(opcoes[1].pedido);
+    expect(wrapper.find('[data-opcao]').exists()).toBe(false);
   });
 
   // #4085 — a etiqueta sem ninguém hoje pode ganhar gente até a hora marcada.
@@ -1594,6 +1632,48 @@ describe('AutonomiaGuideContainer', () => {
     await flushPromises();
 
     botoes.forEach(texto => expect(findByLabel(wrapper, texto)).toBeTruthy());
+  });
+
+  // #4083 — com o card de um cliente aberto ao lado, a pessoa ainda vai ver o do outro. Num formulário no meio da tela,
+  // nenhum botão a leva embora.
+  it.each([
+    ['uma gaveta', '<div role="dialog" aria-modal="true"></div>', true],
+    ['um formulário', '<dialog open></dialog>', false],
+  ])('com %s ao lado, o botão de conferir', async (_, janela, fica) => {
+    const larguraDaJanela = window.innerWidth;
+    window.innerWidth = 1440;
+    window.dispatchEvent(new Event('resize'));
+    const medir = vi
+      .spyOn(Element.prototype, 'getClientRects')
+      .mockReturnValue([{}]);
+    const aoLado = document.createElement('div');
+    aoLado.innerHTML = janela;
+    document.body.appendChild(aoLado);
+    const observar = mount({
+      setup: () => {
+        useObservarJanelas(ref(true));
+        return () => null;
+      },
+    });
+    useAutonomiaGuideStore().addAssistantMessage({
+      content: 'Toque abaixo para ver.',
+      navigations: [{ ...TELA_B, botao: 'Ver o card de Rita' }, TELA_A],
+    });
+    wrapper = mountGuide({ t: tComInterpolacao });
+    await flushPromises();
+
+    const aVista = texto =>
+      findByLabel(wrapper, texto).element.style.display !== 'none' &&
+      findByLabel(wrapper, texto).element.parentElement.style.display !==
+        'none';
+    expect(aVista('Ver o card de Rita')).toBe(fica);
+    expect(aVista('Ir para: Etiquetas')).toBe(false);
+
+    observar.unmount();
+    aoLado.remove();
+    medir.mockRestore();
+    window.innerWidth = larguraDaJanela;
+    window.dispatchEvent(new Event('resize'));
   });
 
   // Exercita o filtro de `telasValidas`: uma rota que o roteador recusa (fora
@@ -3551,6 +3631,26 @@ describe('AutonomiaGuideContainer — embutido', () => {
     expect(AutonomiaGuideAPI.chat).not.toHaveBeenCalled();
     expect(wrapper.find('textarea').element.value).toBe('resume isto');
     expect(wrapper.emitted('pedidoInicialEnviado')).toHaveLength(1);
+  });
+
+  it('o painel aberto some enquanto os Primeiros passos mostram o Guia, e volta', async () => {
+    wrapper = mountGuide();
+    await flushPromises();
+    const painel = () => wrapper.find('[role="complementary"]').exists();
+    expect(painel()).toBe(true);
+
+    const tela = mount({
+      setup() {
+        useTelaComGuia();
+        return () => null;
+      },
+    });
+    await flushPromises();
+    expect(painel()).toBe(false);
+
+    tela.unmount();
+    await flushPromises();
+    expect(painel()).toBe(true);
   });
 
   // Decisão da integração do lote 10: a página de Automações começa limpa — não

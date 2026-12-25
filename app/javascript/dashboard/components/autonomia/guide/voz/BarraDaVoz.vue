@@ -22,12 +22,14 @@ import { useEscutaStore } from 'dashboard/stores/escuta';
 import { useLigacoesWahaStore } from 'dashboard/stores/ligacoesWaha';
 import { emitter } from 'shared/helpers/mitt';
 import { BUS_EVENTS } from 'shared/constants/busEvents';
+import { telaConversa, useTelaTemGuia } from '../telaComGuia';
 import { useAcaoDoGuia } from '../useAcaoDoGuia';
 import BolinhaDaVoz from './BolinhaDaVoz.vue';
 import CartaoDaVoz from './CartaoDaVoz.vue';
 import { FASES } from './conversaPorVoz';
 import {
   anterioresDaFila,
+  botoesDoConserto,
   confirmaNoPainel,
   consertoRespondido,
   temProxima,
@@ -69,6 +71,8 @@ const {
 } = useVozDoGuia();
 
 const visivel = computed(() => estado.situacao !== SITUACOES.DESLIGADA);
+// Ela entrou nos Primeiros passos (#4087): lá o Guia conversa na própria tela, e este sai, com o microfone desligado.
+watch(telaConversa, conversa => conversa && desligar(), { immediate: true });
 const acabou = computed(() => estado.situacao === SITUACOES.FIM);
 const noCelular = computed(
   () => larguraDaTela.value < wootConstants.SMALL_SCREEN_BREAKPOINT
@@ -135,9 +139,8 @@ const soNoPainel = computed(
   () => proposta.value && confirmaNoPainel(proposta.value.acao)
 );
 // Na tela que já traz a conversa embutida, o painel lateral não aparece, mesmo aberto.
-const painelNaTela = computed(
-  () => painelAberto.value && route.meta?.guiaEmbutido !== true
-);
+const telaTemGuia = useTelaTemGuia();
+const painelNaTela = computed(() => painelAberto.value && !telaTemGuia.value);
 const noPainel = computed(
   () => proposta.value && (painelNaTela.value || soNoPainel.value)
 );
@@ -223,7 +226,7 @@ const contarOQueFalta = () => {
   const recados = [
     t('GUIA_VOZ.PARA_A_VOZ.CONSERTO', {
       falta,
-      botao: aberto ? rotulo : t('GUIA_VOZ.VER'),
+      botao: aberto ? botoesDoConserto(conserto.value) : t('GUIA_VOZ.VER'),
     }),
   ];
   if (aberto && assim)

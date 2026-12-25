@@ -1,7 +1,8 @@
 module Integrations::Openai::KeyValidator
   TIMEOUT_SECONDS = 5
 
-  def self.valid?(api_key)
+  # `endpoint`: where this key will be used, when it is not the installation endpoint.
+  def self.valid?(api_key, endpoint: nil)
     return false if api_key.blank?
 
     connection = Faraday.new do |f|
@@ -9,7 +10,7 @@ module Integrations::Openai::KeyValidator
       f.options.open_timeout = TIMEOUT_SECONDS
     end
 
-    response = connection.get("#{api_base}/models") do |req|
+    response = connection.get("#{api_base(endpoint)}/models") do |req|
       req.headers['Authorization'] = "Bearer #{api_key}"
     end
 
@@ -19,8 +20,8 @@ module Integrations::Openai::KeyValidator
     true
   end
 
-  def self.api_base
-    endpoint = InstallationConfig.find_by(name: 'CAPTAIN_OPEN_AI_ENDPOINT')&.value.presence || 'https://api.openai.com/'
+  def self.api_base(endpoint = nil)
+    endpoint ||= InstallationConfig.find_by(name: 'CAPTAIN_OPEN_AI_ENDPOINT')&.value.presence || 'https://api.openai.com/'
     "#{endpoint.chomp('/')}/v1"
   end
 end

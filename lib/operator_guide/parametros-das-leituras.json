@@ -2438,6 +2438,12 @@
     "controller": "api/v1/accounts/primeiros_passos#show",
     "parametros": []
   },
+  "primeiros_passos/teste": {
+    "controller": "api/v1/accounts/primeiros_passos/testes#show",
+    "parametros": [
+      "inbox_id"
+    ]
+  },
   "relacionamentos/empresas": {
     "controller": "api/v1/accounts/relacionamentos/empresas#index",
     "parametros": [

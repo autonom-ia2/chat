@@ -7,8 +7,6 @@
 import { computed, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { useStore, useMapGetter } from 'dashboard/composables/store';
-import { useAccount } from 'dashboard/composables/useAccount';
-import { FEATURE_FLAGS } from 'dashboard/featureFlags';
 import Whatsapp from '../../channels/Whatsapp.vue';
 import ConectarPeloFacebook from './ConectarPeloFacebook.vue';
 import ConectarComDadosDaMeta from './ConectarComDadosDaMeta.vue';
@@ -16,6 +14,7 @@ import ConectarTwilio from './ConectarTwilio.vue';
 import AvisoDaJornada from './AvisoDaJornada.vue';
 import BotaoDaJornada from './BotaoDaJornada.vue';
 import { FLAG_DO_OFICIAL, useConectarWhatsappNovo } from './jornada';
+import { useFacebookDisponivel } from './useFacebookDisponivel';
 
 const route = useRoute();
 const store = useStore();
@@ -24,23 +23,7 @@ const contaCarregada = computed(
   () => !!getAccount.value(Number(route.params.accountId))?.features
 );
 const nova = useConectarWhatsappNovo(FLAG_DO_OFICIAL);
-const {
-  isCloudFeatureEnabled,
-  isOnChatwootCloud,
-  isMetaInboxCreationDisabled,
-} = useAccount();
-
-// As mesmas condições do `channels/Whatsapp.vue` e do Adicionar canal.
-const temFacebook = computed(() => {
-  const app = window.chatwootConfig?.whatsappAppId;
-  return (
-    !!app &&
-    app !== 'none' &&
-    (!isOnChatwootCloud.value ||
-      isCloudFeatureEnabled(FEATURE_FLAGS.WHATSAPP_EMBEDDED_SIGNUP_FLOW))
-  );
-});
-const foraDoAr = computed(() => !!isMetaInboxCreationDisabled.value);
+const { temFacebook, foraDoAr } = useFacebookDisponivel();
 
 // 'facebook' | 'meta' | 'twilio' | 'antiga' (outro provedor, como o 360dialog: a tela de sempre).
 const tela = computed(() => {

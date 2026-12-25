@@ -281,13 +281,13 @@ export function useAcaoDoGuia({ aoConfirmar }) {
     if (item.pedidoId) guardarONao(item, accountId.value);
   };
 
-  // O botão que leva ao que falta na campanha: manda a pergunta na conversa.
+  // O botão que leva ao que falta na campanha: manda a pergunta na conversa, ou a escolha (`pedido`) da pessoa.
   // Com outras ações na fila, a da hora que passou sai do caminho: a próxima aparece.
-  const consertarAcao = (item, perguntar) => {
+  const consertarAcao = (item, perguntar, pedido) => {
     if (acabouDeChegar(item)) return;
     const { conserto } = item.acao.descricao;
     // O Guia ainda está ocupado: o cartão fica como está.
-    if (perguntar(conserto.pedido) === false) return;
+    if (perguntar(pedido || conserto.pedido) === false) return;
     if (conserto.agora && item.acao.fila?.proximas?.length) recusarAcao(item);
   };
 

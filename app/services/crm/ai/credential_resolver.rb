@@ -15,9 +15,8 @@ module Crm
         resolve.present?
       end
 
-      private
-
-      def hook_credential
+      # A chave ligada na conta, mesmo que ainda não sirva.
+      def da_conta
         hook = @account.hooks.enabled.account_hooks.find_by(app_id: 'crm_kanban_ai')
         return if hook.blank?
         return if hook.settings.to_h['enabled'] == false
@@ -30,6 +29,16 @@ module Crm
           api_base: hook.settings.to_h['api_base'].presence || default_api_base,
           source: :hook
         }
+      end
+
+      private
+
+      # #4087: a chave que os Primeiros passos guardaram e ainda não serve só assume quando servir. Até lá, a de antes.
+      def hook_credential
+        dela = da_conta
+        return dela unless dela && ::Onboarding::Chave::Etapa.em_espera?(@account, dela[:api_key])
+
+        system_credential || dela
       end
 
       def system_credential

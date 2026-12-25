@@ -2,13 +2,16 @@
 # e a IA pode levar mais, e o rack-timeout de produção corta em 15. A tela pede uma etapa por vez e busca o resultado em
 # GET ai_requests/:id.
 #
-#   empresa   {}, { candidata: posição na lista } ou { conta: 'o que a pessoa respondeu' } => { situacao:, achadas: [...] }
+#   empresa   {}, { candidata: posição na lista } ou { conta: 'o que a pessoa respondeu' } => { situacao:, achadas: [...] },
+#             com `nao_abriu` ('cnpj' ou 'site') quando ela só mandou isso e não deu para ler
 #   montar    {}                                                            => a conta montada (`Montagem::Retrato`)
 #   corrigir  { pedido: }                                                   => a conta montada, com `fala`, `mudou` e `outra_empresa`
+#   conectar  { pedido:, tela:, oficial:, no_celular: }                     => { ir:, numero:, fala: }, ou o mesmo que `corrigir`
+#   conectou  { caixa: id }                                                 => {}: o horário da empresa passa a valer na caixa
 #   ensaiar   {}                                                            => { falas: [{ pergunta, resposta }] }
 module Onboarding::Montagem::NaFila
   OPERACAO = 'primeiros_passos'.freeze
-  ETAPAS = %w[empresa montar corrigir ensaiar].freeze
+  ETAPAS = %w[empresa montar corrigir conectar conectou ensaiar].freeze
   FLAG = 'primeiros_passos_conversados'.freeze
 
   module_function
@@ -29,12 +32,18 @@ module Onboarding::Montagem::NaFila
   end
 
   class Etapas
+    # CNPJ tem 14 algarismos. Faltou um ou dois, ainda era um.
+    QUASE_UM_CNPJ = 12
+    # Ditado algarismo por algarismo.
+    PEDACOS_DO_CNPJ = 14
+    # O maior pedaço entre os sinais ("01DE"). Palavra maior e sem algarismo ("barra", "traço") não é do número, nem o "/" solto.
+    MAIOR_PEDACO_DO_CNPJ = 4
     NAO_DEU = { fala: nil, mudou: false, outra_empresa: false }.freeze
 
     def initialize(contexto, inputs)
       @account, @user = contexto.values_at(:account, :user)
       @inputs = inputs
-      @ficha = Onboarding::Montagem::Ficha.new(@account)
+      @ficha = Onboarding::Montagem::Ficha.new(@account, recusas: inputs[:recusas])
     end
 
     def empresa
@@ -67,6 +76,22 @@ module Onboarding::Montagem::NaFila
       retrato.merge(resposta)
     end
 
+    # O que ela disse na hora de conectar o WhatsApp. Se for sobre o que já está montado, corrige daqui mesmo.
+    def conectar
+      resposta = Onboarding::Conexao::Pedido.new(
+        account: @account, tela: @inputs[:tela], oficial: sim?(:oficial), no_celular: sim?(:no_celular),
+        pedido: @inputs[:pedido].to_s.strip.first(Onboarding::Montagem::Proposta::PEDIDO_MAXIMO)
+      ).perform
+      return resposta unless resposta['ir'] == 'montagem'
+
+      corrigir.merge(ir: 'fica')
+    end
+
+    def conectou
+      Onboarding::Montagem::HorarioNasCaixas.new(@account).conectou(@inputs[:caixa])
+      {}
+    end
+
     def ensaiar
       agente = Onboarding::Montagem::Montador.montado(@account).agente
       perguntas = @ficha.proposta.to_h['perguntas']
@@ -74,6 +99,10 @@ module Onboarding::Montagem::NaFila
     end
 
     private
+
+    def sim?(campo)
+      ActiveModel::Type::Boolean.new.cast(@inputs[campo]) == true
+    end
 
     # O que ela já respondeu não se pergunta nem se procura de novo.
     def ja_sei
@@ -95,15 +124,23 @@ module Onboarding::Montagem::NaFila
       empresa.merge('nome' => empresa['nome'].presence || @account.name)
     end
 
-    # A pessoa respondeu com as palavras dela: escolheu uma das candidatas, mandou o site ou contou o que a empresa faz.
+    # A pessoa respondeu com as palavras dela: mandou o CNPJ ou o site, escolheu uma das candidatas ou contou o que faz.
     def contada
       candidatas = @ficha.candidatas
-      if candidatas.any?
-        escolhida = Onboarding::Montagem::Escolha.new(account: @account, candidatas: candidatas, resposta: conta).perform
-        return resposta_da_tela(:duvida, candidatas) if escolhida.nil?
-        return escolher(escolhida) if escolhida != :nenhuma
-      end
-      pelo_site || so_o_que_contou
+      pelo_cnpj || pelo_site || entre(candidatas) || nao_abriu || so_o_que_contou
+    end
+
+    # -> nil quando não é nenhuma delas.
+    def entre(candidatas)
+      return if candidatas.empty?
+
+      escolhida = Onboarding::Montagem::Escolha.new(account: @account, candidatas: candidatas, resposta: conta).perform
+      return if escolhida == :nenhuma
+      return escolher(escolhida) if escolhida
+
+      # Sem IA, a pergunta continua, com as mesmas candidatas para tocar.
+      @ficha.guardar_candidatas(candidatas)
+      resposta_da_tela(:duvida, candidatas)
     end
 
     def escolher(candidata)
@@ -114,13 +151,78 @@ module Onboarding::Montagem::NaFila
       resposta_da_tela(:clara, [candidata])
     end
 
-    # O endereço no meio da frase vale mais que a frase: o site diz o resto.
+    def pelo_cnpj
+      cnpj = cnpj_da_conta
+      return if cnpj.nil?
+
+      achada = descobrir(cnpj: cnpj)
+      achada if achada[:situacao] == :clara
+    end
+
+    # Ditado, ele vem aos pedaços ("81 403 412 barra 0001 traço 74"), às vezes perto de outro número. O dígito verificador diz
+    # qual é ele.
+    def cnpj_da_conta
+      palavras = conta.split.select { |palavra| com_algarismo?(palavra) || letras(palavra).between?(1, MAIOR_PEDACO_DO_CNPJ) }
+      (1..PEDACOS_DO_CNPJ).lazy.flat_map { |pedacos| palavras.each_cons(pedacos).map(&:join) }
+                          .filter_map { |trecho| Autonomia::FerramentasProntas::Parametro.cnpj(trecho) }.first
+    end
+
+    # O endereço no meio da frase vale mais que a frase: o site diz o resto. A empresa a confirmar só vira pergunta quando
+    # a frase não diz o que ela faz.
     def pelo_site
-      endereco = conta.split.find { |palavra| palavra.include?('.') && Onboarding::Empresa::Site.dominio_de(palavra.delete_suffix('.')) }
       return if endereco.nil?
 
-      achada = descobrir(site: endereco.delete_suffix('.'))
-      achada if achada[:situacao] == :clara
+      achada = descobrir(site: endereco)
+      achada if achada[:situacao] == :clara || (achada[:situacao] == :duvida && !diz_o_que_faz?)
+    end
+
+    def endereco
+      @endereco ||= conta.split.map { |palavra| palavra.delete_suffix('.') }.find do |palavra|
+        palavra.include?('.') && !so_numero?(palavra) && !cnpj_com_letras?(palavra) && Onboarding::Empresa::Site.dominio_de(palavra)
+      end
+    end
+
+    # O CNPJ ou o endereço que não abriu não diz o que a empresa faz: a pergunta volta, em vez de montar a partir dele.
+    def nao_abriu
+      o_que = tem_cnpj? ? 'cnpj' : ('site' if endereco)
+      return if o_que.nil? || diz_o_que_faz?
+
+      @ficha.guardar_candidatas([])
+      resposta_da_tela(:nada, []).merge(nao_abriu: o_que)
+    end
+
+    # "Vendo pneu, CNPJ 81..." diz; "meu CNPJ é 81..." não. Só o número ou o endereço, nem precisa perguntar à IA.
+    def diz_o_que_faz?
+      return false if so_numero?(conta) || (conta.split.one? && (endereco || cnpj_com_letras?(conta)))
+
+      @diz_o_que_faz = Onboarding::Montagem::DizOQueFaz.new(account: @account, resposta: conta).perform if @diz_o_que_faz.nil?
+      @diz_o_que_faz
+    end
+
+    # Também com um algarismo errado.
+    def tem_cnpj?
+      return true if cnpj_da_conta || conta.split.any? { |palavra| cnpj_com_letras?(palavra) }
+
+      so_numero?(conta) || Autonomia::Prospecting::Research::Cnpj.digits(conta).length >= QUASE_UM_CNPJ
+    end
+
+    # O formato novo: 14 letras ou algarismos, e os dois últimos são algarismos.
+    def cnpj_com_letras?(palavra)
+      sinais = palavra.upcase.delete("^#{Autonomia::FerramentasProntas::Parametro::ALFANUMERICO}")
+      sinais.length == 14 && so_numero?(sinais.last(2))
+    end
+
+    # Tem algarismo e nenhuma letra.
+    def so_numero?(texto)
+      texto.upcase == texto.downcase && com_algarismo?(texto)
+    end
+
+    def letras(texto)
+      texto.chars.count { |letra| letra.upcase != letra.downcase }
+    end
+
+    def com_algarismo?(texto)
+      Autonomia::Prospecting::Research::Cnpj.digits(texto).present?
     end
 
     def so_o_que_contou
@@ -146,6 +248,7 @@ module Onboarding::Montagem::NaFila
         next false if antes ? Onboarding::Montagem::Atual.de(@account) != antes : @ficha.proposta.present?
 
         Onboarding::Montagem::Montador.new(account: @account, user: @user, empresa: @empresa, proposta: proposta, antes: antes).perform
+        Onboarding::Montagem::HorarioNasCaixas.new(@account).trocar(proposta['horario'])
         @ficha.guardar_proposta(proposta)
         true
       end

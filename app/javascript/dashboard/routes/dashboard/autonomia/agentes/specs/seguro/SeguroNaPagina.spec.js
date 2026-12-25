@@ -1,6 +1,10 @@
 import { computed } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
 import { withFullI18n } from 'test-i18n';
+import {
+  guardarVoltaAoGuia,
+  veioDoGuia,
+} from 'dashboard/routes/dashboard/settings/inbox/canais/conectar/fimDaJornada';
 import { guardarVolta, lerVolta } from '../../utils/voltaAoAgente';
 import SeguroNaPagina from '../../components/seguro/SeguroNaPagina.vue';
 
@@ -311,6 +315,13 @@ describe('SeguroNaPagina', () => {
       name: 'settings_inbox_new',
       query: { de: 'agente' },
     });
+  });
+
+  it('tinha desistido de conectar pelos Primeiros passos: o fim da jornada não é mais lá', async () => {
+    guardarVoltaAoGuia(1);
+    const semWhatsapp = montar({ seguro: { canais: [] } });
+    await semWhatsapp.get('[data-resolver]').trigger('click');
+    expect(veioDoGuia(1)).toBe(false);
   });
 
   it('no WhatsApp desconectado, não diz que está ligada e leva à conexão dele', async () => {

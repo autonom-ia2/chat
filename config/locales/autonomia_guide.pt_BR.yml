@@ -329,6 +329,25 @@ pt_BR:
             rotulo: 'Dizer quem recebe'
             pedido: 'Quero dizer quem recebe esta campanha. Quais públicos e etiquetas eu posso usar?'
             mesmo_assim: 'Agendar mesmo assim'
+          caixa:
+            falta: 'Falta escolher de qual número a campanha sai.'
+            rotulo: 'Escolher o número'
+            pedido: 'Quero escolher de qual número esta campanha sai. Quais eu posso usar?'
+            qual: 'De qual número a campanha sai?'
+            este: 'Quero que esta campanha saia pelo número %{numero}.'
+            com_final: '%{nome}, final %{final}'
+          conectar:
+            falta: 'Falta conectar um número que mande campanhas.'
+            rotulo: 'Conectar um número'
+            pedido: 'Quero conectar um número para mandar esta campanha.'
+          acesso:
+            falta: 'Você ainda não tem acesso ao número que manda campanhas.'
+            rotulo: 'Ver quem pode liberar'
+            pedido: 'Preciso de acesso ao número que manda campanhas. Quem pode liberar para mim?'
+          desligado:
+            falta: 'As campanhas por este número ainda não estão ligadas na sua conta. Quem liga é a nossa equipe.'
+            rotulo: 'Ver como pedir'
+            pedido: 'Quero pedir para a equipe da plataforma ligar as campanhas deste número na minha conta. Como eu peço?'
           mensagem:
             rotulo: 'Completar a mensagem'
             pedido: 'Quero completar a mensagem desta campanha. Me pergunte só o que falta.'
@@ -360,6 +379,14 @@ pt_BR:
           escolhida: 'As outras pessoas recebem a versão %{versao}, que já foi escolhida.'
         todos: '%{pessoas}, de todos os seus contatos'
         menos: 'menos quem tem a etiqueta %{nomes}'
+        sem_conta:
+          linha: '%{quem} (não deu para contar agora)'
+          todos: 'todos os seus contatos'
+          etiquetas:
+            one: 'as pessoas com a etiqueta %{nomes}'
+            other: 'as pessoas com as etiquetas %{nomes}'
+          lista: 'as pessoas da lista desta campanha'
+          faltam: 'as pessoas que ainda não receberam'
         publico: '%{pessoas} do público %{nome}'
         ate_pessoas:
           one: 'até 1 pessoa'
