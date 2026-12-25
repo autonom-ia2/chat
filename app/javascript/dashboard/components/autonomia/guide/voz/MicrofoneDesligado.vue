@@ -8,6 +8,8 @@ import { usePrimeiroNome } from './usePrimeiroNome';
 
 // O microfone não foi liberado, ou a voz não abriu (#4086): a conversa segue por escrito, e o caminho para ligar está
 // aqui. Os passos só aparecem quando o navegador não pergunta de novo, com os nomes que estão na tela do aparelho dela.
+// `noMeio`: a conversa já começou, e um "Oi" agora pareceria recomeço.
+const props = defineProps({ noMeio: { type: Boolean, default: false } });
 const { t } = useI18n();
 const { estado } = useVozDoGuia();
 const nome = usePrimeiroNome();
@@ -26,6 +28,7 @@ const mostraPassos = computed(() => estado.microfone === MICROFONE.PASSOS);
 const recado = computed(() => {
   if (estado.microfone === MICROFONE.SEM_VOZ)
     return t('GUIA_VOZ.MICROFONE.SEM_VOZ');
+  if (props.noMeio) return t('GUIA_VOZ.MICROFONE.DESLIGADO_NO_MEIO');
   return nome.value
     ? t('GUIA_VOZ.MICROFONE.DESLIGADO', { nome: nome.value })
     : t('GUIA_VOZ.MICROFONE.DESLIGADO_SEM_NOME');

@@ -676,8 +676,15 @@ watch(
   },
   { flush: 'sync' }
 );
+// Com o microfone desligado, o do campo também não gravaria. Quando só a voz não abriu, ele grava uma mensagem.
+const semGravar = computed(
+  () =>
+    temVoz.value ||
+    (microfoneRecusado.value && voz.microfone !== MICROFONE.SEM_VOZ)
+);
 const convidaAEscrever = computed(() => {
-  if (!temVoz.value) return '';
+  if (!temVoz.value)
+    return microfoneRecusado.value ? t('GUIA_VOZ.PAINEL.ESCREVA') : '';
   const temBotao =
     [SITUACOES.DESLIGADA, SITUACOES.FIM].includes(voz.situacao) &&
     !voz.emLigacao;
@@ -1499,7 +1506,7 @@ const classeDoPainel = computed(() =>
             destaque
             @reenviar="reenviar(item)"
           />
-          <MicrofoneDesligado v-if="microfoneRecusado" />
+          <MicrofoneDesligado v-if="microfoneRecusado" no-meio />
         </div>
         <!-- #4086 — com a conversa por voz, o painel vazio é uma saudação e um exemplo. -->
         <div
@@ -1578,8 +1585,8 @@ const classeDoPainel = computed(() =>
           :is-busy="ocupado"
           :escreve-no-meio="podeEscreverNoMeio"
           :arquivos="pendentes"
-          :on-enviar-voz="temVoz ? null : enviarVoz"
-          :enviar-so-com-conteudo="temVoz"
+          :on-enviar-voz="semGravar ? null : enviarVoz"
+          :enviar-so-com-conteudo="semGravar"
           :placeholder="convidaAEscrever"
           :vagas="vagas"
           :recado="recado"

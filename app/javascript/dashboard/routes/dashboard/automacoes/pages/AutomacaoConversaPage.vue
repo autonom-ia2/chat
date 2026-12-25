@@ -428,10 +428,10 @@ const mudarLigada = async ligar => {
               class="flex flex-col overflow-hidden border shadow-sm rounded-3xl border-n-weak bg-n-solid-1"
             >
               <div
-                class="flex items-center gap-3 px-5 py-4 border-b border-n-weak"
+                class="flex items-center gap-3 px-4 py-4 border-b border-n-weak"
               >
                 <span
-                  class="grid rounded-xl place-items-center size-10 bg-[#0D2344] text-n-blue-6"
+                  class="grid rounded-xl place-items-center size-10 shrink-0 bg-[#0D2344] text-n-blue-6"
                 >
                   <span class="i-lucide-sparkles size-5" aria-hidden="true" />
                 </span>

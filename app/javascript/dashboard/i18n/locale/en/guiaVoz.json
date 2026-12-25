@@ -71,6 +71,7 @@
       "SEM_VOZ": "The voice didn't start this time. You can type and I'll do it just the same.",
       "DESLIGADO": "Hi, {nome}! The microphone is off here. You can type and I'll do it just the same.",
       "DESLIGADO_SEM_NOME": "Hi! The microphone is off here. You can type and I'll do it just the same.",
+      "DESLIGADO_NO_MEIO": "The microphone is off here. You can type and I'll do it just the same.",
       "DEPOIS": "Then tap Talk.",
       "COMPUTADOR": {
         "UM": "1. Tap {icone} next to the site address.",

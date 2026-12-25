@@ -15,6 +15,8 @@ import GuiaNaTela from '../../GuiaNaTela.vue';
 import { acompanharTelaEmUso } from '../../telaEmUso';
 import { useVozDoGuia } from '../useVozDoGuia';
 import VozNaTela from '../VozNaTela.vue';
+import MicrofoneDesligado from '../MicrofoneDesligado.vue';
+import GuideResposta from '../../GuideResposta.vue';
 
 // #4086 — a conversa por voz dentro do painel e da tela de verdade: só o GPT-Live, o microfone e a rede são de mentira.
 const falso = vi.hoisted(() => ({
@@ -449,7 +451,7 @@ describe('a conversa por voz no painel do Guia', () => {
     falso.pedirMicrofone.mockRejectedValue(new Error('negado'));
     montar(VozNaTela);
     await useVozDoGuia().conversar();
-    montar(AutonomiaGuideContainer, {
+    const embutida = montar(AutonomiaGuideContainer, {
       props: {
         embutido: true,
         automacaoId: 7,
@@ -460,10 +462,21 @@ describe('a conversa por voz no painel do Guia', () => {
     await flushPromises();
     expect(document.body.textContent).toContain('Agradece o cliente');
     expect(naTela('[data-microfone-desligado]')).not.toBeNull();
+    expect(
+      embutida
+        .findComponent(MicrofoneDesligado)
+        .findComponent(GuideResposta)
+        .props('message').content
+    ).toBe('GUIA_VOZ.MICROFONE.DESLIGADO_NO_MEIO');
+    // O microfone do campo também não gravaria: ele volta com a conversa.
+    const gravar = '[aria-label="AUTONOMIA_GUIDE.VOICE.START"]';
+    expect(naTela(gravar)).toBeNull();
+    expect(naTela('textarea').placeholder).toBe('GUIA_VOZ.PAINEL.ESCREVA');
 
     store.addUserMessage('Deixa mais curta');
     await flushPromises();
     expect(naTela('[data-microfone-desligado]')).toBeNull();
+    expect(naTela(gravar)).not.toBeNull();
   });
 
   it('a voz que não abre leva ao Guia escrito, com o recado e o campo pronto', async () => {
