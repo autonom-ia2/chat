@@ -41,7 +41,10 @@ class Autonomia::Guide::Memorias::Feitos
   # os lotes de uma tarefa longa também: a tarefa inteira é um item só.
   def passos
     execucoes.flat_map do |execucao|
-      execucao.passos.map { |passo| Feito.new(execucao.created_at, passo['frase'], desfecho(execucao, passo)) }
+      execucao.passos.map.with_index do |passo, indice|
+        campanha = execucao.campanha_do_passo(indice)
+        Feito.new(execucao.created_at, passo['frase'], campanha ? "feito. Agora: #{campanha.frase}" : desfecho(execucao, passo))
+      end
     end
   end
 

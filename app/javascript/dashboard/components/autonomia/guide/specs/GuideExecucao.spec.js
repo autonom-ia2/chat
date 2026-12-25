@@ -13,7 +13,11 @@ vi.mock('dashboard/composables/store', () => ({
   useMapGetter: () => ref(18),
 }));
 vi.mock('dashboard/api/autonomiaGuide', () => ({
-  default: { desfazer: vi.fn(), cancelarCampanha: vi.fn() },
+  default: {
+    desfazer: vi.fn(),
+    cancelarCampanhaDoPasso: vi.fn(),
+    cancelarCampanha: vi.fn(),
+  },
 }));
 
 // #855 — o Guia age sem confirmação; o cartão é onde a pessoa vê o que mudou e
@@ -254,6 +258,53 @@ describe('GuideExecucao', () => {
       ]);
       expect(wrapper.text()).toContain('Foi cancelada.');
       expect(botao(wrapper).exists()).toBe(false);
+      expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+    });
+
+    // #4082 — pedidas direto, no meio de outras coisas do mesmo pedido.
+    it('duas no mesmo pedido: cada botão diz qual, cancela só ela, e o Desfazer continua', async () => {
+      const passo = (nome, indice, situacao) => ({
+        acao: 'POST campaigns',
+        frase: `${nome} ${situacao}.`,
+        ok: true,
+        sem_volta: true,
+        campanha: {
+          passo: indice,
+          nome,
+          situacao,
+          cancela: situacao === 'marcada',
+        },
+      });
+      const pedido = natal =>
+        execucao({
+          passos: [
+            { acao: 'POST labels', frase: 'Criei a etiqueta.', ok: true },
+            passo('Natal', 1, natal),
+            passo('Ano novo', 2, 'marcada'),
+          ],
+        });
+      AutonomiaGuideAPI.cancelarCampanhaDoPasso.mockResolvedValue({
+        data: { execucao: pedido('apagada') },
+      });
+      const wrapper = montar({ execucao: pedido('marcada') });
+      expect(
+        wrapper.findAll('[data-cancelar-campanha]').map(um => um.text())
+      ).toEqual([
+        'AUTONOMIA_GUIDE.DONE.CANCEL_CAMPAIGN_NAMED',
+        'AUTONOMIA_GUIDE.DONE.CANCEL_CAMPAIGN_NAMED',
+      ]);
+
+      await botao(wrapper).trigger('click');
+      await flushPromises();
+
+      expect(AutonomiaGuideAPI.cancelarCampanhaDoPasso.mock.calls).toEqual([
+        [execucao().id, 1],
+      ]);
+      expect(wrapper.text()).toContain('Natal apagada.');
+      expect(
+        wrapper.findAll('[data-cancelar-campanha]').map(um => um.text())
+      ).toEqual(['AUTONOMIA_GUIDE.DONE.CANCEL_CAMPAIGN']);
+      expect(wrapper.text()).toContain('AUTONOMIA_GUIDE.DONE.UNDO');
       expect(wrapper.find('[role="alert"]').exists()).toBe(false);
     });
 

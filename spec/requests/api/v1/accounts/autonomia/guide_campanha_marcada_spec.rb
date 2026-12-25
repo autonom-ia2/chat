@@ -161,4 +161,46 @@ RSpec.describe 'Guia da Plataforma — campanha marcada pelo cartão', type: :re
     cancelar(turno)
     expect(memoria.call).to include('foi cancelada. Ninguém recebeu.')
   end
+
+  # #4082: a pessoa pede, e o Guia marca na hora, sem cartão de confirmar.
+  describe 'marcada direto, a pedido' do
+    let(:contexto) { Autonomia::Guide::Contexto.new(account: conta, user: admin) }
+
+    def pedir(nome)
+      contexto.executar('POST campaigns', { descricao: "Marcar #{nome}.",
+                                            corpo: { title: nome, inbox_id: sms.id, message: 'Oi', scheduled_at: dez_horas.iso8601,
+                                                     audience: [{ type: 'Label', id: etiqueta.id }] } }.with_indifferent_access)
+    end
+
+    def cartao = I18n.with_locale(:pt_BR) { contexto.execucao.reload.resumo }
+
+    def cancelar_o_passo(passo, quem: admin)
+      post "/api/v1/accounts/#{conta.id}/autonomia/guide/acoes/recusar",
+           params: { execucao_id: contexto.execucao.id, passo: passo, cancelar_campanha: true }, headers: quem.create_new_auth_token, as: :json
+      response.parsed_body['execucao']
+    end
+
+    it 'cada uma diz para quando e tem o próprio cancelar', :aggregate_failures do
+      %w[Natal Páscoa].each { |nome| pedir(nome) }
+      expect(cartao['passos'].pluck('campanha')).to eq(%w[Natal Páscoa].each_with_index.map do |nome, passo|
+        { 'passo' => passo, 'nome' => nome, 'situacao' => 'marcada', 'cancela' => true }
+      end)
+      expect(cartao['passos'].first['frase']).to eq(marcada)
+
+      ficou = cancelar_o_passo(0)
+
+      expect(conta.campaigns.pluck(:title)).to eq(['Páscoa'])
+      expect(ficou['passos'].first).to include('frase' => 'A campanha "Natal" foi cancelada. Ninguém recebeu.',
+                                               'campanha' => { 'passo' => 0, 'nome' => 'Natal', 'situacao' => 'apagada', 'cancela' => false })
+      expect(ficou['passos'].last['campanha']).to include('situacao' => 'marcada', 'cancela' => true)
+    end
+
+    it 'outra pessoa da conta não cancela por aqui', :aggregate_failures do
+      pedir('Natal')
+      cancelar_o_passo(0, quem: create(:user, account: conta, role: :administrator))
+
+      expect(response).to have_http_status(:not_found)
+      expect(conta.campaigns.count).to eq(1)
+    end
+  end
 end

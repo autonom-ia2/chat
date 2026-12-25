@@ -187,6 +187,7 @@
       "PARTIAL": "Parte disto foi apagada sem cópia e não volta.",
       "UNDO_FAILED": "Não consegui desfazer agora. Tente de novo em instantes.",
       "CANCEL_CAMPAIGN": "Cancelar campanha",
+      "CANCEL_CAMPAIGN_NAMED": "Cancelar \"{name}\"",
       "CANCELING_CAMPAIGN": "Cancelando…",
       "CANCEL_CAMPAIGN_FAILED": "Não consegui cancelar agora. Tente de novo em instantes.",
       "CANCEL_CAMPAIGN_TOO_LATE": "Não deu tempo de cancelar.",

@@ -69,6 +69,8 @@ watch(
   }
 );
 const desfazendo = ref(false);
+// A campanha que está sendo cancelada agora.
+const cancelando = ref(null);
 const erro = ref('');
 const desfechoRef = ref(null);
 const passosRef = ref(null);
@@ -97,10 +99,20 @@ const textosDosConflitos = computed(() => [
 const pausadas = computed(() =>
   conflitos.value.filter(c => c.motivo === PAUSADA)
 );
+// #4085: a campanha que ficou marcada, como ela está na conta. No lugar do Desfazer, o cancelar. A do cartão é a única
+// dele; a que a pessoa pediu direto (#4082) vem no passo, e pode haver mais de uma.
+const campanhaDe = passo => passo.campanha || atual.value.campanha;
+const naoVai = passo =>
+  ['cancelada', 'apagada'].includes(campanhaDe(passo)?.situacao);
+const parou = passo =>
+  ['pausada', 'falhou', 'sem_data'].includes(campanhaDe(passo)?.situacao);
+const campanhas = computed(() =>
+  passos.value.map(campanhaDe).filter(item => item?.cancela || item?.tela)
+);
 // #4085: a mensagem que já saiu, o que foi apagado de vez. A pessoa pediu, e o
 // Desfazer não alcança: a tela diz no próprio passo.
 const semVolta = computed(() =>
-  passos.value.filter(passo => passo.ok && passo.sem_volta)
+  passos.value.filter(passo => passo.ok && passo.sem_volta && !naoVai(passo))
 );
 const temPendencias = computed(() => (atual.value.pendencias || []).length > 0);
 // Só faltou religar: o ajuste voltou inteiro, e o título diz o que falta.
@@ -136,28 +148,21 @@ const voltou = passo =>
   !passo.ficou &&
   (noPasso.value ? !passo.pausou : !conflitos.value.length) &&
   !temPendencias.value;
-// #4085: a campanha que o "Sim" deixou marcada, como ela está na conta. No lugar do Desfazer, o cancelar.
-const campanha = computed(() => atual.value.campanha);
-const campanhaNaoVai = computed(() =>
-  ['cancelada', 'apagada'].includes(campanha.value?.situacao)
-);
-const campanhaParou = computed(() =>
-  ['pausada', 'falhou', 'sem_data'].includes(campanha.value?.situacao)
-);
 const corDo = passo => {
   if (!passo.ok) return 'text-n-ruby-11';
   return voltou(passo) ? 'text-n-slate-11' : 'text-n-slate-12';
 };
 const iconeDo = passo => {
   if (!passo.ok) return 'i-lucide-x';
-  if (passo.ficou || campanhaParou.value)
-    return 'i-lucide-info text-n-amber-11';
-  if (campanhaNaoVai.value) return 'i-lucide-undo-2 text-n-slate-11';
+  if (passo.ficou || parou(passo)) return 'i-lucide-info text-n-amber-11';
+  if (naoVai(passo)) return 'i-lucide-undo-2 text-n-slate-11';
   return voltou(passo) ? 'i-lucide-undo-2' : 'i-lucide-check text-n-teal-11';
 };
 // Só quando algum fica: aí ela precisa saber qual ficou e qual voltou.
 const situacaoDe = passo => {
   if (passo.detalhe) return passo.detalhe;
+  // A frase da campanha já diz como ela está.
+  if (passo.campanha) return '';
   if (!passo.ok || !(semVolta.value.length || noPasso.value)) return '';
   if (passo.ficou && noPasso.value)
     return (
@@ -175,7 +180,7 @@ const situacaoDe = passo => {
   return voltou(passo) ? t('AUTONOMIA_GUIDE.DONE.STEP_UNDONE') : '';
 };
 const podeDesfazer = computed(
-  () => atual.value.desfazivel && !desfazendo.value
+  () => atual.value.desfazivel && !desfazendo.value && !cancelando.value
 );
 
 const verELigar = id =>
@@ -186,20 +191,26 @@ const verELigar = id =>
   });
 
 // Um toque cancela. O servidor devolve a campanha como ela ficou: se não deu, o botão continua.
-const cancelarCampanha = async () => {
-  if (desfazendo.value) return;
-  desfazendo.value = true;
+const cancelarCampanha = async campanha => {
+  if (desfazendo.value || cancelando.value) return;
+  cancelando.value = campanha;
   erro.value = '';
+  const { passo } = campanha;
   try {
-    const { data } = await AutonomiaGuideAPI.cancelarCampanha(atual.value.id);
+    const { data } = await (passo === undefined
+      ? AutonomiaGuideAPI.cancelarCampanha(atual.value.id)
+      : AutonomiaGuideAPI.cancelarCampanhaDoPasso(atual.value.id, passo));
     atual.value = data.execucao;
     guia.atualizarExecucao(data.execucao);
     avisarContaMudou(acoesFeitas(data.execucao));
-    if (campanha.value.cancela) {
+    const ficou = passos.value
+      .map(campanhaDe)
+      .find(item => item?.passo === passo);
+    if (ficou?.cancela) {
       erro.value = t('AUTONOMIA_GUIDE.DONE.CANCEL_CAMPAIGN_FAILED');
       return;
     }
-    if (['saindo', 'saiu'].includes(campanha.value.situacao))
+    if (['saindo', 'saiu'].includes(ficou?.situacao))
       erro.value = t('AUTONOMIA_GUIDE.DONE.CANCEL_CAMPAIGN_TOO_LATE');
     // O botão sai da tela: o foco vai para como a campanha ficou.
     await nextTick();
@@ -207,8 +218,17 @@ const cancelarCampanha = async () => {
   } catch {
     erro.value = t('AUTONOMIA_GUIDE.DONE.CANCEL_CAMPAIGN_FAILED');
   } finally {
-    desfazendo.value = false;
+    cancelando.value = null;
   }
+};
+
+// Com mais de uma, o botão diz qual.
+const rotuloDoCancelar = campanha => {
+  if (cancelando.value === campanha)
+    return t('AUTONOMIA_GUIDE.DONE.CANCELING_CAMPAIGN');
+  return campanhas.value.length > 1
+    ? t('AUTONOMIA_GUIDE.DONE.CANCEL_CAMPAIGN_NAMED', { name: campanha.nome })
+    : t('AUTONOMIA_GUIDE.DONE.CANCEL_CAMPAIGN');
 };
 
 const desfazer = async () => {
@@ -263,7 +283,7 @@ const desfazer = async () => {
           aria-hidden="true"
         />
         <span>
-          <span v-if="!voltou(passo) && !campanha" class="sr-only">
+          <span v-if="!voltou(passo) && !campanhaDe(passo)" class="sr-only">
             {{
               passo.ok
                 ? $t('AUTONOMIA_GUIDE.DONE.STEP_OK')
@@ -367,24 +387,21 @@ const desfazer = async () => {
       {{ erro }}
     </p>
     <div
-      v-if="campanha?.cancela || campanha?.tela"
+      v-for="campanha in campanhas"
+      :key="campanha.passo"
       class="flex flex-wrap gap-3 mt-2"
     >
       <Button
         v-if="campanha.cancela"
         data-cancelar-campanha
-        :label="
-          desfazendo
-            ? $t('AUTONOMIA_GUIDE.DONE.CANCELING_CAMPAIGN')
-            : $t('AUTONOMIA_GUIDE.DONE.CANCEL_CAMPAIGN')
-        "
-        :is-loading="desfazendo"
-        :aria-disabled="desfazendo"
+        :label="rotuloDoCancelar(campanha)"
+        :is-loading="cancelando === campanha"
+        :aria-disabled="desfazendo || Boolean(cancelando)"
         icon="i-lucide-undo-2"
         class="min-h-11"
         slate
         faded
-        @click="cancelarCampanha"
+        @click="cancelarCampanha(campanha)"
       />
       <Button
         v-if="campanha.tela"

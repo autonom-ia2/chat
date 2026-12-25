@@ -31,23 +31,26 @@ class Autonomia::Guide::CartaoDaCampanha::NaConta
   # A campanha que este "Sim" marcou, já anotada no turno (quem chama grava); nil quando ele não marcou nenhuma para depois.
   # `registro`: o número que a plataforma devolveu.
   def self.anotar(turno, registro)
-    campanha = criada(turno, registro)
-    return unless campanha&.scheduled_at&.future?
+    campanha = criada(turno.conversa.account, turno.acao['nome'], turno.acao['dados'].to_h, registro)
+    return unless para_depois?(campanha)
 
-    guardada = { 'tipo' => campanha.class.name, 'id' => campanha.id, 'publico' => publico_de(campanha) }
-    turno.diagnostico = turno.diagnostico.to_h.merge(NO_TURNO => guardada)
+    turno.diagnostico = turno.diagnostico.to_h.merge(NO_TURNO => identidade(campanha))
     new(turno)
   end
+
+  def self.para_depois?(campanha) = campanha&.scheduled_at&.future? == true
+
+  def self.identidade(campanha) = { 'tipo' => campanha.class.name, 'id' => campanha.id, 'publico' => publico_de(campanha) }
+
+  def self.nome_de(campanha) = campanha.try(:title) || campanha.try(:name)
 
   def self.do_turno(turno) = (new(turno) if turno.diagnostico.to_h[NO_TURNO].present?)
 
   # O que decide quem recebe e que dá para trocar depois na tela de Campanhas.
   def self.publico_de(campanha) = [campanha.try(:inbox_id), campanha.try(:audience)].as_json
 
-  def self.criada(turno, registro)
-    conta = turno.conversa.account
-    dados = turno.acao['dados'].to_h
-    case turno.acao['nome']
+  def self.criada(conta, acao, dados, registro)
+    case acao
     when 'POST campaigns' then conta.campaigns.find_by(display_id: registro)
     when 'POST whatsapp_api_campaigns' then conta.whatsapp_api_campaigns.find_by(id: registro)
     when 'POST email_campaigns/campaigns/:id/schedule' then ::EmailCampaign.find_by(account_id: conta.id, id: dados.dig('caminho', 'id'))
@@ -88,7 +91,7 @@ class Autonomia::Guide::CartaoDaCampanha::NaConta
 
     acao, numero = CANCELAR.fetch(guardada['tipo'])
     como = como_cancela
-    ::Autonomia::Guide::Acoes.new(account: conta, user: @turno.conversa.user)
+    ::Autonomia::Guide::Acoes.new(account: conta, user: dono)
                              .executar(acao, { descricao: texto('cancelar', nome: nome), caminho: { id: campanha[numero] } })
     remove_instance_variable(:@campanha)
     anotar_o_cancelamento(como) if %w[apagada cancelada].include?(situacao)
@@ -99,13 +102,14 @@ class Autonomia::Guide::CartaoDaCampanha::NaConta
   private
 
   def conta = @turno.conversa.account
+  def dono = @turno.conversa.user
   def guardada = @turno.diagnostico[NO_TURNO]
 
   # nil: não está mais na conta. A do WhatsApp Oficial e a do SMS são apagadas ao cancelar.
   def campanha
     return @campanha if defined?(@campanha)
 
-    @campanha = guardada['tipo'].constantize.find_by(account_id: @turno.account_id, id: guardada['id'])
+    @campanha = guardada['tipo'].constantize.find_by(account_id: conta.id, id: guardada['id'])
   end
 
   def situacao
@@ -138,24 +142,24 @@ class Autonomia::Guide::CartaoDaCampanha::NaConta
   end
 
   def cancelada_aqui? = guardada['cancelada'].present? && %w[apagada cancelada].include?(situacao)
-  def pode_cancelar? = conta.account_users.find_by(user_id: @turno.user_id)&.permission_granted?(PODE_CANCELAR) == true
+  def pode_cancelar? = conta.account_users.find_by(user_id: dono&.id)&.permission_granted?(PODE_CANCELAR) == true
   def hora = campanha.scheduled_at.in_time_zone(::Crm::Timezone::Resolver.new(account: conta).zone_or_default)
 
   # Apagada, o nome vem do que a pessoa confirmou.
-  def nome = campanha.try(:title) || campanha.try(:name) || marcada_no_cartao['nome']
+  def nome = self.class.nome_de(campanha) || nome_guardado
 
   # Quem recebe, contado agora: a etiqueta ganha e perde gente até a hora do envio. Nada se alguém trocou o público depois.
   def para_quem
     return unless marcada? && guardada['publico'] == self.class.publico_de(campanha)
 
-    pessoas = ::Autonomia::Guide::Acoes.new(account: conta, user: @turno.conversa.user)
+    pessoas = ::Autonomia::Guide::Acoes.new(account: conta, user: dono)
                                        .descrever(@turno.acao['nome'], @turno.acao['dados'].with_indifferent_access).dig(:marcada, :pessoas)
     I18n.t('autonomia.guide.campanha.alcance', pessoas: pessoas) if pessoas
   rescue ::Autonomia::Guide::Acoes::Recusada
     nil
   end
 
-  def marcada_no_cartao = @turno.acao.dig('descricao', 'marcada').to_h
+  def nome_guardado = @turno.acao.dig('descricao', 'marcada', 'nome')
 
   def anotar_o_cancelamento(como)
     @turno.with_lock do

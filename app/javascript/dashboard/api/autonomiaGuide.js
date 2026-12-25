@@ -133,6 +133,15 @@ class AutonomiaGuideAPI extends ApiClient {
     });
   }
 
+  // #4082 — a campanha que o Guia marcou direto, a pedido: ela é um dos passos do que ele fez.
+  cancelarCampanhaDoPasso(execucaoId, passo) {
+    return axios.post(`${this.url}/acoes/recusar`, {
+      execucao_id: execucaoId,
+      passo,
+      cancelar_campanha: true,
+    });
+  }
+
   // #861 — a conversa mais recente, para reabrir ao abrir o painel; `{}` se
   // não houver nenhuma.
   conversaAtual() {

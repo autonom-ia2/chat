@@ -82,7 +82,8 @@ class Api::V1::Accounts::Autonomia::GuideController < Api::V1::Accounts::BaseCon
   # #4085 — o "Não" no cartão, guardado: ao reabrir a conversa, a pessoa volta para a próxima ação que falta responder,
   # e não para a que já recusou. Confirmada antes em outra aba, a resposta diz no que deu, e o cartão mostra isso.
   #
-  # `cancelar_campanha`: o "Cancelar campanha" do cartão já feito. Devolve como a campanha ficou na conta.
+  # `cancelar_campanha`: o "Cancelar campanha" do cartão já feito, ou, com `execucao_id` e `passo`, da que o Guia marcou direto.
+  # Devolve como a campanha ficou na conta.
   def recusar_acao
     return cancelar_campanha if ActiveModel::Type::Boolean.new.cast(params[:cancelar_campanha])
 
@@ -196,11 +197,22 @@ class Api::V1::Accounts::Autonomia::GuideController < Api::V1::Accounts::BaseCon
 
   # O turno que saiu com um acesso que a pessoa perdeu não aparece na conversa, e aqui também não.
   def cancelar_campanha
+    return cancelar_campanha_do_passo if params[:execucao_id].present?
+
     turno = ::Autonomia::Guide::Turno.de(Current.account, Current.user).find_by!(pedido_id: params[:pedido_id].to_s)
     return head :not_found if ::Autonomia::Guide::AcessoDoTurno.new(Current.account_user).esconde?(turno)
 
     ::Autonomia::Guide::CartaoDaCampanha::NaConta.do_turno(turno)&.cancelar
     render json: { execucao: turno.feito_pelo_sim }.compact
+  end
+
+  # Só quem pediu cancela por aqui, como no `desfazer`.
+  def cancelar_campanha_do_passo
+    execucao = ::Autonomia::Guide::Execucao.de(Current.account, Current.user).find_by(id: params[:execucao_id])
+    return head :not_found if execucao.nil?
+
+    execucao.campanha_do_passo(params[:passo].to_i)&.cancelar
+    render json: { execucao: execucao.reload.resumo }
   end
 
   def levar_ao_desfecho(repeticao:)

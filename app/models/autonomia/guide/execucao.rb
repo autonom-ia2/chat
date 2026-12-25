@@ -89,6 +89,13 @@ class Autonomia::Guide::Execucao < ApplicationRecord
     save!
   end
 
+  def anotar_no_passo(indice, dados)
+    update!(passos: passos.each_with_index.map { |passo, i| i == indice ? passo.merge(dados) : passo })
+  end
+
+  # A campanha que o passo deixou marcada, como ela está na conta; nil nos outros.
+  def campanha_do_passo(indice) = ::Autonomia::Guide::CartaoDaCampanha::DoPasso.da_execucao(self, indice)
+
   # O que foi feito e o desfazer não alcança.
   def sem_volta? = passos.any? { |passo| passo['ok'] && passo['sem_volta'] }
 
@@ -155,7 +162,9 @@ class Autonomia::Guide::Execucao < ApplicationRecord
   def passos_para_tela
     ficaram = passos_que_ficaram
     passos.each_with_index.filter_map do |passo, indice|
-      passo.slice('acao', 'frase', 'ok', 'registro', 'sem_volta').merge(ficaram[indice].to_h) unless passo['ok'].nil?
+      next if passo['ok'].nil?
+
+      passo.slice('acao', 'frase', 'ok', 'registro', 'sem_volta').merge(ficaram[indice].to_h, campanha_do_passo(indice)&.para_tela.to_h)
     end
   end
 

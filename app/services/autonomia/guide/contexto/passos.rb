@@ -28,7 +28,10 @@ module Autonomia::Guide::Contexto::Passos
       gravar(passo, alvo, com_volta: com_volta) { acoes.executar(acao, dados) }
     end
     @cartoes_respondidos |= respondidos
-    (na_duvida?(resultado, alvo) ? pelo_dado(passo) : resultado).tap { ao_vivo&.feitos(frases_do_feito) }
+    (na_duvida?(resultado, alvo) ? pelo_dado(passo) : resultado).tap do
+      ::Autonomia::Guide::CartaoDaCampanha::DoPasso.anotar(@execucao, passo, acao, dados)
+      ao_vivo&.feitos(frases_do_feito)
+    end
   end
 
   # O que já deu certo neste pedido, nas palavras do próprio Guia.
