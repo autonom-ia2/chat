@@ -19,6 +19,8 @@ const props = defineProps({
   podeSozinha: { type: Boolean, default: true },
   // A cena tem o próprio campo: dois na mesma tela confundem.
   semCampo: { type: Boolean, default: false },
+  // Nenhuma cena da tela tem campo: no computador, o cartão fecha na fala.
+  soFala: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['falar', 'mexeu', 'sozinha']);
@@ -164,7 +166,11 @@ const REDONDO =
 <template>
   <section
     :aria-label="texto('GUIA')"
-    class="z-[3] w-full shrink-0 rounded-t-3xl border-t border-n-weak bg-n-solid-1 p-4 dark:border-n-strong dark:bg-n-solid-2 shadow-[0_-8px_32px_rgba(16,24,40,0.1)] md:mx-auto md:mb-8 md:w-[calc(100%-4rem)] md:max-w-[50rem] md:rounded-3xl md:border md:p-6 md:shadow-[0_16px_48px_rgba(16,24,40,0.12)] md:baixa:mb-4 md:baixa:grid md:baixa:max-w-[57.5rem] md:baixa:grid-cols-[1fr_21.25rem] md:baixa:items-start md:baixa:gap-x-6 md:baixa:py-4"
+    class="z-[3] w-full shrink-0 rounded-t-3xl border-t border-n-weak bg-n-solid-1 p-4 dark:border-n-strong dark:bg-n-solid-2 shadow-[0_-8px_32px_rgba(16,24,40,0.1)] md:mx-auto md:mb-8 md:w-[calc(100%-4rem)] md:max-w-[50rem] md:rounded-3xl md:border md:p-6 md:shadow-[0_16px_48px_rgba(16,24,40,0.12)] md:baixa:mb-4 md:baixa:max-w-[57.5rem] md:baixa:py-4"
+    :class="{
+      'md:baixa:grid md:baixa:grid-cols-[1fr_21.25rem] md:baixa:items-start md:baixa:gap-x-6':
+        !soFala,
+    }"
   >
     <header
       class="flex h-7 items-center gap-2 text-[0.9375rem] text-n-slate-11 md:baixa:col-span-2"
@@ -201,6 +207,7 @@ const REDONDO =
     <div
       role="log"
       class="mt-2 max-h-[11.5rem] min-h-[3.625rem] overflow-y-auto max-md:baixa:min-h-7 md:baixa:row-span-2 md:baixa:max-h-[7.25rem]"
+      :class="{ 'md:min-h-0': soFala }"
     >
       <p
         v-if="dito"

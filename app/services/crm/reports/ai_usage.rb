@@ -1,4 +1,5 @@
 class Crm::Reports::AiUsage < Crm::Reports::BaseReport
+  include Crm::Reports::AiUsage::Serie
   include Crm::Reports::AiUsage::Valores
 
   HISTORY_PER_PAGE = 25
@@ -50,7 +51,7 @@ class Crm::Reports::AiUsage < Crm::Reports::BaseReport
   def perform
     {
       account: { id: account.id, name: account.name },
-      period: { since: since.iso8601, until: until_time.iso8601, group_by: group_by },
+      period: { since: since.iso8601, until: until_time.iso8601, group_by: group_by, timezone: zone.tzinfo.name },
       com_valores: @com_valores,
       exchange_rate: (exchange_rate_payload if @com_valores),
       totals: totals_payload,
@@ -68,7 +69,16 @@ class Crm::Reports::AiUsage < Crm::Reports::BaseReport
   # restaura a janela completa. Esconde a telemetria pré-fix de custo/cache que poluía as médias. O marco é da
   # instalação: lido no relógio do servidor, não no fuso da conta (#1876).
   def since
-    [super, parse_time(ENV['CRM_AI_USAGE_BASELINE_AT'].presence, in_zone: Time.zone)].compact.max
+    [first_day || super, parse_time(ENV['CRM_AI_USAGE_BASELINE_AT'].presence, in_zone: Time.zone)].compact.max
+  end
+
+  # `last_days` conta os dias inteiros da conta, com o de hoje: 1 é hoje, 7 é hoje e os seis de antes. Assim a tela não
+  # precisa saber o fuso, e o mesmo dia tem o mesmo gasto na semana e no mês.
+  def first_day
+    days = params[:last_days].to_i
+    return unless days.positive?
+
+    @first_day ||= (now.to_date - ([days, MAX_RANGE_DAYS].min - 1)).in_time_zone(zone)
   end
 
   def usage_scope
@@ -134,15 +144,6 @@ class Crm::Reports::AiUsage < Crm::Reports::BaseReport
     data.except(:cost_usd).merge(resource: resource).merge(money_payload(data[:cost_usd]))
   end
 
-  def time_series
-    costs = mostra_valores? ? paid_scope.group(bucket_expression).sum(:cost_estimate) : {}
-    sem_valor = sem_saber_scope.group(bucket_expression).count
-    usage_scope.group(bucket_expression).count.sort_by { |bucket, _count| bucket.to_s }.map do |bucket, count|
-      custo = costs[bucket] || (0 unless sem_valor.key?(bucket))
-      { timestamp: bucket_timestamp(bucket), usage_count: count }.merge(custo ? money_payload(custo) : {})
-    end
-  end
-
   def history_payload
     paginated = history_scope.page(page).per(HISTORY_PER_PAGE)
     {
@@ -156,7 +157,7 @@ class Crm::Reports::AiUsage < Crm::Reports::BaseReport
   def history_row(event)
     {
       id: event.id,
-      created_at: event.created_at.iso8601,
+      created_at: event.created_at.in_time_zone(zone).iso8601,
       resource: self.class.resource_for_feature(event.feature),
       account: { id: account.id, name: account.name },
       input_tokens: event.input_tokens,
@@ -174,21 +175,6 @@ class Crm::Reports::AiUsage < Crm::Reports::BaseReport
 
   def page
     @page ||= [params[:page].to_i, 1].max
-  end
-
-  def bucket_expression
-    Arel.sql("date_trunc('#{group_by}', crm_ai_usage_events.created_at)")
-  end
-
-  def bucket_timestamp(bucket)
-    case bucket
-    when Time
-      bucket.utc.iso8601
-    when DateTime
-      bucket.to_time.utc.iso8601
-    else
-      Time.zone.parse(bucket.to_s).utc.iso8601
-    end
   end
 
   def empty_resource_totals

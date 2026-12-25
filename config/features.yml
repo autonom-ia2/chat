@@ -1885,25 +1885,26 @@
 # Messenger e Direct), o agente recebe o título do anúncio e a mensagem que o dono escreveu para quem se interessa, para
 # entender "posso saber mais sobre isso?" (Autonomia::Agents::DeOndeVeio). A Lia e quem é próximo do dono ficam fora.
 # #4010: e, nos 7 dias depois do privado, a quem comentou num post ou anúncio cuidado, a mensagem do dono para quem comenta.
-# Desligada: o pedido ao modelo fica o de antes. Sem migration e sem tela. Nasce desligada; a Orquestração liga conta a
-# conta, com o OK do Rodrigo. Rollback: desligar a flag na conta.
+# Desligada: o pedido ao modelo fica o de antes. Sem tela. Rollback: desligar a flag na conta.
+# Conta nova nasce com ela desde a migration 20261225095925 (decisão do Rodrigo, 25/12/2026).
 # Só da plataforma, como a eco_do_whatsapp_sem_autor (`hidden` e `chatwoot_internal`): liga e desliga por SQL, no bit.
 # Posição 27 da feature_flags_ext_3 (1 << 26 = 67108864), depois da agente_sabe_quem_fala.
 - name: agente_sabe_de_onde_veio
   display_name: Agentes de IA › o agente sabe de qual anúncio ou post a pessoa veio
-  enabled: false
+  enabled: true
   hidden: true
   chatwoot_internal: true
   column: feature_flags_ext_3
 # #4010 Vender na conversa: com a flag, a dona diz no post ou no anúncio do Instagram o que vende, e a atendente responde no Direct
 # com o preço e o link dela, conferidos, e avisa quando alguém quer comprar (Crm::MetaAds::ComentariosIa::Venda). Precisa também da
 # meta_ads_comentarios_ia e da chave de IA da conta. Desligada: nada muda na conversa, e quem vendia ainda consegue parar.
-# As tabelas são do PR #4122. Nasce desligada; a Orquestração liga conta a conta, com o OK do Rodrigo. Rollback: desligar a flag na conta.
+# As tabelas são do PR #4122. Rollback: desligar a flag na conta.
+# Conta nova nasce com ela desde a migration 20261225093000 (decisão do Rodrigo, 25/12/2026). Nada é vendido até a dona escrever num post o que vende.
 # Só da plataforma, como a eco_do_whatsapp_sem_autor (`hidden` e `chatwoot_internal`): liga e desliga por SQL, no bit.
 # Posição 28 da feature_flags_ext_3 (1 << 27 = 134217728), depois da agente_sabe_de_onde_veio.
 - name: meta_ads_venda_na_conversa
   display_name: Instagram › vender na conversa
-  enabled: false
+  enabled: true
   hidden: true
   chatwoot_internal: true
   column: feature_flags_ext_3

@@ -34,6 +34,11 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
     end
   end
 
+  def automatica(texto, **extras)
+    create(:message, account: account, inbox: inbox, conversation: conversation, message_type: :template, created_at: 1.hour.ago,
+                     content: texto, **extras)
+  end
+
   def perform
     described_class.new(conversation: conversation, agent_inbox: agent_inbox, reply_to_message_id: pergunta.id).perform
   end
@@ -73,6 +78,28 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
       perform
 
       expect(enviadas.first.content_attributes['autonomia_voice']).to be(true)
+    end
+
+    # #4247. Pega: o cliente diz por áudio que o link não abriu e ouve o endereço, sem ter onde tocar.
+    endereco = 'https://exemplo.com/guia.pdf'
+    formas = { 'solto' => endereco, 'com rótulo' => "[Abrir o arquivo](#{endereco})", 'com o endereço no rótulo' => "[#{endereco}](#{endereco})" }
+    formas.to_a.product(formas.to_a).each do |(nome_antes, antes), (nome_agora, agora)|
+      it "o link já mandado (#{nome_antes}) vai de novo (#{nome_agora}) em texto", :aggregate_failures do
+        automatica("Aqui está o guia.\n\n#{antes}")
+        responde("Que pena que não abriu! Tenta por aqui: #{agora}")
+        perform
+
+        expect(enviadas.sole.content).to include(endereco)
+        expect(enviadas.sole.content_attributes).not_to have_key('autonomia_voice')
+      end
+    end
+
+    it 'o link de uma mensagem automática que falhou no envio segue em áudio' do
+      automatica('Aqui está o guia: https://exemplo.com/guia.pdf', status: :failed)
+      responde('O guia está em https://exemplo.com/guia.pdf')
+      perform
+
+      expect(enviadas.last.content_attributes['autonomia_voice']).to be(true)
     end
 
     it 'para quem é da equipe, a resposta com link sai em texto', :aggregate_failures do

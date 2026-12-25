@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { useAlert } from 'dashboard/composables';
 import { useContaMudou } from 'dashboard/components/autonomia/guide/contaMudou';
+import { useVozDoGuia } from 'dashboard/components/autonomia/guide/voz/useVozDoGuia';
 import { useMapGetter } from 'dashboard/composables/store';
 import { useCanManage } from 'dashboard/composables/useCanManage';
 import AutomationAPI from 'dashboard/api/automation';
@@ -68,6 +69,19 @@ const mudarAntes = async () => {
   await nextTick();
   conversaRef.value?.focus();
 };
+// #4212: a voz ou o microfone não abriu, e a conversa segue por escrito. O painel lateral não aparece nesta tela: quem recebe é a
+// conversa dela, que o "Ver e ligar" deixa guardada. O campo já espera.
+const { estado: voz } = useVozDoGuia();
+const vozRecusada = ref(false);
+watch(
+  () => voz.recusas,
+  async () => {
+    if (!soLigar.value) return;
+    vozRecusada.value = true;
+    await mudarAntes();
+    conversaRef.value?.querySelector('textarea')?.focus();
+  }
+);
 const motor = useAutomacaoDoMotor(motorId, { ligadaAVista: soLigar });
 const { ligada: portaLigada } = usePorta();
 const motorRef = ref(null);
@@ -414,10 +428,10 @@ const mudarLigada = async ligar => {
               class="flex flex-col overflow-hidden border shadow-sm rounded-3xl border-n-weak bg-n-solid-1"
             >
               <div
-                class="flex items-center gap-3 px-5 py-4 border-b border-n-weak"
+                class="flex items-center gap-3 px-4 py-4 border-b border-n-weak"
               >
                 <span
-                  class="grid rounded-xl place-items-center size-10 bg-[#0D2344] text-n-blue-6"
+                  class="grid rounded-xl place-items-center size-10 shrink-0 bg-[#0D2344] text-n-blue-6"
                 >
                   <span class="i-lucide-sparkles size-5" aria-hidden="true" />
                 </span>
@@ -438,6 +452,7 @@ const mudarLigada = async ligar => {
                   :introducao="introducaoDoGuia"
                   :automacao-id="regraId || motorId"
                   :automacao-do-motor="Boolean(motorId)"
+                  :voz-recusada="vozRecusada"
                   :pedido-inicial="pedidoInicial"
                   :respostas-rapidas="respostasRapidas"
                   :comecar-por-voz="comecarPorVoz"

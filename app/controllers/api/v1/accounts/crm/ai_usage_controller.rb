@@ -86,6 +86,6 @@ class Api::V1::Accounts::Crm::AiUsageController < Api::V1::Accounts::Crm::BaseCo
   end
 
   def report_params
-    params.permit(:since, :until, :group_by, :pipeline_id, :page, :format)
+    params.permit(:since, :until, :last_days, :group_by, :pipeline_id, :page, :format)
   end
 end
