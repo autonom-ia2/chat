@@ -370,6 +370,16 @@ RSpec.describe Carteira::Leitor do
       expect(ler('apolice_auto.pdf', cadastro: Carteira::Leitor::DoCadastro.do_seguro(apolice)).recusa).to eq('nao_e_apolice')
     end
 
+    ['', '   ', '.'].each do |sem_nome|
+      it "a ficha com o nome #{sem_nome.inspect} não é aceita pelo cadastro, mesmo com o número e as datas" do
+        marina.update_columns(name: sem_nome) # rubocop:disable Rails/SkipsModelValidations
+        modelo_responde('e_apolice' => false)
+
+        expect(ler('apolice_auto.pdf', cadastro: Carteira::Leitor::DoCadastro.do_seguro(apolice.reload)).recusa).to eq('nao_e_apolice')
+        expect(perguntas.size).to eq(2)
+      end
+    end
+
     it 'a segunda resposta vale, com tudo o que ela leu, e o registro só diz o que aconteceu' do
       responde_em_ordem({ 'e_apolice' => false }, do_auto)
       allow(Rails.logger).to receive(:info)
