@@ -26,9 +26,9 @@ class Autonomia::Guide::TrocaNaFila
     return @acao if @acao.blank?
 
     travar
-    saiu = novas.select { |nova| ja_foi?(nova) }
-    antigas = a_trocar(novas - saiu)
-    saiu.empty? && antigas.empty? ? @acao : trocar(antigas, saiu)
+    # A tela já tinha guardado o "Não" da antiga, para a próxima da fila aparecer: o toque nela também não vale mais.
+    recusadas.each { |turno| turno.update!(diagnostico: turno.diagnostico.to_h.merge(CORRIGIDA => @turno.pedido_id)) }
+    saiu.empty? && antigas.empty? && recusadas.empty? ? @acao : trocar
   end
 
   # As frases das que vão entrar na fila desta proposta, para o Guia falar do que a tela vai mostrar. Só lê. A que também
@@ -36,45 +36,61 @@ class Autonomia::Guide::TrocaNaFila
   def esperam
     return [] if @acao.blank?
 
-    prontas = atras_de(a_trocar(novas)).reject { |acao| proposta_de_novo?(acao) || acao.dig('descricao', 'conserto') }
+    prontas = atras_de_antigas.reject { |acao| proposta_de_novo?(acao) || acao.dig('descricao', 'conserto') }
     prontas.map { |acao| acao.dig('descricao', 'frase') }
   end
 
   private
 
-  def trocar(antigas, saiu)
-    repetidas, esperam = atras_de(antigas).partition { |acao| proposta_de_novo?(acao) }
-    acao = montar(saiu, esperam)
-    tirar(antigas, repetidas, acao)
+  def trocar
+    repetidas, esperam = atras_de_antigas.partition { |acao| proposta_de_novo?(acao) }
+    acao = montar(esperam)
+    tirar(repetidas, acao)
     acao = acao.except('pedido_id')
     antigas.empty? ? acao : acao.merge('no_lugar_de' => antigas.map(&:pedido_id))
   end
 
   # Sempre na mesma ordem, e já relidos: o toque que chegou primeiro aparece aqui, e o que chegou depois espera.
-  def travar = anteriores.select(&:acao_aberta?).sort_by(&:id).each(&:lock!)
+  def travar = anteriores.select { |turno| turno.acao_aberta? || recusada?(turno) }.sort_by(&:id).each(&:lock!)
+
+  # As propostas cuja antiga foi confirmada enquanto o Guia as preparava.
+  def saiu = (@saiu ||= novas.select { |nova| confirmadas.any? { |turno| a_mesma_na_caixa?(turno.acao, nova) } })
 
   # As que pediam conserto e voltaram, uma por proposta: de duas com o mesmo nome, a da mesma caixa, ou a última que ela viu.
-  def a_trocar(propostas)
-    abertos = a_vista_pedindo_algo
-    propostas.filter_map do |nova|
-      abertos.select { |turno| mesma?(turno.acao, nova) }.max_by { |turno| [caixa(turno.acao) == caixa(nova) ? 1 : 0, turno.id] }
+  def antigas
+    @antigas ||= (novas - saiu).filter_map do |nova|
+      a_vista_pedindo_algo.select { |turno| mesma?(turno.acao, nova) }
+                          .max_by { |turno| [caixa(turno.acao) == caixa(nova) ? 1 : 0, turno.id] }
     end.uniq
   end
+
+  def recusadas
+    @recusadas ||= anteriores.select { |turno| recusada?(turno) && novas.any? { |nova| a_mesma_na_caixa?(turno.acao, nova) } }
+  end
+
+  def recusada?(turno) = turno.acao_estado == ::Autonomia::Guide::Turno::ACAO_CANCELADA && pede_algo?(turno.acao) && !turno.corrigida?
 
   def a_vista_pedindo_algo
     anteriores.select { |turno| turno.acao_estado.nil? && pede_algo?(turno.acao) && !fila.espera_a_vez?(turno) }
   end
 
-  def atras_de(antigas) = antigas.flat_map { |antiga| fila.proximas(antiga) }
+  def atras_de_antigas = antigas.flat_map { |antiga| fila.proximas(antiga) }
 
   # A que já foi fica por último: ela não pergunta, e na frente seguraria as outras.
-  def montar(saiu, esperam)
-    ::Autonomia::Guide::FilaDeAcoes.montar([*(novas - saiu), *esperam.map(&:with_indifferent_access)],
+  def montar(esperam)
+    perguntam = (novas - saiu).reject { |nova| ja_na_fila?(nova) }
+    ::Autonomia::Guide::FilaDeAcoes.montar([*perguntam, *esperam.map(&:with_indifferent_access)],
                                            saiu.map { |nova| nova.merge(JA_FOI => true) })
   end
 
+  # A fila da que já foi, ou que a tela recusou, segue onde está: o que voltou igual já tem cartão lá.
+  def ja_na_fila?(nova)
+    filas = (confirmadas + recusadas).map(&:da_pergunta)
+    (anteriores - antigas).any? { |turno| turno.acao_estado.nil? && filas.include?(turno.da_pergunta) && igual?(turno.acao, nova) }
+  end
+
   # A primeira mora no turno da pergunta: se ela esperava, o turno que era dela sai, como o da que voltou nesta proposta.
-  def tirar(antigas, repetidas, acao)
+  def tirar(repetidas, acao)
     antigas.each { |antiga| sair(antiga, CORRIGIDA => @turno.pedido_id) }
     sair(turno_de(acao), CHAVE => @turno.pedido_id) if acao['pedido_id'] && turno_de(acao)
     repetidas.each { |repetida| sair(turno_de(repetida), destino_da(repetida, acao)) }
@@ -104,14 +120,12 @@ class Autonomia::Guide::TrocaNaFila
   def fila = (@fila ||= ::Autonomia::Guide::FilaDeAcoes.new(anteriores))
   def novas = (@novas ||= [@acao, *Array(@acao.dig('fila', 'proximas'))].map { |nova| nova.except('fila') })
 
-  # A mesma, de nome igual, na mesma caixa, confirmada depois de a pessoa pedir a correção. Só a que cria ou manda: mudar de
-  # novo o mesmo registro não faz nada duas vezes.
-  def ja_foi?(nova)
-    return false unless nova['nome'].to_s.start_with?('POST ')
-
-    anteriores.any? do |turno|
+  # As que a pessoa confirmou depois de pedir a correção. Só as que criam ou mandam: mudar de novo o mesmo registro não faz
+  # nada duas vezes.
+  def confirmadas
+    @confirmadas ||= anteriores.select do |turno|
       [::Autonomia::Guide::Turno::ACAO_COMECOU, ::Autonomia::Guide::Turno::ACAO_FEITA].include?(turno.acao_estado) &&
-        mesma?(turno.acao, nova) && caixa(turno.acao) == caixa(nova) && confirmada_agora?(turno)
+        turno.acao['nome'].start_with?('POST ') && confirmada_agora?(turno)
     end
   end
 
@@ -122,10 +136,16 @@ class Autonomia::Guide::TrocaNaFila
 
   def pede_algo?(acao) = acao.dig('descricao', 'conserto').present?
   def mesma?(antiga, nova) = qual(antiga).present? && qual(antiga) == qual(nova)
+  def a_mesma_na_caixa?(antiga, nova) = mesma?(antiga, nova) && caixa(antiga) == caixa(nova)
 
   # A que esperava só sai se é a mesma de fato, ou se pedia algo e voltou completa. Outra campanha de mesmo nome fica.
   def proposta_de_novo?(acao) = novas.any? { |nova| volta?(nova, acao) }
-  def volta?(nova, acao) = igual?(nova, acao) || (pede_algo?(acao) && mesma?(acao, nova) && caixa(acao) == caixa(nova))
+
+  # A proposta que corrige a que estava à vista não é também a completa da que esperava.
+  def volta?(nova, acao)
+    igual?(nova, acao) ||
+      (pede_algo?(acao) && a_mesma_na_caixa?(acao, nova) && antigas.none? { |turno| mesma?(turno.acao, nova) })
+  end
 
   # A frase é do modelo e muda de uma pergunta para outra: o que vale é o que vai no pedido.
   def igual?(uma, outra) = o_pedido(uma) == o_pedido(outra)

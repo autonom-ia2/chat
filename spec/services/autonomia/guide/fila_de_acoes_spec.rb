@@ -361,6 +361,21 @@ RSpec.describe Autonomia::Guide::FilaDeAcoes do
         expect(saidas).to eq(['Natal'])
       end
 
+      # Com outra atrás, tocar em "Escolher outra hora" guarda o "Não" da antiga, e a próxima aparece.
+      it 'na que a tela já recusou para mostrar a próxima, também não sai nada', :aggregate_failures do
+        passar_a_hora(antiga)
+        recusar(antiga)
+        campanha(contexto_de_agora, 'Natal', frase: 'Natal às 15h')
+        contexto_de_agora.propor(nome: 'DELETE inboxes/:id', dados: { caminho: { id: 1 }, corpo: {} }, descricao: { frase: 'Tirar a caixa' })
+        _nova, acao = responder_de_novo
+
+        expect(tocar(antiga).estado).to eq('corrigida')
+        expect(saidas).to be_empty
+        # A próxima já está na tela, na fila dela.
+        expect(frases(acao)).to eq(['Natal às 15h'])
+        expect(cartoes).to eq(['Natal às 10h', 'Apagar a caixa', 'Natal às 15h'])
+      end
+
       it 'a que passou para o turno da pergunta sai uma vez, venha o toque de que aba vier', :aggregate_failures do
         passar_a_hora(antiga)
         esperava = turno_de('Apagar a caixa')
@@ -404,6 +419,19 @@ RSpec.describe Autonomia::Guide::FilaDeAcoes do
 
       expect(frases(acao)).to eq(['Natal às 15h', 'Natal da outra caixa'])
       expect(esperava.reload).not_to be_trocada
+    end
+
+    it 'a que esperava com o mesmo nome e a mesma caixa também continua: só uma proposta voltou', :aggregate_failures do
+      passar_a_hora(antiga)
+      outra = { 'nome' => 'POST campaigns', 'dados' => { 'caminho' => {}, 'corpo' => { 'title' => 'Natal' } },
+                'descricao' => { 'frase' => 'Natal para outro público', 'conserto' => { 'falta' => 'Falta o público.' } } }
+      esperava = turno_de('Apagar a caixa')
+      esperava.update!(acao: esperava.acao.merge(outra))
+      campanha(contexto_de_agora, 'Natal', frase: 'Natal às 15h')
+      _nova, acao = responder_de_novo
+
+      expect(frases(acao)).to eq(['Natal às 15h', 'Natal para outro público'])
+      expect(esperava.reload.acao_estado).to be_nil
     end
 
     it 'sem outra atrás, a antiga também dá lugar', :aggregate_failures do
