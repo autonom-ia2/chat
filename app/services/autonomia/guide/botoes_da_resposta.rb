@@ -51,11 +51,11 @@ class Autonomia::Guide::BotoesDaResposta
     def anotacoes
       { type: %w[string null], enum: [*::Autonomia::Guide::Memoria::PARTES, nil],
         description: 'Põe embaixo da resposta a lista do que está em "O QUE VOCÊ JÁ SABE", com botões para corrigir e apagar: a ' \
-                     'da empresa, a da pessoa ou tudo. É para quando ela quer ver, conferir ou arrumar o que você sabe ou ' \
-                     'lembra. A lista já mostra os dados: não os repita na resposta, só diga em uma ou duas frases o que é ' \
-                     'aquilo e que, se algo estiver errado, é só tocar no lápis (na parte da empresa, o lápis só aparece ' \
-                     'para administrador). Null quando ela pergunta de um dado só, quando já disse o que mudar ou apagar ' \
-                     '(faça na hora) e quando não há nada anotado.' }
+                     'da empresa, a da pessoa ou tudo. É para quando ela quer ver ou arrumar o que você sabe ou lembra. A ' \
+                     'lista já mostra os dados: não os repita, só diga em uma ou duas frases o que é aquilo e que, se algo ' \
+                     'estiver errado, é só tocar no lápis (na parte da empresa, o lápis só aparece para administrador). Null ' \
+                     'quando ela pergunta de um dado só, quando já disse o que mudar ou apagar (faça na hora) e quando não há ' \
+                     'nada anotado: aí diga isso e chame a pessoa para contar, que você anota.' }
     end
   end
 
