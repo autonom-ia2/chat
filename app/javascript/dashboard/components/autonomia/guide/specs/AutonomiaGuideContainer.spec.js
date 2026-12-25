@@ -95,6 +95,7 @@ vi.mock('dashboard/api/autonomiaGuide', () => ({
     recusarAcao: vi.fn(() => Promise.resolve()),
     enviarArquivo: vi.fn(),
     transcrever: vi.fn(),
+    revisao: vi.fn(() => new Promise(() => {})),
     // #861 — sem conversa guardada, a não ser no teste que diz o contrário.
     conversaAtual: vi.fn(() => Promise.resolve({ data: {} })),
     conversa: vi.fn(),
@@ -3466,6 +3467,62 @@ describe('AutonomiaGuideContainer — conversa guardada', () => {
     expect(useAutonomiaGuideStore().messages[1].message.content).toBe(
       'Chegou.'
     );
+  });
+
+  // #4082 — a leitura em lote terminou: a resposta chega sem ninguém perguntar.
+  it('a leitura terminou: espera a resposta do Guia e a mostra uma vez só', async () => {
+    conversaGuardada([
+      turno({ revisao: { id: 3, status: 'rodando' }, resposta: 'Lendo.' }),
+    ]);
+    AutonomiaGuideAPI.resposta.mockResolvedValue({
+      data: { status: 'done', available: true, text: 'É o preço.' },
+    });
+    wrapper = mountGuide();
+    await flushPromises();
+    const cartao = wrapper.findComponent({ name: 'GuideRevisao' });
+
+    cartao.vm.$emit('concluiu', 'fim');
+    await flushPromises();
+    await esperarUmaBusca();
+    await flushPromises();
+    cartao.vm.$emit('concluiu', 'fim');
+    await flushPromises();
+    await esperarUmaBusca();
+
+    expect(AutonomiaGuideAPI.resposta).toHaveBeenCalledTimes(1);
+    expect(AutonomiaGuideAPI.resposta).toHaveBeenCalledWith('fim');
+    expect(
+      useAutonomiaGuideStore().messages.map(m => m.message.content)
+    ).toEqual([expect.any(String), 'Lendo.', 'É o preço.']);
+  });
+
+  it('com uma pergunta em curso, a resposta da leitura espera a vez', async () => {
+    conversaGuardada([
+      turno({ revisao: { id: 3, status: 'rodando' }, resposta: 'Lendo.' }),
+    ]);
+    pedidoAberto();
+    AutonomiaGuideAPI.resposta.mockImplementation(id =>
+      Promise.resolve({
+        data: { status: 'done', available: true, text: `resposta ${id}` },
+      })
+    );
+    wrapper = mountGuide();
+    await flushPromises();
+    await perguntar(wrapper, 'e hoje?');
+    wrapper.findComponent({ name: 'GuideRevisao' }).vm.$emit('concluiu', 'fim');
+    await flushPromises();
+    expect(AutonomiaGuideAPI.resposta).not.toHaveBeenCalledWith('fim');
+
+    await esperarUmaBusca();
+    await flushPromises();
+    await esperarUmaBusca();
+    await flushPromises();
+
+    expect(
+      useAutonomiaGuideStore()
+        .messages.slice(-2)
+        .map(m => m.message.content)
+    ).toEqual(['resposta pedido-1', 'resposta fim']);
   });
 
   it('a ação que esperava confirmação volta com os botões, e confirmar guarda o desfecho', async () => {

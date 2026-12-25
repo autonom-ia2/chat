@@ -32,7 +32,7 @@ RSpec.describe Autonomia::Guide::PaginasSeguintes do
 
     expect(itens(texto).pluck('id')).to eq((1..34).to_a)
     expect(texto).to include('34 no total')
-    expect(texto).not_to include('Para ver o resto')
+    expect(texto).not_to include('O resto começa')
     expect(lidas).to eq([1, 2, 3, 4])
   end
 
@@ -46,7 +46,7 @@ RSpec.describe Autonomia::Guide::PaginasSeguintes do
   it 'sem o total, não diz quantos faltam', :aggregate_failures do
     plataforma_com(300, informa: false)
 
-    expect(ler).to include('NÃO está completa: não conte')
+    expect(ler).to include('NÃO está completa. O resto começa na página')
   end
 
   it 'o id lido numa página seguinte conta como lido' do
@@ -72,7 +72,7 @@ RSpec.describe Autonomia::Guide::PaginasSeguintes do
     texto = ler
 
     expect(itens(texto).size).to eq(60)
-    expect(texto).to include('300 no total', 'páginas 1 a 6', 'NÃO está completa (faltam 240)', 'leia a página 7')
+    expect(texto).to include('300 no total', 'páginas 1 a 6', 'NÃO está completa (faltam 240)', 'começa na página 7')
   end
 
   it 'da página 7 em diante segue juntando, até a última', :aggregate_failures do
@@ -81,7 +81,7 @@ RSpec.describe Autonomia::Guide::PaginasSeguintes do
 
     expect(itens(texto).pluck('id')).to eq((61..100).to_a)
     expect(lidas).to eq([7, 8, 9, 10])
-    expect(texto).not_to include('Para ver o resto')
+    expect(texto).not_to include('O resto começa')
   end
 
   it 'só junta página que cabe inteira', :aggregate_failures do
@@ -90,7 +90,7 @@ RSpec.describe Autonomia::Guide::PaginasSeguintes do
 
     expect(itens(texto).size % 10).to eq(0)
     expect(texto.length).to be <= 6_000
-    expect(texto).to include('Para ver o resto')
+    expect(texto).to include('O resto começa')
   end
 
   it 'a página que falha não perde o que já veio' do

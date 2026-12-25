@@ -61,17 +61,19 @@ RSpec.describe Autonomia::Guide::Revisoes::Vendas do
     lidas.each { |uma| venda('lost', '2026-12-10 10:00', da_conversa: uma) }
     venda('lost', '2026-12-11 10:00')
 
-    expect(chamar(mes.merge('vendas' => 'perdida', 'titulo' => 'Vendas perdidas'))).to include('Achei 2 conversas de 3 vendas; 1 não têm conversa')
+    expect(chamar(mes.merge('vendas' => 'perdida', 'titulo' => 'Vendas perdidas'))).to include('Achei 2 conversas de 3 vendas; 1 sem conversa')
 
     revisao = Autonomia::Guide::Revisao.last
     revisao.update!(status: 'concluida', posicao: 2, lidas: 2, resultados: lidas.map do |uma|
-      { 'categoria' => 'Preço', 'motivo' => 'Achou caro', 'conversa_id' => uma.id, 'numero' => uma.display_id }
+      { 'categoria' => 'Preço', 'motivo' => 'Achou caro', 'conversa_id' => uma.id, 'numero' => uma.display_id, 'trecho' => 'Está caro',
+        'mensagem' => 77, 'disse' => 'cliente' }
     end)
     expect(Autonomia::Guide::Revisoes::Aviso.bloco(account, admin)).to include('PRONTA', 'acao ler')
-    motivos = JSON.parse(chamar({ 'acao' => 'ler' }))['motivos']
+    lido = JSON.parse(chamar({ 'acao' => 'ler' }))
 
-    expect(motivos).to match([a_hash_including('motivo' => 'Preço', 'quantas' => 2)])
-    expect(motivos.first['conversas'].pluck('conversation_id')).to match_array(lidas.map(&:display_id))
+    expect(lido['motivos']).to eq([{ 'motivo' => 'Preço', 'quantas' => 2 }])
+    expect(lido['conversas'].pluck('conversation_id')).to match_array(lidas.map(&:display_id))
+    expect(lido['conversas']).to all(include('trecho' => 'Está caro', 'quem_disse' => 'cliente', 'link' => end_with('?messageId=77')))
     expect(contexto.leu?(lidas.first.display_id, %w[conversation_id])).to be(true)
   end
 
@@ -91,6 +93,15 @@ RSpec.describe Autonomia::Guide::Revisoes::Vendas do
     expect(cliente).to have_received(:create) do |input:, **|
       expect(JSON.parse(input)['vendas']).to match([a_hash_including('funil' => 'Vendas', 'motivo_registrado' => 'Sumiu')])
     end
+  end
+
+  it 'a venda fechada à noite sai com o dia da conta, não o de Londres' do
+    account.update!(reporting_timezone: 'America/Sao_Paulo')
+    uma = conversa
+    venda('lost', '2027-01-01 01:00', da_conversa: uma)
+    vendas = Autonomia::Guide::Revisoes::Selecao.new(account: account, user: admin, params: mes.merge('vendas' => 'perdida')).vendas
+
+    expect(vendas.da(uma)).to match([a_hash_including(fechou_em: '2026-12-31')])
   end
 
   it 'recusa um desfecho que não existe' do

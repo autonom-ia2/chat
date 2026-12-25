@@ -68,7 +68,17 @@ RSpec.describe 'Guia: vê tudo o que a pessoa vê' do
     expect(lidos.pluck('id')).to eq((1..150).to_a)
   end
 
-  it 'a leitura inteira chega ao modelo, sem o corte das ferramentas de atendimento', :aggregate_failures do
+  it 'a leitura inteira chega ao modelo pelo motor da resposta, e a do atendimento segue com o tamanho dela', :aggregate_failures do
+    motor = Autonomia::Agents::Answerer.allocate
+    bound = instance_double(Autonomia::Agents::Tools::Bound, max_saida: Autonomia::Agents::Tools::Native::GuiaLeitura::MAX_SAIDA)
+    allow(motor).to receive_messages(executar_chamada: 'x' * 24_000, registrar_chamada: nil)
+    chamadas = %w[ler_da_conta outra].map { |nome| { 'name' => nome, 'call_id' => nome } }
+    saidas = motor.send(:saidas_das_chamadas, chamadas, {}, { 'ler_da_conta' => bound }, {})
+
+    expect(saidas.map { |saida| saida[:output].length }).to eq([24_000, 8_000])
+  end
+
+  it 'a ferramenta do Guia não passa pelo corte das ferramentas de atendimento', :aggregate_failures do
     ferramenta = Autonomia::Agents::Tools::Bound.new(agent: nil, native: Autonomia::Agents::Tools::Native::GuiaLeitura)
     do_atendimento = Autonomia::Agents::Tools::Bound.new(agent: nil, native: Class.new(Autonomia::Agents::Tools::Native::Base))
 

@@ -149,6 +149,32 @@ describe('GuideRevisao', () => {
     expect(AutonomiaGuideAPI.revisao).toHaveBeenCalledTimes(1);
   });
 
+  // #4082 — a conversa passa a esperar a resposta que o Guia já está escrevendo.
+  it('no fim, diz qual resposta do Guia vem aí', async () => {
+    AutonomiaGuideAPI.revisao.mockResolvedValueOnce({ data: revisao() });
+    AutonomiaGuideAPI.revisao.mockResolvedValue({
+      data: revisao({ status: 'concluida', faltam: 0, conclusao: 'p-fim' }),
+    });
+    const wrapper = montar();
+    await flushPromises();
+    expect(wrapper.emitted('concluiu')).toBeUndefined();
+
+    vi.advanceTimersByTime(3000);
+    await flushPromises();
+    expect(wrapper.emitted('concluiu')).toEqual([['p-fim']]);
+  });
+
+  it('sem período escolhido, o cabeçalho é só o título', async () => {
+    AutonomiaGuideAPI.revisao.mockResolvedValue({
+      data: revisao({ de: null, ate: null }),
+    });
+    const wrapper = montar();
+    await flushPromises();
+
+    expect(wrapper.text()).toContain('Revisão das notas 1 e 2');
+    expect(wrapper.text()).not.toContain('REVISAO.CABECALHO');
+  });
+
   it('abre as conversas de um motivo, com o link de cada uma', async () => {
     AutonomiaGuideAPI.revisao.mockResolvedValue({
       data: revisao({ status: 'concluida', lidas: 214, faltam: 0, categorias }),

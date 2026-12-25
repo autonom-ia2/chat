@@ -29,6 +29,9 @@ class Autonomia::Guide::Revisao < ApplicationRecord
   AVANCO = 'posicao = posicao + 1, lidas = lidas + ?, falhas = falhas + ?, resultados = resultados || ?::jsonb, ' \
            'custo = custo + ?, falhas_seguidas = ?, batimento_em = ?, updated_at = ?'.freeze
 
+  # O que o cartão e o Guia recebem de cada conversa lida.
+  DA_CONVERSA = %w[numero motivo trecho mensagem disse].freeze
+
   belongs_to :account
   belongs_to :user
   belongs_to :turno, class_name: 'Autonomia::Guide::Turno', optional: true
@@ -116,7 +119,8 @@ class Autonomia::Guide::Revisao < ApplicationRecord
   def para_tela(visiveis: nil)
     { 'id' => id, 'status' => status, 'titulo' => titulo, 'de' => selecao['de'], 'ate' => selecao['ate'],
       'total' => total, 'limite' => ate, 'lidas' => lidas, 'falhas' => falhas, 'faltam' => total - posicao,
-      'motivo' => motivo, 'categorias' => categorias(visiveis), 'ocultas' => resultados.size - lidos(visiveis).size }
+      'motivo' => motivo, 'categorias' => categorias(visiveis), 'ocultas' => resultados.size - lidos(visiveis).size,
+      'conclusao' => (::Autonomia::Guide::Revisoes::Conclusao.new(self).pedido_na_tela if turno_id && status == CONCLUIDA) }
   end
 
   # Os motivos agrupados, do mais comum ao menos; acima de `CATEGORIAS`, o resto junto em "outros" (o rótulo é
@@ -131,18 +135,30 @@ class Autonomia::Guide::Revisao < ApplicationRecord
   # Todos os motivos, um grupo para cada categoria.
   def grupos(visiveis = nil)
     lidos(visiveis).group_by { |resultado| resultado['categoria'] }
-                   .map { |nome, itens| { 'nome' => nome, 'conversas' => itens.map { |item| item.slice('numero', 'motivo') } } }
+                   .map { |nome, itens| { 'nome' => nome, 'conversas' => itens.map { |item| item.slice(*DA_CONVERSA) } } }
                    .sort_by { |grupo| [-grupo['conversas'].size, grupo['nome'].to_s] }
   end
 
   # O que o Guia lê para responder com os motivos. `conversation_id` é o número da tela, como em toda leitura dele.
   def para_o_guia(visiveis)
-    motivos = grupos(visiveis).map do |grupo|
-      { 'motivo' => grupo['nome'], 'quantas' => grupo['conversas'].size,
-        'conversas' => grupo['conversas'].map { |lida| { 'conversation_id' => lida['numero'], 'por_que' => lida['motivo'] } } }
-    end
+    motivos = grupos(visiveis)
     { 'revisao' => id, 'titulo' => titulo, 'pedido' => pedido, 'situacao' => status, 'andamento' => resumo, 'selecao' => selecao,
-      'motivos' => motivos }
+      'motivos' => motivos.map { |grupo| { 'motivo' => grupo['nome'], 'quantas' => grupo['conversas'].size } },
+      'conversas' => uma_de_cada(motivos) }
+  end
+
+  # Um motivo de cada vez, do mais comum ao menos: quem lê só a primeira parte vê exemplos de todos.
+  def uma_de_cada(motivos)
+    filas = motivos.map { |grupo| grupo['conversas'].map { |lida| linha_do_guia(grupo['nome'], lida) } }
+    maior = filas.map(&:size).max.to_i
+    (0...maior).flat_map { |vez| filas.filter_map { |fila| fila[vez] } }
+  end
+
+  def linha_do_guia(nome, lida)
+    mensagem = "?messageId=#{lida['mensagem']}" if lida['mensagem']
+    { 'conversation_id' => lida['numero'], 'motivo' => nome, 'por_que' => lida['motivo'], 'trecho' => lida['trecho'],
+      'quem_disse' => lida['disse'],
+      'link' => "/app/accounts/#{account_id}/conversations/#{lida['numero']}#{mensagem}" }.compact
   end
 
   def lidos(visiveis)

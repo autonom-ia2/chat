@@ -21,7 +21,7 @@ RSpec.describe Autonomia::Guide::TextosLongos do
 
       expect(dados(lido).last['content']).to start_with('Linha "1"').and include("só o começo de #{email.length} caracteres")
       expect(dados(lido).first['content']).to eq('oi')
-      expect(lido).to include('repita esta leitura com `item`')
+      expect(lido).to include('mesma leitura com `item`')
     end
 
     it 'pedindo o item e o campo, as partes juntas são o texto inteiro', :aggregate_failures do
@@ -92,7 +92,7 @@ RSpec.describe Autonomia::Guide::TextosLongos do
     lido = Autonomia::Guide::Resumo.new(corpo: { payload: [{ id: 8, content: email }] }.to_json, teto: teto).texto
 
     expect(lido).to include('só o começo')
-    expect(lido).not_to include('repita esta leitura')
+    expect(lido).not_to include('mesma leitura')
   end
 
   it 'lista comprida de valores simples diz quantos ficaram de fora', :aggregate_failures do

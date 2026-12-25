@@ -6,11 +6,16 @@
 # O período são dias de calendário no fuso da conta (`de` e `ate` incluídos). Com `notas`, vale a data da nota de
 # satisfação; com `vendas` (perdida ou ganha), a data em que a venda fechou; sem nenhum dos dois, a data em que a conversa
 # começou. A ordem é da mais nova para a mais antiga.
+#
+# `grupo` (qualquer leitura da conta, `Revisoes::Grupo`) e `conversas` (os números já lidos) separam o que os filtros daqui
+# não separam (#4082). Somam-se aos outros filtros, e com eles o período é opcional.
 class Autonomia::Guide::Revisoes::Selecao
   Recusado = Class.new(StandardError)
 
+  GRUPO = ::Autonomia::Guide::Revisoes::Grupo
   NOTAS = (1..5)
   STATUS = Conversation.statuses.keys.freeze
+  GRUPO_ERRADO = 'grupo precisa ser um objeto JSON com recurso e parametros, como em ler_da_conta.'.freeze
 
   attr_reader :de, :ate
 
@@ -30,7 +35,18 @@ class Autonomia::Guide::Revisoes::Selecao
   def total = ids.size < ::Autonomia::Guide::Revisao::MAX_IDS ? ids.size : escopo.count
 
   # O pedido é de vendas, sem outro filtro, e todas couberam: a conta das que não têm conversa fecha com a do funil.
-  def so_vendas? = vendas.present? && selecao.keys.size == 3 && total == ids.size
+  def so_vendas? = vendas.present? && selecao.except('de', 'ate').size == 1 && total == ids.size
+
+  # O grupo tinha mais conversas do que deu para juntar?
+  def incompleta? = grupo&.incompleto? == true
+
+  def periodo
+    dias = [de, ate].map { |dia| dia&.strftime('%d/%m/%Y') }
+    return 'sem período' if dias.none?
+    return dias.join(' a ') if dias.all?
+
+    de ? "desde #{dias.first}" : "até #{dias.last}"
+  end
 
   # As vendas do pedido, ou nil quando ele não fala de venda.
   def vendas
@@ -41,8 +57,9 @@ class Autonomia::Guide::Revisoes::Selecao
 
   # O filtro como ficou, para o cartão, o registro e a IA saberem como as conversas foram escolhidas.
   def selecao
-    { 'de' => de.iso8601, 'ate' => ate.iso8601, 'notas' => notas.presence, 'vendas' => desfecho, 'etiqueta' => etiqueta,
-      'caixa_id' => caixa_id, 'agente_id' => agente_id, 'status' => status }.compact
+    { 'de' => de&.iso8601, 'ate' => ate&.iso8601, 'notas' => notas.presence, 'vendas' => desfecho, 'etiqueta' => etiqueta,
+      'caixa_id' => caixa_id, 'agente_id' => agente_id, 'status' => status, 'grupo' => pedido_do_grupo,
+      'conversas_escolhidas' => numeros.size.nonzero? }.compact
   end
 
   private
@@ -51,14 +68,33 @@ class Autonomia::Guide::Revisoes::Selecao
     escopo = Conversations::PermissionFilterService.new(@account.conversations, @user, @account, for_reading: true).perform
     escopo = do_periodo(escopo)
     escopo = escopo.tagged_with(etiqueta) if etiqueta
-    escopo = escopo.where(inbox_id: caixa_id) if caixa_id
-    escopo = escopo.where(assignee_id: agente_id) if agente_id
-    escopo = escopo.where(status: status) if status
-    escopo
+    escopo = escopo.where(id: grupo.conversas) if grupo
+    escopo.where({ inbox_id: caixa_id, assignee_id: agente_id, status: status, display_id: numeros.presence }.compact)
+  rescue GRUPO::Recusado => e
+    raise Recusado, e.message
   end
 
+  def grupo
+    @grupo ||= pedido_do_grupo && GRUPO.new(account: @account, user: @user, pedido: pedido_do_grupo)
+  end
+
+  # Vem da IA como texto JSON, e da revisão guardada já como objeto.
+  def pedido_do_grupo
+    return @pedido_do_grupo if defined?(@pedido_do_grupo)
+
+    bruto = @params['grupo'].presence
+    lido = bruto.is_a?(String) ? JSON.parse(bruto) : bruto
+    raise Recusado, GRUPO_ERRADO unless lido.nil? || (lido.is_a?(Hash) && lido['recurso'].present?)
+
+    @pedido_do_grupo = lido
+  rescue JSON::ParserError
+    raise Recusado, GRUPO_ERRADO
+  end
+
+  def numeros = @numeros ||= Array(@params['conversas']).map(&:to_i).select(&:positive?).uniq
+
   def do_periodo(escopo)
-    return escopo.where(created_at: inicio...fim) if notas.empty? && vendas.nil?
+    return (de || ate ? escopo.where(created_at: inicio...fim) : escopo) if notas.empty? && vendas.nil?
 
     escopo = com_nota(escopo) if notas.any?
     vendas ? escopo.where(id: vendas.conversas) : escopo
@@ -70,16 +106,22 @@ class Autonomia::Guide::Revisoes::Selecao
   end
 
   def ler_datas
-    @de = Date.iso8601(@params['de'].to_s)
-    @ate = Date.iso8601(@params['ate'].to_s)
-    raise Recusado, 'ate não pode vir antes de de.' if @ate < @de
+    @de = dia('de')
+    @ate = dia('ate')
+    raise Recusado, 'ate não pode vir antes de de.' if @de && @ate && @ate < @de
   rescue Date::Error
     raise Recusado, 'de e ate precisam ser datas no formato AAAA-MM-DD.'
   end
 
+  # Sem conversas já separadas, o período diz quais são. `conversas_escolhidas` é como elas ficam no filtro guardado.
+  def dia(nome)
+    valor = @params[nome].to_s.strip
+    Date.iso8601(valor) unless valor.empty? && @params.values_at('grupo', 'conversas', 'conversas_escolhidas').any?(&:present?)
+  end
+
   def fuso = Filters::DateFilterHelper.fuso_da_conta(@account)
-  def inicio = de.in_time_zone(fuso)
-  def fim = ate.next_day.in_time_zone(fuso)
+  def inicio = de&.in_time_zone(fuso)
+  def fim = ate&.next_day&.in_time_zone(fuso)
 
   def notas
     @notas ||= Array(@params['notas']).map(&:to_i).select { |nota| NOTAS.cover?(nota) }.uniq.sort

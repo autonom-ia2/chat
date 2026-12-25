@@ -183,6 +183,29 @@ describe('autonomiaGuide store — conversa guardada', () => {
     expect(store.messages[1].pedidoId).toBe('p1');
   });
 
+  // #4082 — a leitura em lote terminou e o Guia respondeu sozinho.
+  it('a resposta que ninguém perguntou entra sem balão vazio, e espera se ainda não veio', () => {
+    const semPergunta = extra =>
+      turno({ pedido_id: 'fim', pergunta: '', ...extra });
+    const textos = () => store.messages.map(m => m.message.content);
+
+    store.hidratar(
+      { id: 9, turnos: [turno(), semPergunta({ resposta: 'É o preço.' })] },
+      avisos
+    );
+    expect(textos()).toEqual(['quantos funis?', 'São 3.', 'É o preço.']);
+
+    const pendente = store.hidratar(
+      {
+        id: 9,
+        turnos: [turno(), semPergunta({ status: 'pending', resposta: null })],
+      },
+      avisos
+    );
+    expect(pendente).toBe('fim');
+    expect(textos()).toEqual(['quantos funis?', 'São 3.']);
+  });
+
   it('retida e falha mostram o aviso da tela, e a pendente volta para buscar', () => {
     const pendente = store.hidratar(
       {

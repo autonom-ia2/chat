@@ -52,7 +52,7 @@ RSpec.describe Autonomia::Agents::Answerer do
   # Uma ferramenta nativa no catálogo do agente, sem a página de agendamento de verdade: o que se testa é o
   # portão, não a agenda. `execute` faz o que a nativa faria: devolve o texto e, numa recusa, registra.
   def nativa(slug, async: false, &execucao)
-    bound = instance_double(Autonomia::Agents::Tools::Bound, slug: slug, async?: async, disparar: nil,
+    bound = instance_double(Autonomia::Agents::Tools::Bound, slug: slug, async?: async, disparar: nil, max_saida: 8_000,
                                                              consulta_em_andamento?: false, situacao_da_pronta: nil,
                                                              openai_schema: { type: 'function', name: slug, parameters: {} })
     allow(bound).to receive(:execute, &execucao)

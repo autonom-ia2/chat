@@ -80,8 +80,20 @@ RSpec.describe Autonomia::Guide::TotalDaLeitura do
     corpo = { meta: { count: 15, has_more: true }, payload: [{ id: 1, name: 'Ana' }] }.to_json
     texto = Autonomia::Guide::Resumo.new(corpo: corpo).texto
 
-    expect(texto).to include('existem mais', 'NÃO afirme um total')
+    expect(texto).to include('existem mais', 'não informou o total')
     expect(texto).not_to include('15 no total')
+  end
+
+  it 'a última parte de uma página não é a última página, e o Guia ouve isso', :aggregate_failures do
+    pessoas = Array.new(20) { |n| { id: n, about: 'x' * 400 } }
+    ler = lambda do |meta|
+      Autonomia::Guide::Resumo.new(corpo: { meta: meta, payload: pessoas }.to_json, campos: %w[id about], teto: 3_000,
+                                   trecho: { item: nil, parte: '99' }).texto
+    end
+
+    expect(ler.call({ has_more: true })).to include('a última', 'Existem outras páginas')
+    expect(ler.call({ count: 60 })).to include('Existem outras páginas')
+    expect(ler.call({ count: 20 })).not_to include('Existem outras páginas')
   end
 
   it 'com "tem mais" e o total informado, vale o total' do

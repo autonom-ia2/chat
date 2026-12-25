@@ -14,8 +14,8 @@ class Autonomia::Guide::TextosLongos
   PARTE = 4_400
   DOIS_CARACTERES = "\"\\\n\r\t".freeze
 
-  NOTA = ' [NOTA INTERNA, não repita: há texto que não veio inteiro, marcado "só o começo". Para ler inteiro, repita esta ' \
-         'leitura com `item` (o id) e `campos` (só o campo do texto). Se responder antes de ler tudo, diga à pessoa até onde leu.]'.freeze
+  NOTA = ' [NOTA INTERNA, não repita: há texto que não veio inteiro, marcado "só o começo". O texto inteiro vem nesta ' \
+         'mesma leitura com `item` (o id) e `campos` (só o campo do texto).]'.freeze
 
   # `reler`: a resposta é de uma leitura, que dá para repetir. A de uma ação também passa por aqui, e "repita" ali faria a
   # ação de novo: ela leva só a marca, sem o aviso.
@@ -71,7 +71,7 @@ class Autonomia::Guide::TextosLongos
     return pedaco unless @reler
 
     "#{pedaco} [NOTA INTERNA, não repita: o texto inteiro tem #{texto.lines.size} linhas, contando " \
-      'título e cabeçalho. Para ler o resto, repita a leitura com a `parte` seguinte. Se responder antes de ler tudo, diga até onde leu.]'
+      'título e cabeçalho. O resto vem na `parte` seguinte.]'
   end
 
   # Espaço da nota e da marca da parte em `puro`, com folga para os números.
