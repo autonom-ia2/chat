@@ -121,6 +121,7 @@ en:
       not_sure: 'I could not tell whether this was done. Take a look before asking again.'
       in_progress: 'This is already being done. Wait a moment.'
       corrigida: 'This changed. The one that counts is on the new card, in your chat with the Guide.'
+      ja_foi: 'There was no time to change it: you had already confirmed the first one.'
       file:
         required: 'Choose a file to attach.'
         invalid_type: 'I cannot open "%{nome}". Send a photo, a PDF, Word or Excel.'

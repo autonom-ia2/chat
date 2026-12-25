@@ -901,10 +901,36 @@ describe('AutonomiaGuideContainer', () => {
         expect(cartoes()[0].text()).not.toContain(
           'AUTONOMIA_GUIDE.ACTION.CANCELLED'
         );
-        // Se ela quiser mesmo as duas, ainda dá.
+        // O botão diz o que faz: ela não toca achando que muda a hora.
+        expect(cartoes()[0].text()).toContain(
+          'AUTONOMIA_GUIDE.ACTION.BOTH_NO_UNDO'
+        );
         expect(
-          findByLabel(wrapper, 'AUTONOMIA_GUIDE.ACTION.CONFIRM')
+          findByLabel(wrapper, 'AUTONOMIA_GUIDE.ACTION.CONFIRM_BOTH')
         ).toBeTruthy();
+      });
+
+      it('parada e ainda falta algo: diz por que parou, sem pergunta nem botão', async () => {
+        useAutonomiaGuideStore().addAssistantMessage({
+          content: 'Confira.',
+          acao: {
+            ...CAMPANHA,
+            descricao: {
+              frase: 'Mandar amanhã às 15h.',
+              conserto: { falta: 'Falta o número.', rotulo: 'Escolher' },
+            },
+            ja_foi: true,
+          },
+          pedidoId: 'p3',
+        });
+        wrapper = mountGuide();
+        await flushPromises();
+
+        expect(cartoes()[0].text()).toContain(
+          'AUTONOMIA_GUIDE.ACTION.ALREADY_SENT'
+        );
+        expect(cartoes()[0].text()).not.toContain('Falta o número.');
+        expect(cartoes()[0].findAll('button')).toHaveLength(0);
       });
     });
   });

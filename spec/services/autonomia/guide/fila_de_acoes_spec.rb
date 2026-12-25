@@ -357,6 +357,8 @@ RSpec.describe Autonomia::Guide::FilaDeAcoes do
         acao = Autonomia::Guide::Turno.concluir(turno.pedido_id, { text: 'Confira.', available: true, acao: contexto_de_agora.proposta }, {})
 
         expect(acao).to include('ja_foi' => true)
+        # "Mudei para as 15h" deixaria a pessoa achando que falta tocar.
+        expect(turno.reload.resposta).to eq(I18n.t('autonomia.guide.ja_foi'))
         expect(acao).not_to have_key('no_lugar_de')
         expect(saidas).to eq(['Natal'])
       end
@@ -374,6 +376,18 @@ RSpec.describe Autonomia::Guide::FilaDeAcoes do
         # A próxima já está na tela, na fila dela.
         expect(frases(acao)).to eq(['Natal às 15h'])
         expect(cartoes).to eq(['Natal às 10h', 'Apagar a caixa', 'Natal às 15h'])
+      end
+
+      it 'a próxima que voltou sozinha e igual já tem cartão: fica a resposta, sem outro', :aggregate_failures do
+        passar_a_hora(antiga)
+        recusar(antiga)
+        contexto_de_agora.propor(nome: 'DELETE inboxes/:id', dados: { caminho: { id: 1 }, corpo: {} }, descricao: { frase: 'Tirar a caixa' })
+        nova, acao = responder_de_novo
+
+        expect(acao).to eq({})
+        expect(nova.reload).to have_attributes(status: 'done', acao: nil)
+        expect(antiga.reload).not_to be_corrigida
+        expect(cartoes).to eq(['Natal às 10h', 'Apagar a caixa'])
       end
 
       it 'a que passou para o turno da pergunta sai uma vez, venha o toque de que aba vier', :aggregate_failures do
