@@ -50,14 +50,14 @@ class Autonomia::Guide::CartaoDaCampanha
   def linhas
     return rotuladas(cabecalho) if !@lida.envia? || falta_o_publico?
 
-    rotuladas(cabecalho.merge(quando: (@lida.quando unless frase), assina: @lida.assina, **assuntos))
+    rotuladas(cabecalho.merge(quando: (@lida.quando unless frase), assina: @lida.assina))
   end
 
-  # A mensagem vem separada, como o cliente a recebe. Com duas versões, as duas e quem recebe qual.
+  # A mensagem vem separada, como o cliente a recebe, com o assunto do e-mail na frente. Com duas versões, as duas e quem recebe qual.
   def mensagem
     return if !@lida.envia? || falta_o_publico?
 
-    [("\n#{@lida.divisao}" if duas_versoes?), *textos].compact_blank.join("\n").presence
+    [("\n#{@lida.divisao}" if duas_versoes?), *com_titulo(assuntos.compact_blank), *textos].compact_blank.join("\n").presence
   end
 
   # Os campos do pedido que as linhas já contam; o resto continua aparecendo como em qualquer ação.
@@ -145,7 +145,7 @@ class Autonomia::Guide::CartaoDaCampanha
   end
 
   # Para o cartão destacar o que o cliente recebe; o texto inteiro continua no detalhe (`mensagem`).
-  def mensagens_na_tela = mensagens.map { |titulo, conteudo| { titulo: rotulo(titulo), texto: conteudo } }
+  def mensagens_na_tela = assuntos.compact_blank.merge(mensagens).map { |titulo, conteudo| { titulo: rotulo(titulo), texto: conteudo } }
 
   def com_titulo(itens) = itens.map { |titulo, conteudo| "\n#{rotulo(titulo)}:\n#{conteudo}" }
 

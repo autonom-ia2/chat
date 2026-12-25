@@ -7,7 +7,7 @@ const mensagens = [
   { titulo: 'Versão 2', texto: 'Olá!' },
 ];
 const detalhe =
-  'Canal: Vendas (SMS)\n\nVersão 1:\nOi, [Nome]!\nTudo bem?\n\nVersão 2:\nOlá!';
+  'Canal: Vendas (SMS)\n\nMetade recebe cada uma.\n\nVersão 1:\nOi, [Nome]!\nTudo bem?\n\nVersão 2:\nOlá!';
 
 describe('GuideDetalhe', () => {
   it('separa cada mensagem do cliente, sem repetir nem perder texto', () => {
@@ -16,6 +16,7 @@ describe('GuideDetalhe', () => {
     expect(wrapper.findAll('p').map(p => p.element.textContent.trim())).toEqual(
       [
         'Canal: Vendas (SMS)',
+        'Metade recebe cada uma.',
         'Versão 1:',
         'Oi, [Nome]!\nTudo bem?',
         'Versão 2:',

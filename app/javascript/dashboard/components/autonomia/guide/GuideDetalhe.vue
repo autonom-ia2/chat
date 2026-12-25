@@ -11,18 +11,21 @@ const props = defineProps({
 const partes = computed(() => {
   const { detalhe, mensagens = [] } = props.descricao;
   const fim = mensagens.map(m => `\n${m.titulo}:\n${m.texto}`).join('\n');
-  if (!fim || !detalhe.endsWith(fim)) return { resumo: detalhe, mensagens: [] };
-  return {
-    resumo: detalhe.slice(0, detalhe.length - fim.length).trimEnd(),
-    mensagens,
-  };
+  if (!fim || !detalhe.endsWith(fim))
+    return { resumo: [detalhe], mensagens: [] };
+  const antes = detalhe.slice(0, detalhe.length - fim.length).trim();
+  return { resumo: antes ? antes.split('\n\n') : [], mensagens };
 });
 </script>
 
 <template>
   <div class="flex flex-col gap-4 text-sm break-words text-n-slate-11">
-    <p v-if="partes.resumo" class="mb-0 text-sm whitespace-pre-line">
-      {{ partes.resumo }}
+    <p
+      v-for="bloco in partes.resumo"
+      :key="bloco"
+      class="mb-0 text-sm whitespace-pre-line"
+    >
+      {{ bloco }}
     </p>
     <div
       v-for="mensagem in partes.mensagens"

@@ -443,12 +443,15 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
       expect(texto[:detalhe]).to eq(<<~TEXTO.chomp)
         Campanha: Boletim
         Canal: E-mail (sender@example.org)
-        Assunto: Novidades para [#{rotulo('cliente.nome')}]
+
+        Assunto:
+        Novidades para [#{rotulo('cliente.nome')}]
 
         Começo do e-mail:
         Oi [#{rotulo('cliente.primeiro_nome')}]!
         Frete grátis até sexta.
       TEXTO
+      expect(texto[:mensagens].pluck(:titulo)).to eq(['Assunto', 'Começo do e-mail'])
     end
 
     it 'e-mail agendado diz o dia e que dá para cancelar', :aggregate_failures do
