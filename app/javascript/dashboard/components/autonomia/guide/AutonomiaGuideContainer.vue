@@ -1157,7 +1157,8 @@ const classeDoPainel = computed(() =>
                      conversa baixa (celular deitado), cobriria os botões: aí rola. Um pouco
                      mais alta, fica só a frase, e o título rola. Se falta algo, o topo é
                      mais alto e cobriria o que falta: rola antes. Na hora que passou, os dois
-                     botões curtos dividem a linha e abrem lugar para a frase.
+                     botões curtos dividem a linha e abrem lugar para a frase. Na fila, em tela
+                     estreita, o título quebra em duas linhas: o topo sobe mais uma.
                      Com o teclado aberto, o que falta toma o lugar dele. -->
                 <div
                   v-if="!(soOEssencial(item) && item.acao.descricao.conserto)"
@@ -1178,6 +1179,8 @@ const classeDoPainel = computed(() =>
                                 : item.acao.descricao.conserto
                                   ? '[@container(min-height:340px)]:sticky [@container(min-height:340px)]:-top-4'
                                   : '[@container(min-height:276px)]:sticky [@container(min-height:276px)_and_(max-height:339.98px)]:-top-[3.25rem] [@container(min-height:340px)]:-top-4',
+                            item.acao.fila &&
+                              '[@container(max-width:339.98px)_and_(max-height:339.98px)]:!-top-[4.5rem]',
                           ]
                         : 'mb-2'
                   "
