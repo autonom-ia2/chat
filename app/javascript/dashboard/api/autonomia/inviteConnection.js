@@ -20,11 +20,13 @@ class AutonomiaInviteConnectionAPI extends ApiClient {
   }
 
   // `onlyIfOut`: a tela não conseguia ver o estado. O servidor não desfaz o login da caixa (#3390).
+  // `startOver`, junto dele: religar não bastou; se a caixa continua fora, o login que houver é descartado (#4253).
   // `otherNumber`, `sameNumber` e `cancelOtherNumber`: como em WahaInboxAPI#reconnect (#3419).
   reconnect(
     inboxId,
     {
       onlyIfOut = false,
+      startOver = false,
       otherNumber = false,
       sameNumber = false,
       cancelOtherNumber = false,
@@ -32,6 +34,7 @@ class AutonomiaInviteConnectionAPI extends ApiClient {
   ) {
     const corpo = {
       ...(onlyIfOut && { only_if_out: true }),
+      ...(startOver && { start_over: true }),
       ...(otherNumber && { other_number: true }),
       ...(sameNumber && { same_number: true }),
       ...(cancelOtherNumber && { cancel_other_number: true }),

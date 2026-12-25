@@ -43,7 +43,7 @@ const { conexao, tela, comum, semCodigo, insistiu, tentarCodigo, terminando } =
     props,
     computed(() => modo.value !== 'qr')
   );
-const { pairingCode: codigo, qrDataUrl } = conexao;
+const { pairingCode: codigo, qrDataUrl, canUseCode } = conexao;
 
 watch(
   tela,
@@ -56,6 +56,14 @@ watch(
       modo.value === 'qr'
     )
       modo.value = 'codigo';
+  },
+  { immediate: true }
+);
+// O código só serve para o número da caixa: ligando com outro, o QR Code.
+watch(
+  canUseCode,
+  pode => {
+    if (!pode) modo.value = 'qr';
   },
   { immediate: true }
 );
@@ -245,16 +253,16 @@ const CODIGO =
             : daJornada('BLOQUEADO.TITULO')
         }}
       </h3>
-      <p class="mb-0 mt-2 text-base text-n-slate-11">
-        <template v-if="cena === 'preso'">{{ texto('PRESO_TEXTO') }}</template>
-        <template v-else>
-          {{ bloqueadoAte }} {{ daJornada('BLOQUEADO.TEXTO') }}
-        </template>
+      <p
+        v-if="cena === 'bloqueado'"
+        class="mb-0 mt-2 text-base text-n-slate-11"
+      >
+        {{ bloqueadoAte || texto('BLOQUEADO_SEM_PRAZO') }}
       </p>
       <Button
         lg
         class="mt-4 w-full"
-        :label="texto('ABRIR_CONEXAO')"
+        :label="texto('VER_O_QUE_FAZER')"
         @click="abrirConexao"
       />
     </template>
@@ -283,6 +291,7 @@ const CODIGO =
       />
       <PedirAoSuporte
         v-if="parou === 'DEMORANDO'"
+        class="-mb-2"
         motivo="NAO_CONECTA"
         :caixa="inbox"
         :rotulo="daJornada('NOSSO_LADO.SUPORTE')"
@@ -301,12 +310,14 @@ const CODIGO =
       />
       <PedirAoSuporte
         v-if="insistiu"
+        class="-mb-2"
         motivo="NAO_CONECTA"
         :caixa="inbox"
         :rotulo="daJornada('NOSSO_LADO.SUPORTE')"
       />
       <LinkDaCena
         v-else
+        class="-mb-2"
         :rotulo="texto('EM_OUTRO_CELULAR')"
         @click="modo = 'qr'"
       />
@@ -329,7 +340,7 @@ const CODIGO =
       />
       <LinkDaCena
         class="-mb-2"
-        :rotulo="daJornada(noCelular ? 'VOLTAR_AO_CODIGO' : 'VOLTAR_AO_QR')"
+        :rotulo="noCelular ? daJornada('VOLTAR_AO_CODIGO') : texto('VER_QR')"
         @click="modo = noCelular ? 'codigo' : 'qr'"
       />
     </template>
@@ -361,7 +372,7 @@ const CODIGO =
         </div>
         <PassosDoCartao :passos="passos('PASSO_QR', 3)" />
         <LinkDaCena
-          v-if="temNumero && !semCodigo"
+          v-if="canUseCode && !semCodigo"
           class="-mb-2"
           :rotulo="
             daJornada(noCelular ? 'VOLTAR_AO_CODIGO' : 'QR.NAO_CONSEGUI')
@@ -424,10 +435,7 @@ const CODIGO =
               :rotulo="daJornada('CODIGO.NAO_CHEGOU')"
               @click="modo = 'aviso'"
             />
-            <LinkDaCena
-              :rotulo="daJornada('VOLTAR_AO_QR')"
-              @click="modo = 'qr'"
-            />
+            <LinkDaCena :rotulo="texto('VER_QR')" @click="modo = 'qr'" />
           </div>
         </template>
       </template>
