@@ -1886,7 +1886,7 @@
 # entender "posso saber mais sobre isso?" (Autonomia::Agents::DeOndeVeio). A Lia e quem é próximo do dono ficam fora.
 # #4010: e, nos 7 dias depois do privado, a quem comentou num post ou anúncio cuidado, a mensagem do dono para quem comenta.
 # Desligada: o pedido ao modelo fica o de antes. Sem tela. Rollback: desligar a flag na conta.
-# Conta nova nasce com ela desde a migration 20261225100000 (decisão do Rodrigo, 25/12/2026).
+# Conta nova nasce com ela desde a migration 20261225095925 (decisão do Rodrigo, 25/12/2026).
 # Só da plataforma, como a eco_do_whatsapp_sem_autor (`hidden` e `chatwoot_internal`): liga e desliga por SQL, no bit.
 # Posição 27 da feature_flags_ext_3 (1 << 26 = 67108864), depois da agente_sabe_quem_fala.
 - name: agente_sabe_de_onde_veio

@@ -1,5 +1,5 @@
 require 'rails_helper'
-require Rails.root.join('db/migrate/20261225100000_conta_nova_nasce_sabendo_de_onde_a_pessoa_veio.rb')
+require Rails.root.join('db/migrate/20261225095925_conta_nova_nasce_sabendo_de_onde_a_pessoa_veio.rb')
 
 # #4010 e #4012: conta nova nasce com o agente que sabe de que anúncio ou post a pessoa veio (liberado para todas em
 # 25/12/2026). Só o padrão das contas novas (ACCOUNT_LEVEL_FEATURE_DEFAULTS) muda. A conta nova é criada pelo cadastro
