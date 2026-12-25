@@ -31,8 +31,8 @@ class Autonomia::Agents::Tools::Native::GuiaExecucao < Autonomia::Agents::Tools:
     def description
       'Faz uma mudança na conta agora (criar, alterar, apagar), com a permissão de quem pediu. A pessoa desfaz com um toque ' \
         'por 5 dias. Alcança tudo o que a tela faz, inclusive vigiar a conta e avisar a pessoa ("me avisa se…" é POST ' \
-        'autonomia/vigias). Devolve o registro como ficou, com o id: campo que não voltou não foi gravado. O que não tem volta, ' \
-        'ela recusa e aponta para propor_acao.'
+        'autonomia/vigias). Devolve o que a plataforma respondeu, com o id quando há, e avisa se um campo pode ter sido ' \
+        'descartado. O que não tem volta, ela recusa e aponta para propor_acao.'
     end
 
     def params
