@@ -70,6 +70,18 @@ RSpec.describe 'CRM AI usage API', type: :request do
     expect(response.body).not_to include('response')
   end
 
+  it 'exports the days asked for, with the time of the account' do
+    account, admin = create_account_and_user
+    travel_to(Time.zone.parse('2026-06-28T12:00:00Z')) do
+      create(:crm_ai_usage_event, account: account, cost_estimate: 0.02, created_at: Time.zone.parse('2026-06-28T03:01:00Z'))
+      create(:crm_ai_usage_event, account: account, cost_estimate: 0.01, created_at: Time.zone.parse('2026-06-28T02:59:00Z'))
+
+      get "/api/v1/accounts/#{account.id}/crm/ai_usage/export", params: { export_format: 'csv', last_days: 1 }, headers: auth_headers(admin)
+    end
+
+    expect(CSV.parse(response.body, headers: true).pluck('Quando')).to eq(['2026-06-28T00:01:00-03:00'])
+  end
+
   it 'says in the CSV which uses are on us, without their cost' do
     account, admin = create_account_and_user
     create(:crm_ai_usage_event, account: account, feature: 'guia', chave: 'plataforma', cost_estimate: 9.87)

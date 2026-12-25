@@ -225,6 +225,7 @@
       "HINT": "You don't pay for this."
     },
     "TABLE_NOTICE": "We only show usage. Conversation content never appears here.",
+    "LESS_THAN": "less than {value}",
     "RATE_UNAVAILABLE": "BRL exchange rate is unavailable right now; showing values in USD.",
     "RESOURCE_FALLBACK": "Other",
     "IA_VS_HUMANO": {

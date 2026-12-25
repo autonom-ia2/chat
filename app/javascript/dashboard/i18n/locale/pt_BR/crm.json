@@ -225,6 +225,7 @@
       "HINT": "Você não paga por isso."
     },
     "TABLE_NOTICE": "Mostramos só o uso. O conteúdo das conversas nunca aparece aqui.",
+    "LESS_THAN": "menos de {value}",
     "RATE_UNAVAILABLE": "A cotação em BRL está indisponível agora; mostrando valores em USD.",
     "RESOURCE_FALLBACK": "Outros",
     "IA_VS_HUMANO": {

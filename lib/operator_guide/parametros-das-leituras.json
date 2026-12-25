@@ -1303,6 +1303,7 @@
     "controller": "api/v1/accounts/crm/ai_usage#index",
     "parametros": [
       "group_by",
+      "last_days",
       "page",
       "pipeline_id",
       "since",
@@ -1314,6 +1315,7 @@
     "parametros": [
       "export_format",
       "group_by",
+      "last_days",
       "page",
       "pipeline_id",
       "since",

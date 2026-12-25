@@ -50,7 +50,7 @@ class Crm::Reports::AiUsage < Crm::Reports::BaseReport
   def perform
     {
       account: { id: account.id, name: account.name },
-      period: { since: since.iso8601, until: until_time.iso8601, group_by: group_by },
+      period: { since: since.iso8601, until: until_time.iso8601, group_by: group_by, timezone: zone.tzinfo.name },
       com_valores: @com_valores,
       exchange_rate: (exchange_rate_payload if @com_valores),
       totals: totals_payload,
@@ -68,7 +68,16 @@ class Crm::Reports::AiUsage < Crm::Reports::BaseReport
   # restaura a janela completa. Esconde a telemetria pré-fix de custo/cache que poluía as médias. O marco é da
   # instalação: lido no relógio do servidor, não no fuso da conta (#1876).
   def since
-    [super, parse_time(ENV['CRM_AI_USAGE_BASELINE_AT'].presence, in_zone: Time.zone)].compact.max
+    [first_day || super, parse_time(ENV['CRM_AI_USAGE_BASELINE_AT'].presence, in_zone: Time.zone)].compact.max
+  end
+
+  # `last_days` conta os dias inteiros da conta, com o de hoje: 1 é hoje, 7 é hoje e os seis de antes. Assim a tela não
+  # precisa saber o fuso, e o mesmo dia tem o mesmo gasto na semana e no mês.
+  def first_day
+    days = params[:last_days].to_i
+    return unless days.positive?
+
+    @first_day ||= now.beginning_of_day - ([days, MAX_RANGE_DAYS].min - 1).days
   end
 
   def usage_scope
@@ -156,7 +165,7 @@ class Crm::Reports::AiUsage < Crm::Reports::BaseReport
   def history_row(event)
     {
       id: event.id,
-      created_at: event.created_at.iso8601,
+      created_at: event.created_at.in_time_zone(zone).iso8601,
       resource: self.class.resource_for_feature(event.feature),
       account: { id: account.id, name: account.name },
       input_tokens: event.input_tokens,
@@ -176,8 +185,10 @@ class Crm::Reports::AiUsage < Crm::Reports::BaseReport
     @page ||= [params[:page].to_i, 1].max
   end
 
+  # O dia e a hora são os da conta. `created_at` fica em UTC sem fuso; o corte devolve o instante em que o dia dela começa.
   def bucket_expression
-    Arel.sql("date_trunc('#{group_by}', crm_ai_usage_events.created_at)")
+    local_zone = Crm::AiUsageEvent.connection.quote(zone.tzinfo.name)
+    Arel.sql("date_trunc('#{group_by}', crm_ai_usage_events.created_at AT TIME ZONE 'UTC', #{local_zone})")
   end
 
   def bucket_timestamp(bucket)

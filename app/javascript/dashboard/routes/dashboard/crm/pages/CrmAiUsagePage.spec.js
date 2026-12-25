@@ -46,9 +46,10 @@ const makePayload = (overrides = {}) => ({
   account: { id: 85, name: 'Autonom.ia' },
   com_valores: true,
   period: {
-    since: '2026-06-21T12:00:00Z',
-    until: '2026-06-28T12:00:00Z',
+    since: '2026-06-22T00:00:00-03:00',
+    until: '2026-06-28T09:00:00-03:00',
     group_by: 'day',
+    timezone: 'America/Sao_Paulo',
   },
   exchange_rate: {
     pair: 'USD-BRL',
@@ -85,8 +86,8 @@ const makePayload = (overrides = {}) => ({
     },
   ],
   time_series: [
-    { timestamp: '2026-06-27T00:00:00Z', cost_usd: 10, cost_brl: 55 },
-    { timestamp: '2026-06-28T00:00:00Z', cost_usd: 12.445455, cost_brl: 68.45 },
+    { timestamp: '2026-06-27T03:00:00Z', cost_usd: 10, cost_brl: 55 },
+    { timestamp: '2026-06-28T03:00:00Z', cost_usd: 12.445455, cost_brl: 68.45 },
   ],
   history: {
     page: 1,
@@ -363,6 +364,73 @@ describe('CrmAiUsagePage', () => {
     expect(wrapper.find('[data-por-nossa-conta]').exists()).toBe(false);
   });
 
+  // #4231: o dia é o da conta, qualquer que seja o relógio do computador.
+  it('puts each use in the day of the account, also the ones that come live', async () => {
+    const wrapper = await mountPage();
+    const grafico = () => wrapper.findComponent({ name: 'BarChart' });
+    const aoVivo = async (id, quando) => {
+      emitterHandlers[BUS_EVENTS.CRM_AI_USAGE_CREATED]({
+        id,
+        resource: 'Resumos',
+        created_at: quando,
+        total_tokens: 90,
+        cost_usd: 1,
+      });
+      await wrapper.vm.$nextTick();
+    };
+    expect(CrmAiUsageAPI.get).toHaveBeenCalledWith({
+      last_days: 7,
+      group_by: 'day',
+    });
+    expect(grafico().text()).toBe('27,28');
+
+    // 23:59 do dia 27 e 00:01 do dia 28, em Brasília.
+    await aoVivo(8, '2026-06-28T02:59:00Z');
+    await aoVivo(9, '2026-06-28T03:01:00Z');
+    expect(grafico().text()).toBe('27,28');
+    expect(grafico().props('data').series[0].data).toEqual([60.5, 73.95]);
+    expect(wrapper.findAll('tbody tr')[1].text()).toContain('06/27');
+    // Antes do primeiro dia da semana, não entra.
+    await aoVivo(10, '2026-06-22T02:59:00Z');
+    expect(grafico().text()).toBe('27,28');
+  });
+
+  it('follows an account in another time zone', async () => {
+    const base = makePayload();
+    const wrapper = await mountPage({
+      ...base,
+      period: { ...base.period, timezone: 'Asia/Tokyo' },
+      time_series: [
+        { timestamp: '2026-06-27T15:00:00Z', cost_usd: 10, cost_brl: 55 },
+      ],
+    });
+
+    expect(wrapper.get('[data-test-id="bar-chart"]').text()).toBe('28');
+    // 11:00 em UTC são 20:00 em Tóquio.
+    expect(wrapper.get('tbody tr').text()).toContain('8:00');
+  });
+
+  it('never shows a paid use as free', async () => {
+    const base = makePayload();
+    const [linha] = base.history.rows;
+    const custo = async valores => {
+      const wrapper = await mountPage({
+        ...base,
+        history: { ...base.history, rows: [{ ...linha, ...valores }] },
+      });
+      return wrapper.get('tbody td:last-child').text();
+    };
+
+    expect(await custo({ cost_usd: 0.0005, cost_brl: 0.00275 })).toBe(
+      'less than R$0.01'
+    );
+    expect(await custo({ cost_usd: 0.0005, cost_brl: null })).toBe(
+      'less than $0.01'
+    );
+    expect(await custo({ cost_usd: 0.002, cost_brl: 0.011 })).toBe('R$0.01');
+    expect(await custo({ cost_usd: 0, cost_brl: 0 })).toBe('R$0.00');
+  });
+
   // #1969: sem financial_view o servidor manda só contagens; a tela mostra uso, nunca dinheiro.
   it('shows usage without money when the payload has no values', async () => {
     const wrapper = await mountPage({
@@ -470,9 +538,10 @@ describe('CrmAiUsagePage', () => {
     await flushPromises();
 
     expect(CrmAiUsageAPI.get).toHaveBeenCalledTimes(2);
-    expect(CrmAiUsageAPI.get).toHaveBeenLastCalledWith(
-      expect.objectContaining({ group_by: 'day' })
-    );
+    expect(CrmAiUsageAPI.get).toHaveBeenLastCalledWith({
+      last_days: 30,
+      group_by: 'day',
+    });
     expect(wrapper.text()).toContain('Monthly spend');
     expect(wrapper.text()).toContain('Monthly spend (by day)');
   });
@@ -523,8 +592,12 @@ describe('CrmAiUsagePage', () => {
 
   it('reads the sentence again for the new period', async () => {
     const wrapper = await mountPage();
+    const mes = {
+      ...makePayload().period,
+      since: '2026-05-30T00:00:00-03:00',
+    };
     CrmAiUsageAPI.get.mockResolvedValueOnce({
-      data: { payload: makePayload() },
+      data: { payload: makePayload({ period: mes }) },
     });
 
     await wrapper
@@ -534,5 +607,9 @@ describe('CrmAiUsagePage', () => {
     await flushPromises();
 
     expect(CrmKanbanAPI.getReportAiVsHuman).toHaveBeenCalledTimes(2);
+    // O mesmo período do relatório, no relógio da conta.
+    expect(CrmKanbanAPI.getReportAiVsHuman).toHaveBeenLastCalledWith(
+      expect.objectContaining({ since: mes.since, until: mes.until })
+    );
   });
 });
