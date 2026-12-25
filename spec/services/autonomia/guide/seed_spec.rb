@@ -122,6 +122,17 @@ RSpec.describe Autonomia::Guide::Seed do
       expect(described_class.new(conta)).to be_em_dia
     end
 
+    it 'criar o Guia não espera a trava do preparo' do
+      travas = []
+      allow(ActiveRecord::Base.connection).to receive(:execute).and_wrap_original do |original, sql, *resto|
+        travas << sql if sql.to_s.include?('pg_advisory_lock')
+        original.call(sql, *resto)
+      end
+      described_class.ready_agent_for(conta)
+
+      expect(travas).to eq(["SELECT pg_advisory_lock(#{described_class::LOCK_DE_CRIAR}, #{conta.id})"])
+    end
+
     it 'quem pergunta durante o preparo é respondido, e não desfaz o preparo', :aggregate_failures do
       durante = nil
       allow(embedder).to receive(:embed_batch) do |textos|

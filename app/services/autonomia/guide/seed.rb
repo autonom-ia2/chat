@@ -18,6 +18,8 @@ module Autonomia
       KB_PATH = Rails.root.join('lib/operator_guide/guia-produto.md')
       INSTRUCTION_PATH = Rails.root.join('lib/operator_guide/guia-instrucao.md')
       LOCK_NS = 4_242 # namespace do advisory lock (1 guia por conta, anti-corrida no lazy seed)
+      # A de criar é outra: quem pergunta enquanto o manual é preparado não espera por ele.
+      LOCK_DE_CRIAR = 4243
       # Um preparo na fila por conta e versão. Cobre as novas tentativas do `EnsureJob`.
       ESPERA_DO_PREPARO = 10.minutes
       MANUAL_INCOMPLETO = 'incompleto'.freeze
@@ -119,7 +121,7 @@ module Autonomia
         existing = guide_agent_scope.first
         return existing if existing && fresh?(existing)
 
-        # Antes, e com a trava só do tempo de criar: quem pergunta agora não espera o preparo.
+        # Antes, e com a trava de criar: quem pergunta agora não espera o preparo.
         garantir_agente
         # Precisa atualizar: serializa o seed INTEIRO (estado + ingestão) por conta com um
         # advisory lock de SESSÃO (não segura transação durante o embedding, que é chamada externa).
@@ -172,13 +174,13 @@ module Autonomia
 
       # Lock de SESSÃO por conta: serializa o seed inteiro (criação + ingestão/embedding) sem segurar
       # uma transação de banco durante a chamada externa de embedding. Sempre liberado no ensure.
-      def with_account_lock
+      def with_account_lock(trava = LOCK_NS)
         conn = ::ActiveRecord::Base.connection
-        conn.execute("SELECT pg_advisory_lock(#{LOCK_NS}, #{@account.id.to_i})")
+        conn.execute("SELECT pg_advisory_lock(#{trava}, #{@account.id.to_i})")
         begin
           yield
         ensure
-          conn.execute("SELECT pg_advisory_unlock(#{LOCK_NS}, #{@account.id.to_i})")
+          conn.execute("SELECT pg_advisory_unlock(#{trava}, #{@account.id.to_i})")
         end
       end
 
@@ -193,7 +195,7 @@ module Autonomia
       end
 
       def garantir_agente
-        guide_agent_scope.first || with_account_lock { guide_agent_scope.first || create_guide_agent }
+        guide_agent_scope.first || with_account_lock(LOCK_DE_CRIAR) { guide_agent_scope.first || create_guide_agent }
       end
 
       # Um manual que nós gravamos: a versão é chave reservada, ninguém a põe pela API.
