@@ -83,6 +83,13 @@ RSpec.describe Onboarding::RelerEmpresaJob do
     expect(memorias).to be_empty
   end
 
+  it 'recusou a empresa enquanto o Guia lia: nada volta' do
+    descoberta(:clara, doce) { Onboarding::Montagem::NaFila.recusar(conta, admin) }
+    corrigir('cnpj', '45.987.005/0001-98')
+
+    expect(memorias).to be_empty
+  end
+
   it 'corrigir outro fato, ou só a pontuação do CNPJ, não relê' do
     expect do
       memorias.find_by(chave: 'cidade').corrigir('Pinhais, PR', autor: admin)

@@ -42,9 +42,8 @@ class Onboarding::Empresa::NaMemoria
   # "Não é a minha empresa": sai o que veio de fonte pública, o CNPJ e o site mesmo corrigidos por ela, e o ramo que ela
   # tinha contado (`contado`). O resto que ela corrigiu fica.
   def esquecer(contado = nil)
-    # O CNPJ e o site primeiro: a leitura que ainda grava confere um deles antes de cada fato, e sem ele não grava mais.
-    fatos.where(chave: IDENTIDADE).or(do_ramo(contado)).delete_all
     @perfil.esquecer_publicos
+    fatos.where(chave: IDENTIDADE).or(do_ramo(contado)).delete_all
   end
 
   private

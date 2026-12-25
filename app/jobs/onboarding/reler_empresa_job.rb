@@ -23,6 +23,7 @@ class Onboarding::RelerEmpresaJob < ApplicationJob
 
     # O endereço como a pessoa escreveu ("www.loja.com.br/contato"): é por ele que se confere se ela não trocou de novo.
     achada = resultado.achadas.first.to_h.stringify_keys.merge(fato.chave => fato.texto)
-    Onboarding::Empresa::NaMemoria.new(account: fato.account, autor: fato.autor).completar(achada)
+    # Com a conta travada, como no "não é a minha empresa": um espera o outro, e nada da empresa recusada fica para trás.
+    fato.account.with_lock { Onboarding::Empresa::NaMemoria.new(account: fato.account, autor: fato.autor).completar(achada) }
   end
 end
