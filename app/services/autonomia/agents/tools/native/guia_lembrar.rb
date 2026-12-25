@@ -40,7 +40,8 @@ class Autonomia::Agents::Tools::Native::GuiaLembrar < Autonomia::Agents::Tools::
                            'todos da conta (apelidos e combinados da equipe); só administrador anota.' },
         { 'name' => 'substitui_id', 'type' => 'string', 'required' => false,
           'description' => 'O número (#) da anotação que esta substitui, para corrigir, juntar ou abrir ' \
-                           'espaço quando o limite estiver cheio. Vazio para uma anotação nova.' }
+                           'espaço quando o limite estiver cheio. Num dado da empresa (Nome, Cidade, CNPJ), o ' \
+                           'texto é só o valor novo. Vazio para uma anotação nova.' }
       ]
     end
   end
@@ -48,13 +49,14 @@ class Autonomia::Agents::Tools::Native::GuiaLembrar < Autonomia::Agents::Tools::
   def call
     return recusa_sem_contexto if @operador.nil?
 
+    memoria = alvo
     texto = @params['texto'].to_s.squish
+    # Antes de medir: o nome e a marca que o modelo devolve junto não contam no tamanho.
+    texto = memoria.so_o_valor(texto) if memoria
     recusa = recusa_do_pedido(texto)
     return recusa if recusa
-
-    memoria = alvo
     return nao_achei if memoria.nil?
-    return cheio if memoria.new_record? && escopo.count >= MEMORIA.teto(corretora: corretora?)
+    return cheio if memoria.new_record? && escopo.anotacoes.count >= MEMORIA.teto(corretora: corretora?)
 
     anotar(memoria, texto)
   end
@@ -87,17 +89,18 @@ class Autonomia::Agents::Tools::Native::GuiaLembrar < Autonomia::Agents::Tools::
   end
 
   def anotar(memoria, texto)
-    memoria.update!(texto: texto, autor_id: @operador.user.id, turno_id: @operador.turno_id)
+    memoria.update!(texto: texto, autor_id: @operador.user.id, turno_id: @operador.turno_id, fonte: MEMORIA::PESSOA,
+                    conferida_em: nil)
     @operador.anotada(memoria)
     "Anotado como ##{memoria.id}. Diga à pessoa, numa frase curta, que anotou."
   end
 
-  def lista
-    escopo.em_ordem.map(&:linha).join('; ')
+  def lista(memorias = escopo)
+    memorias.em_ordem.map(&:linha).join('; ')
   end
 
   def cheio
-    "Não anotei: já são #{MEMORIA.teto(corretora: corretora?)} anotações, o limite. As atuais: #{lista}. " \
+    "Não anotei: já são #{MEMORIA.teto(corretora: corretora?)} anotações, o limite. As atuais: #{lista(escopo.anotacoes)}. " \
       'Para guardar esta, junte com uma parecida ou troque a menos útil, chamando de novo com substitui_id.'
   end
 

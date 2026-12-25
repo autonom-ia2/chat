@@ -22,7 +22,7 @@ module EmailCampaigns
       REPAIR_EFFORT = 'medium'.freeze
 
       # One tick: the campaign, the generation token and the provider response it follows.
-      Run = Struct.new(:campaign, :token, :response_id, :attempt, :client)
+      Run = Struct.new(:campaign, :token, :response_id, :attempt, :client, :chave)
 
       def perform(campaign_id, token, response_id, attempt, options = {})
         @options = options.to_h.stringify_keys
@@ -35,6 +35,7 @@ module EmailCampaigns
         credential = Crm::Ai::CredentialResolver.new(account: campaign.account).resolve
         return finish_failed('ai_not_configured') if credential.blank?
 
+        @run.chave = credential[:source]
         @run.client = Crm::Ai::ResponsesClient.new(credential: credential)
         handle_status(@run.client.retrieve(response_id))
       rescue Crm::Ai::ResponsesClient::Error => e
@@ -94,7 +95,8 @@ module EmailCampaigns
       # "Ajustar com IA" (#1095): the answer is a proposal the editor shows; AdjustFinisher checks and keeps it.
       def finish_adjustment(adjustment, result)
         AdjustFinisher.new(campaign: @run.campaign, token: @run.token, client: @run.client, response_id: @run.response_id,
-                           adjustment: adjustment).call(text: result[:text], usage: result[:usage], model: result.fetch(:model))
+                           adjustment: adjustment)
+                      .call(text: result[:text], usage: result[:usage], model: result.fetch(:model), chave: @run.chave, buscas: result[:buscas])
       end
 
       def succeed(draft, check, result)
@@ -147,7 +149,8 @@ module EmailCampaigns
       def record_usage(result)
         Crm::Ai::UsageRecorder.record(
           account: @run.campaign.account, feature: 'email', model: result.fetch(:model),
-          usage: result[:usage], reasoning_effort: @options['repaired'] ? REPAIR_EFFORT : 'high'
+          usage: result[:usage], reasoning_effort: @options['repaired'] ? REPAIR_EFFORT : 'high',
+          chave: @run.chave, buscas: result[:buscas]
         )
       end
 

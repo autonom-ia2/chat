@@ -138,6 +138,23 @@ RSpec.describe Autonomia::Guide::AcessoDoTurno do
       expect(falas).to eq([])
     end
 
+    it 'o resumo volta só para quem ainda receberia todos os que ele repete', :aggregate_failures do
+      repetidos = ['email_parado:1:2:3', 'gasto:1:2:3:2026-12-24'].map do |chave|
+        Autonomia::Guide::Aviso.create!(account: conta, user: pessoa, chave: chave, gravidade: 'agir', texto: 'Olhe isto.').id
+      end
+      resumo = Autonomia::Guide::Aviso.create!(account: conta, user: pessoa, chave: 'resumo:1:2026-12-25', gravidade: 'info', texto: 'Resumo.',
+                                               sinal: { 'avisos' => repetidos })
+      turno = Autonomia::Guide::Turno.do_aviso(conversa, resumo)
+      ve = -> { described_class.de(conta, pessoa).then { |acesso| [acesso.recebe_aviso?(resumo.id), !acesso.esconde?(turno)] } }
+
+      com_funcao('integration_manage', 'financial_view')
+      expect(ve.call).to eq([true, true])
+      com_funcao('integration_manage')
+      expect(ve.call).to eq([false, false])
+      com_funcao('financial_view')
+      expect(ve.call).to eq([false, false])
+    end
+
     it 'o que ela ainda pode ver não perde o lugar para os que ela não pode mais' do
       avisado('email_parado:1:2:3')
       3.times { |n| avisado("whatsapp_api:1:2:#{n}") }

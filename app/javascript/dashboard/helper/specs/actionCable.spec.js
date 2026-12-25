@@ -637,6 +637,19 @@ describe('ActionCableConnector - Copilot Tests', () => {
     });
   });
 
+  it('o Guia anotou algo: avisa a lista, só da conta aberta (#4082)', () => {
+    [1, 2].forEach(conta =>
+      actionCable.onReceived({
+        event: 'guide.memoria.updated',
+        data: { account_id: conta },
+      })
+    );
+
+    expect(emitter.emit.mock.calls).toEqual([
+      [BUS_EVENTS.GUIDE_MEMORIA_UPDATED],
+    ]);
+  });
+
   describe('autonomia build thread updated (#1367)', () => {
     it('avisa a tela do Construtor, só da conta aberta', () => {
       actionCable.onReceived({

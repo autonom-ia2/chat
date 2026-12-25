@@ -194,7 +194,7 @@ const mover = (evento, indice) => {
         :label="$t('AUTONOMIA_GUIDE.DONE.BACK')"
         ghost
         slate
-        class="min-h-11"
+        class="min-h-11 !px-2 md:ltr:-ml-2 md:rtl:-mr-2"
         @click="voltarAConversa"
       >
         <template #icon>

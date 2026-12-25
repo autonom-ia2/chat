@@ -29,6 +29,7 @@ import CartaoDaVoz from './CartaoDaVoz.vue';
 import { FASES } from './conversaPorVoz';
 import {
   anterioresDaFila,
+  botoesDoConserto,
   confirmaNoPainel,
   consertoRespondido,
   temProxima,
@@ -225,7 +226,7 @@ const contarOQueFalta = () => {
   const recados = [
     t('GUIA_VOZ.PARA_A_VOZ.CONSERTO', {
       falta,
-      botao: aberto ? rotulo : t('GUIA_VOZ.VER'),
+      botao: aberto ? botoesDoConserto(conserto.value) : t('GUIA_VOZ.VER'),
     }),
   ];
   if (aberto && assim)
@@ -442,6 +443,8 @@ watch(
 );
 const contarRecusa = item => {
   recusada.value = item;
+  // Ela não disse "não": a mesma ação voltou corrigida, e a voz já fala do cartão novo.
+  if (item.acaoSubstituida) return;
   const faltou = faltouNaFila(item);
   let recado = 'RECUSOU';
   if (temProxima(item)) recado = 'RECUSOU_E_SEGUE';

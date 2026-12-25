@@ -133,27 +133,7 @@ class Crm::Conversations::CardSyncer
   end
 
   def auto_create_pipeline_inbox
-    setting = @account.crm_inbox_settings.find_by(inbox_id: @conversation.inbox_id)
-    return if inbox_auto_create_disabled?(setting)
-
-    scope = @account.crm_pipeline_inboxes
-                    .includes(:pipeline, :default_stage)
-                    .joins(:pipeline)
-                    .where(inbox_id: @conversation.inbox_id, auto_create_card: true)
-                    .merge(Crm::Pipeline.active)
-                    .order('crm_pipelines.position ASC, crm_pipeline_inboxes.id ASC')
-
-    preferred_pipeline_inbox(scope, setting) || scope.first
-  end
-
-  def inbox_auto_create_disabled?(setting)
-    setting.present? && (!setting.crm_enabled? || !setting.auto_create_card?)
-  end
-
-  def preferred_pipeline_inbox(scope, setting)
-    return if setting&.default_pipeline_id.blank?
-
-    scope.find_by(pipeline_id: setting.default_pipeline_id)
+    Crm::Conversations::FunilDaCaixa.vinculo(account: @account, inbox_id: @conversation.inbox_id)
   end
 
   def existing_card(pipeline_inbox)
@@ -286,7 +266,7 @@ class Crm::Conversations::CardSyncer
   end
 
   def default_stage_for(pipeline_inbox)
-    pipeline_inbox.default_stage || pipeline_inbox.pipeline.stages.order(:position, :id).first
+    Crm::Conversations::FunilDaCaixa.entrada(pipeline_inbox)
   end
 
   def last_message_at

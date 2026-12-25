@@ -57,7 +57,8 @@ class Carteira::Pdf
     @user = user
   end
 
-  def guardar(arquivo)
+  # e_apolice: a IA disse que não é, e a pessoa disse que é (#4222). A leitura das coberturas não pergunta de novo.
+  def guardar(arquivo, e_apolice: false)
     self.class.conferir!(arquivo)
     @apolice.with_lock(requires_new: true) do
       marca = Carteira::Pdf::Desfazer.marca(@apolice)
@@ -65,7 +66,8 @@ class Carteira::Pdf
       @apolice.pdf = { io: arquivo.tempfile, filename: "apolice-#{@apolice.id}.pdf", content_type: TIPO, identify: false }
       @apolice.save!
       Carteira::Coberturas.esquecer(@apolice)
-      anotar(ANEXADO, Carteira::Pdf::Desfazer.com_o_dono_de_agora(marca, @apolice))
+      Carteira::Coberturas::EApolice.marcar(@apolice) if e_apolice
+      anotar(ANEXADO, { **Carteira::Pdf::Desfazer.com_o_dono_de_agora(marca, @apolice), 'e_apolice' => (true if e_apolice) }.compact)
     end
     @apolice
   end

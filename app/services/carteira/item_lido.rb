@@ -25,6 +25,8 @@ class Carteira::ItemLido
   }.freeze
   # A marca, guardada no item ao trazer, de que a pessoa nasceu com este lote (o Desfazer só tira quem o lote criou).
   PESSOA_NOVA = 'pessoa_nova_em'.freeze
+  # A IA disse que o PDF não é uma apólice, e a pessoa disse que é (#4222): a leitura das coberturas não pergunta de novo.
+  E_APOLICE = 'e_apolice'.freeze
   # De quem era o seguro antes de este item o completar, guardado ao trazer: { 'antes' => cifrado ou nil, 'mudou' => true ou false,
   # 'numero' => o do seguro, 'em' => quando }.
   DONO_DE_ANTES = 'dono_de_antes'.freeze
@@ -58,6 +60,8 @@ class Carteira::ItemLido
   def a_confirmar
     NOMES.select { |nome| a_confirmar?(nome) }.index_with { |nome| valor(nome) }
   end
+
+  def disseram_que_e_apolice? = @campos[E_APOLICE] == true
 
   # Quando a pessoa do item nasceu com o lote, ou nil.
   def pessoa_nova_em

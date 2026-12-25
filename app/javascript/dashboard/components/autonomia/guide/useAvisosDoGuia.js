@@ -1,6 +1,10 @@
 import { computed, readonly, ref } from 'vue';
 import AutonomiaGuideAPI from 'dashboard/api/autonomiaGuide';
 import { useMapGetter } from 'dashboard/composables/store';
+import {
+  getUserPermissions,
+  hasPermissions,
+} from 'dashboard/helper/permissionsHelper';
 import { usePainelDoGuia } from 'dashboard/composables/usePainelDoGuia';
 import { emitter } from 'shared/helpers/mitt';
 import { BUS_EVENTS } from 'shared/constants/busEvents';
@@ -8,7 +12,13 @@ import { BUS_EVENTS } from 'shared/constants/busEvents';
 // #935 — os avisos novos do Guia, comuns às duas entradas (barra lateral e bolinha do
 // celular) e ao painel. A bolinha mostra quantos; abrir o Guia traz os avisos para a
 // conversa, e cada um vira visto quando aparece na tela (#4084). O número sobe sozinho pelo ActionCable.
-// Só administrador recebe aviso: para os outros, nada é buscado.
+// Recebem aviso o administrador, quem vê os custos da conta e quem cuida das integrações (`AvisoPolicy`): para os outros,
+// nada é buscado.
+const FUNCOES_COM_AVISO = [
+  'financial_view',
+  'financial_manage',
+  'integration_manage',
+];
 const novos = ref([]);
 // Quantas vezes a pessoa pediu para ver o aviso com o Guia já aberto.
 const pedidos = ref(0);
@@ -21,8 +31,18 @@ const chegou = ({ id } = {}) => {
 
 export function useAvisosDoGuia() {
   const papel = useMapGetter('getCurrentRole');
-  const isAdmin = computed(() => papel.value === 'administrator');
   const accountId = useMapGetter('getCurrentAccountId');
+  const user = useMapGetter('getCurrentUser');
+  const recebeAviso = computed(
+    () =>
+      papel.value === 'administrator' ||
+      // Antes de entrar, o usuário ainda não tem contas.
+      (!!user.value?.accounts &&
+        hasPermissions(
+          FUNCOES_COM_AVISO,
+          getUserPermissions(user.value, accountId.value)
+        ))
+  );
 
   const { aberto, abrir } = usePainelDoGuia();
 
@@ -38,13 +58,13 @@ export function useAvisosDoGuia() {
     ouvindo = true;
   }
 
-  const naoVistos = computed(() => (isAdmin.value ? novos.value : []));
+  const naoVistos = computed(() => (recebeAviso.value ? novos.value : []));
   const quantidade = computed(() => naoVistos.value.length);
 
   // Uma busca por conta, mesmo com as duas entradas montadas.
   const carregar = async () => {
     const conta = accountId.value;
-    if (!isAdmin.value || !conta || carregadoPara === conta) return;
+    if (!recebeAviso.value || !conta || carregadoPara === conta) return;
     carregadoPara = conta;
     novos.value = [];
     try {

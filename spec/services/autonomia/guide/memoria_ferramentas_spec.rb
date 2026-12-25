@@ -63,6 +63,33 @@ RSpec.describe 'Memória do Guia: lembrar e esquecer' do
       expect(memorias.da_corretora(conta).count).to eq(20)
     end
 
+    it 'fato da empresa não ocupa lugar das anotações, e corrigido passa a ser da pessoa', :aggregate_failures do
+      fato = memorias.create!(account: conta, texto: 'Campinas', chave: 'cidade', fonte: 'cnpj', autor_id: admin.id)
+      19.times { |n| anotar("combinado #{n}") }
+
+      expect(lembrar({ 'texto' => 'Sábado não abre', 'de_quem' => 'corretora' })).to include('Anotado')
+      expect(lembrar({ 'texto' => 'Jundiaí', 'de_quem' => 'corretora', 'substitui_id' => fato.id.to_s })).to include('Anotado')
+      expect(fato.reload).to have_attributes(texto: 'Jundiaí', chave: 'cidade', fonte: 'pessoa')
+    end
+
+    it 'o mesmo CNPJ devolvido com o nome e a marca não troca de empresa', :aggregate_failures do
+      cnpj = memorias.create!(account: conta, texto: '12.345.678/0001-90', chave: 'cnpj', fonte: 'cnpj', autor_id: admin.id)
+      cidade = memorias.create!(account: conta, texto: 'Campinas', chave: 'cidade', fonte: 'cnpj', autor_id: admin.id)
+
+      expect(lembrar({ 'texto' => cnpj.linha, 'de_quem' => 'corretora', 'substitui_id' => cnpj.id.to_s })).to include('Anotado')
+      expect(cnpj.reload).to have_attributes(texto: '12.345.678/0001-90', fonte: 'pessoa')
+      expect(lembrar({ 'texto' => 'cidade: Jundiaí', 'de_quem' => 'corretora', 'substitui_id' => cidade.id.to_s })).to include('Anotado')
+      expect(cidade.reload.texto).to eq('Jundiaí')
+    end
+
+    it 'o nome e a marca devolvidos não contam no tamanho do fato' do
+      atividade = memorias.create!(account: conta, texto: 'a' * 195, chave: 'atividade', fonte: 'cnpj', autor_id: admin.id)
+      dito = "#{atividade.linha.delete_suffix(memorias::MARCA_PUBLICA)}b#{memorias::MARCA_PUBLICA}"
+
+      expect(lembrar({ 'texto' => dito, 'de_quem' => 'corretora', 'substitui_id' => atividade.id.to_s })).to include('Anotado')
+      expect(atividade.reload.texto).to eq("#{'a' * 195}b")
+    end
+
     it 'não troca anotação de outra pessoa', :aggregate_failures do
       dela = anotar('Prefere tópicos', user: ana)
 

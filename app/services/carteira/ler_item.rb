@@ -42,9 +42,16 @@ class Carteira::LerItem
 
   def ler
     leitor = Carteira::Leitor.new(account: @account, ocr: true, cliente: @cliente)
-    @item.pdf.open { |arquivo| leitor.ler(arquivo.path, documento: documento, nome: @item.contact&.name) }
+    @item.pdf.open { |arquivo| leitor.ler(arquivo.path, documento: documento, nome: @item.contact&.name, cadastro: cadastro) }
   rescue ActiveStorage::FileNotFoundError
     Carteira::Leitor::Resultado.recusado(Carteira::Leitor::Resultado::NAO_DEU, motivo: :sem_arquivo)
+  end
+
+  # O seguro com que o papel pode conferir (#4222). O de outra corretora não está na carteira: não há com que conferir.
+  def cadastro
+    return Carteira::Leitor::DoCadastro.do_seguro(@item.apolice) if @item.apolice
+
+    Carteira::Leitor::DoCadastro.da_conta(@account) if @leitura.totais.to_h.key?(Carteira::Leitura::DO_TRAZER)
   end
 
   # O CPF ou o CNPJ da pessoa do item, só os dígitos, para escolher as páginas. Nunca vai para log nem para o job.

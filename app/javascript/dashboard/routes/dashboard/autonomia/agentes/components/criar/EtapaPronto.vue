@@ -26,6 +26,8 @@ const props = defineProps({
   ajudante: { type: Boolean, default: false },
   // #4066: embaixo do herói vem um passo que falta, com o botão dele: "Ver {nome}" deixa de ser a ação principal.
   comPasso: { type: Boolean, default: false },
+  // #4229: a frase de quem recebe quando ele não souber. Vazia quando ninguém recebe: a tela não promete.
+  quemRecebe: { type: String, default: '' },
   // #4147: o canal escolhido está desconectado: ninguém fala com o agente até conectar, e o passo embaixo faz isso.
   desconectado: { type: Boolean, default: false },
   // O tipo dele, como em `canal` das caixas ('whatsapp', 'instagram', …). No título basta o tipo: o nome vem logo embaixo.
@@ -76,7 +78,7 @@ const textoDoQueFaz = computed(() => {
   if (props.ajudante) return t(`${NS}.EQUIPE_AJUDANTE`, { nome: props.nome });
   return props.interno
     ? t(`${NS}.EQUIPE_COPILOTO`, { nome: props.nome })
-    : t(`${NS}.EQUIPE`, { nome: props.nome });
+    : props.quemRecebe;
 });
 
 const estadoDoCelular = computed(() => {
@@ -93,6 +95,11 @@ const varianteDoVer = computed(() => {
   if (props.celular) return props.comPasso ? 'contorno' : 'primario';
   return props.comPasso ? 'contorno-branco' : 'branco';
 });
+
+// No celular, com um passo a dar, o exemplo sai: o botão do passo cabe na primeira tela.
+const mostraExemplo = computed(
+  () => Boolean(props.ultimo) && !(props.celular && props.comPasso)
+);
 
 const conversa = computed(() =>
   props.ultimo
@@ -124,7 +131,7 @@ const conversa = computed(() =>
       />
       <div
         class="relative grid items-center gap-8"
-        :class="ultimo ? 'md:grid-cols-[1fr_18rem]' : ''"
+        :class="mostraExemplo ? 'md:grid-cols-[1fr_18rem]' : ''"
       >
         <div class="flex flex-col gap-4">
           <span
@@ -152,7 +159,7 @@ const conversa = computed(() =>
             <p v-if="agora" data-agora class="m-0 text-white/90">
               {{ agora }}
             </p>
-            <p class="m-0 text-white/90">
+            <p v-if="textoDoQueFaz" data-que-faz class="m-0 text-white/90">
               {{ textoDoQueFaz }}
             </p>
             <p v-if="saiu && canal" data-saiu class="m-0 text-white/80">
@@ -194,7 +201,7 @@ const conversa = computed(() =>
           </div>
         </div>
         <CelularConversa
-          v-if="ultimo"
+          v-if="mostraExemplo"
           data-celular
           :mensagens="conversa"
           :nome="interno ? nome : empresa || nome"

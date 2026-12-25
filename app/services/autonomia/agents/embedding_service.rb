@@ -86,10 +86,11 @@ class Autonomia::Agents::EmbeddingService
   # chamada por lote de EMBED_BATCH_SIZE (input em array), não 1 por texto. Preserva a posição: os
   # não-vazios vão à API em lote e voltam para os seus índices; vazios ficam []. Se um lote falhar,
   # o erro sobe (EmbeddingError) — o Ingestor decide (não silencia).
-  def embed_batch(texts)
+  # `por_lote:` (#4082) — quem manda muitos textos curtos (o manual do Guia) cabe em menos chamadas.
+  def embed_batch(texts, por_lote: EMBED_BATCH_SIZE)
     list = Array(texts)
     result = Array.new(list.size, [])
-    list.each_index.reject { |i| list[i].blank? }.each_slice(EMBED_BATCH_SIZE) do |indices|
+    list.each_index.reject { |i| list[i].blank? }.each_slice(por_lote) do |indices|
       vectors = embed_many(indices.map { |i| list[i] })
       indices.each_with_index { |orig_i, k| result[orig_i] = vectors[k] || [] }
     end

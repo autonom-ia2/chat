@@ -12,7 +12,6 @@ import EscolhaRadio from '../EscolhaRadio.vue';
 import OndeQuandoEscolha from '../OndeQuandoEscolha.vue';
 import NotaHorarioDoCanal from '../NotaHorarioDoCanal.vue';
 import { useHorarioUnicoCaixa } from 'dashboard/composables/useHorarioUnicoCaixa';
-import NotaQuemRecebe from './NotaQuemRecebe.vue';
 import TambemRecebe from '../onde/TambemRecebe.vue';
 import AvisoCanalSemSeguro from '../seguro/AvisoCanalSemSeguro.vue';
 import {
@@ -552,7 +551,6 @@ const rotuloVoltar = computed(() => {
             :horario="horarioAtual"
           />
         </section>
-        <NotaQuemRecebe :nome="nome" />
       </template>
 
       <template v-else>

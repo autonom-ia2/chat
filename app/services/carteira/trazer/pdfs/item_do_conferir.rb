@@ -31,6 +31,8 @@ class Carteira::Trazer::Pdfs::ItemDoConferir
     @item.estado == 'lido'
   end
 
+  def recusado? = @item.estado == 'recusado'
+
   def faltam
     return [] unless lido?
 
@@ -48,8 +50,9 @@ class Carteira::Trazer::Pdfs::ItemDoConferir
     lido? && faltam.empty?
   end
 
+  # O que a IA disse que não é uma apólice também espera a pessoa: só ela pode dizer que é (#4222).
   def precisa?
-    lido? && (faltam.any? || confira.any?)
+    recusado? || (lido? && (faltam.any? || confira.any?))
   end
 
   def mostrar?

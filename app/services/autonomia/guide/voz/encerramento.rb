@@ -62,6 +62,7 @@ class Autonomia::Guide::Voz::Encerramento
   # O UsageRecorder engole o erro e devolve nil. Aqui, sem o registro a sessão não fecha: a varredura volta a ela.
   def cobrar(segundos)
     ::Crm::Ai::UsageRecorder.record(account: @sessao.account_id, feature: FEATURE, model: @sessao.modelo,
-                                    usage: { type: 'duration', seconds: segundos }) || raise(NaoCobrou)
+                                    usage: { type: 'duration', seconds: segundos },
+                                    chave: @sessao.origem_da_chave) || raise(NaoCobrou)
   end
 end

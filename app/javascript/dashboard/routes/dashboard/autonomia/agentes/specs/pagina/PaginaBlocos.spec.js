@@ -40,7 +40,6 @@ vi.mock('../../composables/usePermissoesDaJornada', async () => {
       podeEscolherQuemRecebe: computed(() => false),
       podeAbrirAgendamento: computed(() => conta.podeAbrirAgendamento),
       podeAbrirCotacao: computed(() => conta.podeAbrirCotacao),
-      crmLigado: computed(() => false),
     }),
   };
 });
@@ -490,17 +489,16 @@ describe('PaginaBlocos · agente contratado (#3505)', () => {
     );
   });
 
-  it('shows the team hours in "Quando passa", or "not set" with "Informar"', async () => {
+  it('shows the team hours, or "not set" with "Informar"', async () => {
     const sem = await montarContratado();
-    const linha = sem.get('[data-bloco="passa"] [data-horario-da-equipe]');
+    const linha = sem.get('[data-bloco="resumo"] [data-horario-da-equipe]');
     expect(linha.text()).toContain('Not set');
     const informar = sem.get('[data-alterar-horario]');
     expect(informar.text()).toContain('Set');
     await informar.trigger('click');
     expect(sem.emitted('alterarContratado')).toEqual([['horario']]);
-    expect(sem.get('[data-bloco="passa"]').text()).not.toContain(
-      'Mudar conversando'
-    );
+    // #4229: sem ninguém que receba, a página não diz que passa.
+    expect(sem.find('[data-linha="passa"]').exists()).toBe(false);
 
     const com = await montarContratado(
       contratado({ horario_equipe: horarioParaOServidor(diasDaEquipe()) })
@@ -528,7 +526,12 @@ describe('PaginaBlocos · a Lia (cotação)', () => {
 
   // #3518: o nome da corretora e o jeito de atender ficam no bloco "Corretora e equipe" (CotacaoNaPagina).
   it('shows what she knows and when she hands off, without the name and way line', async () => {
-    const wrapper = await montar({ agente: lia, nome: 'Lia', cotacao: true });
+    const wrapper = await montar({
+      agente: lia,
+      nome: 'Lia',
+      cotacao: true,
+      quemRecebe: 'Someone from the team',
+    });
 
     expect(wrapper.find('[data-linha="sabe"]').exists()).toBe(true);
     expect(wrapper.find('[data-linha="jeito"]').exists()).toBe(false);
@@ -538,12 +541,11 @@ describe('PaginaBlocos · a Lia (cotação)', () => {
     expect(wrapper.get('[data-linha="sabe"]').text()).toContain(
       'Nothing from your brokerage yet'
     );
-    const passa = wrapper.get('[data-bloco="passa"]').text();
+    const passa = wrapper.get('[data-linha="passa"]').text();
     expect(passa).toContain(
       'Lia hands the conversation to the team when the person wants to close'
     );
     expect(passa).toContain('This rule is fixed.');
-    expect(passa).not.toContain('When it does not know');
     expect(wrapper.find('[data-bloco="testar"]').exists()).toBe(false);
   });
 

@@ -172,6 +172,7 @@
     "HEADER": {
       "TITLE": "AI Management",
       "DESCRIPTION": "Track how much AI costs by resource, period, and recent usage.",
+      "DESCRICAO_PARCIAL": "Track how much AI costs. Spending does not include some older uses.",
       "LIVE": "live"
     },
     "PERIOD_LABEL": "Period",
@@ -191,13 +192,13 @@
         "WEEK": "Weekly spend",
         "MONTH": "Monthly spend"
       },
-      "SPEND_INFO": "Total AI cost in the selected period.",
+      "SPEND_INFO": "How much the AI uses your account paid for cost in this period.",
       "USAGE": "AI uses",
-      "USAGE_INFO": "Number of AI usage events in the selected period.",
+      "USAGE_INFO": "Every AI use in this period, including the ones on us.",
       "SAVINGS": "Automatic savings",
       "SAVINGS_INFO": "Estimated savings from reused AI context. Current savings: {percentage}%.",
       "AVERAGE": "Average cost per use",
-      "AVERAGE_INFO": "Total spend divided by AI uses in the selected period."
+      "AVERAGE_INFO": "Your spend divided by the uses you pay for."
     },
     "SECTIONS": {
       "SPEND_BY_RESOURCE": "Spend by resource",
@@ -212,8 +213,6 @@
     "TABLE": {
       "WHEN": "When",
       "RESOURCE": "Resource",
-      "ACCOUNT": "Account",
-      "TOKENS": "Tokens",
       "COST": "Cost"
     },
     "EMPTY": {
@@ -221,8 +220,11 @@
       "SERIES": "No AI spend recorded in this period.",
       "HISTORY": "No AI usage recorded in this period."
     },
+    "ON_US": {
+      "LABEL": "On us",
+      "HINT": "You don't pay for this."
+    },
     "TABLE_NOTICE": "We only show usage. Conversation content never appears here.",
-    "PRIVACY_FOOTER": "We never show the content of conversations with AI.",
     "RATE_UNAVAILABLE": "BRL exchange rate is unavailable right now; showing values in USD.",
     "RESOURCE_FALLBACK": "Other",
     "IA_VS_HUMANO": {
@@ -235,8 +237,9 @@
     "LOADING": "Loading AI usage…",
     "ERROR": "Could not load AI usage. Try again.",
     "SEM_VALORES": {
-      "DESCRICAO": "Follow how much AI is used by feature, period and recent uses.",
-      "AVISO": "You see how much AI was used. Money values show for roles with Finance.",
+      "DESCRICAO_USOS": "See how much AI was used.",
+      "DESCRICAO": "See how much AI was used. The amounts are with whoever handles finance.",
+      "VAZIO": "No AI use in this period.",
       "POR_RECURSO": "Usage by feature",
       "USOS": "{n} use | {n} uses",
       "SERIE": {
@@ -7351,6 +7354,7 @@
       "IA_CUSTO_AGENTES": "AI agents cost: {valor} this month, about {porConversa} per conversation.",
       "IA_CUSTO_AGENTES_SEM_CONVERSA": "AI agents cost: {valor} this month.",
       "IA_CUSTO_FALTA": "Estimate: AI usage is not split by agent.",
+      "IA_CUSTO_FALTA_PARCIAL": "Estimate: does not include some older uses.",
       "RODAPE": "We only count customers who entered the pipeline.",
       "PLATAFORMA_SEM_VALOR": "This month {ia} answered {atendeu} conversations and took part in {participou} sale. | This month {ia} answered {atendeu} conversations and took part in {participou} sales.",
       "IA_PARTICIPOU_SEM_VALOR": "took part in {n} sale | took part in {n} sales",

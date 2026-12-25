@@ -57,16 +57,11 @@ export function usePermissoesDaJornada() {
     hasPermissions(COLOCAR_CHAVE, permissoes.value)
   );
 
-  // Sem CRM e IA do CRM na instalação, a tela de Atribuição não existe: quem usa esconde o "Peça a
-  // um administrador", que só faz sentido quando falta permissão.
-  const crmLigado = computed(() => crmComIaLigado());
-
   return {
     podeConectarCanal,
     podeEscolherQuemRecebe,
     podeAbrirAgendamento,
     podeAbrirCotacao,
     podeColocarChave,
-    crmLigado,
   };
 }

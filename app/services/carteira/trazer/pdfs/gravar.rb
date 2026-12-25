@@ -97,6 +97,7 @@ class Carteira::Trazer::Pdfs::Gravar
     apolice.pdf = arquivo
     apolice.save!
     item.pdf.detach
+    Carteira::Coberturas::EApolice.marcar(apolice) if Carteira::ItemLido.new(item).disseram_que_e_apolice?
     apolice.eventos.create!(tipo: Carteira::Pdf::ANEXADO, quando: Time.current, user: @leitura.user, valores: { leitura: @leitura.id })
   end
 

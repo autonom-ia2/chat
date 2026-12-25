@@ -16,16 +16,20 @@ const montar = props =>
 
 describe('EtapaPronto', () => {
   it('celebrates where the agent answers now, with every step done', () => {
-    const wrapper = montar();
+    const wrapper = montar({
+      quemRecebe: 'Quando não souber, Duda passa a conversa para você.',
+    });
     expect(wrapper.get('h1').text()).toBe(
       'Duda já está atendendo no WhatsApp da Loja'
     );
     expect(wrapper.get('[data-agora]').text()).toBe(
       'Quem mandar mensagem no WhatsApp da Loja agora fala com Duda.'
     );
-    expect(wrapper.text()).toContain(
-      'Quando não souber, Duda passa a conversa para a equipe.'
+    expect(wrapper.get('[data-que-faz]').text()).toBe(
+      'Quando não souber, Duda passa a conversa para você.'
     );
+    // #4229: sem ninguém que receba, não promete.
+    expect(montar().find('[data-que-faz]').exists()).toBe(false);
     expect(wrapper.get('[data-compacto]').text()).toBe('Pronto');
   });
 
@@ -65,6 +69,13 @@ describe('EtapaPronto', () => {
       'Bia parou de responder no WhatsApp da Loja.'
     );
     expect(montar().find('[data-saiu]').exists()).toBe(false);
+  });
+
+  it('hides the example on a phone while there is a step to take', () => {
+    const visivel = props => montar(props).find('[data-celular]').exists();
+    expect(visivel({ celular: true, comPasso: true })).toBe(false);
+    expect(visivel({ celular: true })).toBe(true);
+    expect(visivel({ comPasso: true })).toBe(true);
   });
 
   it('repeats the last test answer in the phone, when there was one', () => {

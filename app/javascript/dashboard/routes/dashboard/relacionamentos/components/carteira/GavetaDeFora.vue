@@ -8,12 +8,14 @@ import {
   PASSOS_DE_FORA as PASSOS,
   useSeguroDeFora,
 } from '../../carteira/useSeguroDeFora';
+import { useLeituraDemorada } from '../../carteira/useLeituraDemorada';
 import { useSoltarNaGaveta } from '../../carteira/useSoltarNaGaveta';
 import { useTextosDoSeguro } from '../../carteira/useTextosDoSeguro';
 import ConferirDeFora from './ConferirDeFora.vue';
 import EscolherPdf from './EscolherPdf.vue';
 import LembreteDeFora from './LembreteDeFora.vue';
 import SoltarPdf from './SoltarPdf.vue';
+import VerPdfEscolhido from './VerPdfEscolhido.vue';
 
 // #2899 (E6.5) — "Seguro de outra corretora": guardar quando termina o seguro
 // que a pessoa tem em outro lugar, para chamar na hora certa. Uma coisa de cada
@@ -24,6 +26,7 @@ import SoltarPdf from './SoltarPdf.vue';
 //
 // #4066 — com muitos PDFs na conversa, a lista mostra os primeiros, e o botão de escolher do aparelho fica no rodapé,
 // sempre à vista. Um PDF solto em qualquer ponto também vale. O erro novo leva o foco à frase dele.
+// #4222 — a leitura em dúvida se o PDF é uma apólice pergunta, com "Ver PDF", que continua à vista enquanto a pessoa escreve.
 const props = defineProps({
   aberta: { type: Boolean, default: false },
   pessoaId: { type: Number, required: true },
@@ -52,6 +55,8 @@ const seguro = useSeguroDeFora({
 const { passo, arquivos, corrigindo } = seguro;
 const todos = ref(false);
 
+const demorando = useLeituraDemorada(() => passo.value === PASSOS.LENDO);
+const emDuvida = computed(() => passo.value === PASSOS.DUVIDA);
 const naoAbriu = computed(() => passo.value === PASSOS.ERRO);
 const escolhendo = computed(
   () => naoAbriu.value || passo.value === PASSOS.ARQUIVO
@@ -245,7 +250,7 @@ const guardar = async pedido => {
           tabindex="-1"
           class="m-0 text-lg text-n-slate-12 focus:outline-none"
         >
-          {{ td('LENDO') }}
+          {{ td(demorando ? 'AINDA_LENDO' : 'LENDO') }}
         </p>
         <div
           aria-hidden="true"
@@ -269,16 +274,67 @@ const guardar = async pedido => {
         </div>
       </div>
 
-      <ConferirDeFora v-else ref="conferir" :seguro="seguro" />
+      <section
+        v-else-if="emDuvida"
+        data-carteira="de-fora-duvida"
+        class="flex flex-col gap-2"
+      >
+        <h3
+          data-titulo-da-etapa
+          tabindex="-1"
+          class="m-0 text-xl font-semibold text-n-slate-12 focus:outline-none"
+        >
+          {{ td('DUVIDA.TITULO') }}
+        </h3>
+        <p class="m-0 text-base text-n-slate-11">{{ td('DUVIDA.APOIO') }}</p>
+        <VerPdfEscolhido v-bind="seguro.escolhido.value" />
+      </section>
+
+      <template v-else>
+        <VerPdfEscolhido
+          v-if="seguro.dito.value"
+          v-bind="seguro.escolhido.value"
+          class="-my-2"
+        />
+        <ConferirDeFora ref="conferir" :seguro="seguro" />
+      </template>
     </div>
 
     <template
       v-if="
-        passo === PASSOS.LIDO || naoAbriu || (escolhendo && arquivos.length)
+        passo === PASSOS.LIDO ||
+        emDuvida ||
+        naoAbriu ||
+        (escolhendo && arquivos.length)
       "
       #rodape
     >
       <EscolherPdf v-if="escolhendo" @arquivo="escolher({ arquivo: $event })" />
+      <template v-else-if="emDuvida">
+        <Button
+          size="lg"
+          class="!basis-full sm:!basis-auto"
+          data-carteira="e-a-apolice"
+          :label="td('DUVIDA.E_A_APOLICE')"
+          @click="seguro.dizerQueE()"
+        />
+        <Button
+          v-if="arquivos.length"
+          slate
+          faded
+          size="lg"
+          class="!basis-full sm:!basis-auto"
+          data-carteira="escolher-outro-pdf"
+          :label="td('OUTRO_ARQUIVO')"
+          @click="seguro.outroArquivo()"
+        />
+        <EscolherPdf
+          v-else
+          class="!basis-full sm:!basis-auto"
+          :rotulo="td('OUTRO_ARQUIVO')"
+          @arquivo="escolher({ arquivo: $event })"
+        />
+      </template>
       <Button
         v-else-if="corrigindo"
         size="lg"

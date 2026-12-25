@@ -73,6 +73,16 @@ RSpec.describe 'Carteira de seguros: PDF para conferir', type: :request do
     end
   end
 
+  # #4222
+  it 'a pessoa diz que o PDF é a apólice: o aviso sai, e o desfazer o devolve' do
+    em_duvida = com_aviso('EX-DUVIDA', { 'caso' => 'nao_e_apolice' })
+    versao = versao_de(em_duvida)
+
+    expect(tocar('e_apolice', versao, onde: em_duvida)).to match([200, a_hash_including('numero' => 'EX-DUVIDA', 'pdfParaConferir' => nil)])
+    delete "#{base}/#{em_duvida.id}/pdf/conferencia", params: { versao: versao }, headers: agente.create_new_auth_token, as: :json
+    expect(response.parsed_body['pdfParaConferir']).to include('caso' => 'nao_e_apolice', 'versao' => versao)
+  end
+
   it 'sem a versão do aviso, ou com a de outro, nada muda' do
     expect([tocar('pdf', nil), desfazer(nil)]).to all(eq([422, { 'error' => 'pedido_invalido' }]))
     expect(tocar('pdf', 'outra')).to eq([422, { 'error' => 'pdf_ja_conferido' }])

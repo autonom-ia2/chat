@@ -20,7 +20,6 @@ vi.mock('../../composables/usePermissoesDaJornada', async () => {
     usePermissoesDaJornada: () => ({
       podeConectarCanal: computed(() => permissoes.conectar),
       podeEscolherQuemRecebe: computed(() => true),
-      crmLigado: computed(() => true),
     }),
   };
 });
@@ -371,9 +370,9 @@ describe('GavetaOndeQuandoFase2', () => {
     sem.unmount();
   });
 
-  it('keeps "when" and the hand-off note without a channel, saving only the window (t10-semcanal)', async () => {
+  it('keeps "when" without a channel, promising no one (#4229), saving only the window (t10-semcanal)', async () => {
     const wrapper = montar({ canais: [], atuais: [] });
-    expect(no('[data-quem-recebe]')).not.toBeNull();
+    expect(document.body.textContent).not.toContain('QUEM_RECEBE');
     radio('AGENTS.JORNADA.ONDE_QUANDO.SEMPRE').click();
     expect(radio('AGENTS.JORNADA.ONDE_QUANDO.FORA')).not.toBeUndefined();
     radio('AGENTS.JORNADA.ONDE_QUANDO.FORA').click();
@@ -385,12 +384,6 @@ describe('GavetaOndeQuandoFase2', () => {
         { id: 7, config: { response_window: 'outside_business_hours' } },
       ],
     ]);
-    wrapper.unmount();
-  });
-
-  it('shows who receives the hand-off for a stopped agent too (t10-parado)', () => {
-    const wrapper = montar({ atendendo: false });
-    expect(no('[data-quem-recebe]')).not.toBeNull();
     wrapper.unmount();
   });
 

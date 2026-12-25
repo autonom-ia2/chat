@@ -46,6 +46,90 @@ RSpec.describe 'Primeiros passos com o Guia', type: :request do
     expect(response.parsed_body).to eq(montada)
   end
 
+  it 'anota o que achou onde o Guia lembra da empresa, e "não é a minha" tira', :aggregate_failures do
+    anotado = -> { Autonomia::Guide::Memoria.fatos_da_empresa(account).pluck(:chave, :texto).to_h }
+    descoberta(:clara, achada)
+    etapa('empresa')
+    expect(anotado.call).to eq('site' => 'pneussul.com.br', 'nome_fantasia' => 'Pneus Sul')
+
+    delete base, headers: admin.create_new_auth_token, as: :json
+    expect(anotado.call).to be_empty
+  end
+
+  it 'do que a pessoa contou, anota o ramo que a IA entendeu, e tira se a empresa for outra', :aggregate_failures do
+    anotado = -> { Autonomia::Guide::Memoria.fatos_da_empresa(account).pluck(:chave, :texto).to_h }
+    descoberta(:nada)
+    proposta = Onboarding::Montagem::Proposta.padrao({}).merge('ramo' => 'Loja de pneus usados')
+    ia = instance_double(Onboarding::Montagem::Proposta, perform: proposta)
+    allow(Onboarding::Montagem::Proposta).to receive(:new).and_return(ia)
+    allow(ia).to receive(:corrigir) do
+      nova = Onboarding::Montagem::Atual.de(Account.find(account.id)).merge('ramo' => 'Oficina')
+      { 'proposta' => nova, 'fala' => 'Pronto.', 'mudou' => true, 'outra_empresa' => false }
+    end
+
+    etapa('empresa', conta: 'Nenhuma, eu vendo pneu usado')
+    expect(anotado.call).to be_empty
+    etapa('montar')
+    expect(anotado.call).to eq('o_que_vende' => 'Loja de pneus usados')
+    etapa('corrigir', pedido: 'Na verdade é uma oficina')
+    expect(anotado.call).to eq('o_que_vende' => 'Oficina')
+
+    delete base, headers: admin.create_new_auth_token, as: :json
+    expect(anotado.call).to be_empty
+  end
+
+  it 'montada sem IA, anota as palavras dela, e a correção troca', :aggregate_failures do
+    anotado = -> { Autonomia::Guide::Memoria.fatos_da_empresa(account).pluck(:chave, :texto).to_h }
+    descoberta(:nada)
+    etapa('empresa', conta: 'Vendo pneus usados')
+    etapa('montar')
+    expect(anotado.call).to eq('o_que_vende' => 'Vendo pneus usados')
+
+    ia = instance_double(Onboarding::Montagem::Proposta)
+    allow(Onboarding::Montagem::Proposta).to receive(:new).and_return(ia)
+    allow(ia).to receive(:corrigir) do
+      nova = Onboarding::Montagem::Atual.de(Account.find(account.id)).merge('ramo' => 'Oficina')
+      { 'proposta' => nova, 'fala' => 'Pronto.', 'mudou' => true, 'outra_empresa' => false }
+    end
+    etapa('corrigir', pedido: 'Na verdade é uma oficina')
+    expect(anotado.call).to eq('o_que_vende' => 'Oficina')
+  end
+
+  it 'montada sem IA, o CNPJ ou o site que não abriu não vira o que ela vende', :aggregate_failures do
+    descoberta(:nada)
+    ['81.403.412/0001-74', 'https://www.pneussul.com.br/contato'].each do |resposta|
+      etapa('empresa', conta: resposta)
+      expect(etapa('montar')['montado']).to be_nil
+      expect(Autonomia::Guide::Memoria.fatos_da_empresa(account)).to be_empty
+    end
+  end
+
+  it 'montada sem IA, o que ela contou sai quando a empresa é outra', :aggregate_failures do
+    anotado = -> { Autonomia::Guide::Memoria.fatos_da_empresa(account).pluck(:chave, :texto).to_h }
+    descoberta(:nada)
+    etapa('empresa', conta: 'Vendo pneus usados')
+    etapa('montar')
+
+    delete base, headers: admin.create_new_auth_token, as: :json
+    expect(anotado.call).to be_empty
+  end
+
+  it 'o CNPJ resolve sozinho, mesmo com candidatas na tela e sem IA' do
+    descoberta(:duvida, achada.candidata, achada.candidata)
+    etapa('empresa')
+    allow(Onboarding::Montagem::Escolha).to receive(:new).and_return(instance_double(Onboarding::Montagem::Escolha, perform: nil))
+    descoberta(:clara, achada)
+
+    expect(etapa('empresa', conta: '81.403.412/0001-74')).to include('situacao' => 'clara')
+  end
+
+  it 'o CNPJ no meio da resposta vale mais que a frase' do
+    descoberta(:clara, achada)
+    etapa('empresa', conta: 'É a 81.403.412/0001-74.')
+
+    expect(Onboarding::Empresa::Descoberta).to have_received(:new).with(hash_including(resposta: { cnpj: '81403412000174' }))
+  end
+
   it 'na dúvida não guarda a empresa, e o que a pessoa conta vale' do
     descoberta(:duvida, achada.candidata, achada.candidata)
 
@@ -69,6 +153,67 @@ RSpec.describe 'Primeiros passos com o Guia', type: :request do
     descoberta(:nada)
 
     expect(etapa('empresa', conta: 'É a de Curitiba')).to include('situacao' => 'clara')
+  end
+
+  describe 'o pedido de uma empresa que ela já abandonou' do
+    let(:anotado) { Autonomia::Guide::Memoria.fatos_da_empresa(account).pluck(:chave, :texto).to_h }
+
+    def na_fila(nome, **outros)
+      post base, params: { etapa: nome, **outros }, headers: admin.create_new_auth_token, as: :json
+      response.parsed_body['id']
+    end
+
+    # Ela disse que não era a dela, respondeu de novo, e a conta foi montada para a empresa certa.
+    def trocar_de_empresa
+      delete base, headers: admin.create_new_auth_token, as: :json
+      descoberta(:nada)
+      etapa('empresa', conta: 'Vendo bolo')
+      etapa('montar')
+    end
+
+    it 'a busca atrasada não põe a antiga no lugar da nova' do
+      descoberta(:clara, achada)
+      antigo = na_fila('empresa', conta: '81.403.412/0001-74')
+      trocar_de_empresa
+      descoberta(:clara, achada)
+      Crm::Ai::InteractiveJob.perform_now(antigo)
+
+      expect(anotado).to eq('o_que_vende' => 'Vendo bolo')
+    end
+
+    it 'a montagem atrasada não anota nada: a empresa nova ainda é montada pelo pedido dela', :aggregate_failures do
+      descoberta(:nada)
+      etapa('empresa', conta: 'Vendo pneu usado')
+      antigo = na_fila('montar')
+      delete base, headers: admin.create_new_auth_token, as: :json
+      etapa('empresa', conta: 'Vendo bolo')
+      Crm::Ai::InteractiveJob.perform_now(antigo)
+
+      expect(Autonomia::Guide::Memoria.fatos_da_empresa(account)).to be_empty
+      expect(etapa('montar')['montado']).to be_present
+      expect(anotado).to eq('o_que_vende' => 'Vendo bolo')
+    end
+
+    { 'troca o ramo' => { 'mudou' => true, 'outra_empresa' => false },
+      'diz que a empresa é outra' => { 'mudou' => false, 'outra_empresa' => true } }.each do |caso, resposta|
+      it "a correção atrasada que #{caso} não mexe na nova", :aggregate_failures do
+        descoberta(:nada)
+        etapa('empresa', conta: 'Vendo pneu usado')
+        etapa('montar')
+        antigo = na_fila('corrigir', pedido: 'Na verdade é uma oficina')
+        trocar_de_empresa
+        proposta = Onboarding::Montagem::Atual.de(account.reload).merge('ramo' => 'Oficina')
+        ia = instance_double(Onboarding::Montagem::Proposta, corrigir: { 'proposta' => proposta, 'fala' => 'Pronto.', **resposta })
+        allow(Onboarding::Montagem::Proposta).to receive(:new).and_return(ia)
+        Crm::Ai::InteractiveJob.perform_now(antigo)
+
+        expect(ia).to have_received(:corrigir)
+        get "/api/v1/accounts/#{account.id}/ai_requests/#{antigo}", headers: admin.create_new_auth_token, as: :json
+        expect(response.parsed_body['result']).to include('fala' => nil, 'mudou' => false, 'outra_empresa' => false)
+        expect(anotado).to eq('o_que_vende' => 'Vendo bolo')
+        expect(Onboarding::Montagem::Ficha.new(account.reload).identidade).to include('conta' => 'Vendo bolo')
+      end
+    end
   end
 
   describe 'quando ela responde com o CNPJ ou o site' do

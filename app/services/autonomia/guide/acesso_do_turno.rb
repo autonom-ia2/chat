@@ -12,8 +12,10 @@ class Autonomia::Guide::AcessoDoTurno
   # O que o agente comum, sem função, lê (`CrmPermissions`, `ConversationPolicy`, `ContactPolicy`): assim quem recebe uma
   # função que lê tudo isso, ou volta a ser agente comum, não perde a conversa.
   DO_AGENTE = %w[contact_view conversation_view crm_view crm_view_reports].freeze
-  # Os avisos que `Entrega` manda também a quem cuida das integrações; os outros são só de administrador.
+  # Os avisos que `Entrega` manda também a quem cuida das integrações; os outros são só de administrador,
+  # menos o do gasto, que é de quem vê os custos da conta (#4085).
   AVISOS_DAS_INTEGRACOES = %w[segredo_do_email: email_parado:].freeze
+  AVISO_DO_GASTO = 'gasto:'.freeze
   # Quem lê todas as conversas das próprias caixas lê o que estas chaves deixavam ler; a primeira inclui a segunda.
   INCLUIDA_EM = {
     'conversation_unassigned_manage' => %w[conversation_view],
@@ -26,6 +28,30 @@ class Autonomia::Guide::AcessoDoTurno
   end
 
   def self.de(account, user) = new(account.account_users.find_by(user_id: user.id))
+
+  # A marca do turno do aviso que traz o custo da conta, ou do resumo que o repete (#4085): quem deixa de ver os custos deixa de
+  # ver o valor na conversa. O resumo pede o acesso de todos os que ele repete. {} nos outros avisos, que não têm marca.
+  def self.marca_do_aviso(aviso)
+    permissoes = permissoes_do_aviso(aviso.chave, aviso.sinal)
+    return {} unless permissoes.include?('financial_view')
+
+    { CHAVE => { 'permissoes' => permissoes, 'caixas' => [], 'times' => [] } }
+  end
+
+  # O que é preciso ter para receber o aviso, ou todos os que o resumo repete: um que já se apagou conta como de administrador.
+  def self.permissoes_do_aviso(chave, sinal)
+    resumidos = Array(sinal.to_h['avisos'])
+    chaves = resumidos.empty? ? [chave.to_s] : ::Autonomia::Guide::Aviso.where(id: resumidos).pluck(:chave)
+    permissoes = chaves.map { |uma| permissao_da_chave(uma) }
+    permissoes << 'administrator' if chaves.size < resumidos.size
+    permissoes.uniq
+  end
+
+  def self.permissao_da_chave(chave)
+    return 'financial_view' if chave.start_with?(AVISO_DO_GASTO)
+
+    chave.start_with?(*AVISOS_DAS_INTEGRACOES) ? 'integration_manage' : 'administrator'
+  end
 
   # O que gravar no turno que está sendo respondido.
   def marca
@@ -51,13 +77,14 @@ class Autonomia::Guide::AcessoDoTurno
   # Saiu com um acesso que a pessoa perdeu. O turno sem marca continua à vista dela.
   def esconde?(turno) = !sem_marca?(turno) && !cabe?(turno)
 
-  # O aviso do Guia (#935) não tem marca: vale se a pessoa ainda o receberia hoje.
+  # O aviso do Guia (#935) não tem marca: vale se a pessoa ainda o receberia hoje. O resumo, se ela receberia todos os que ele
+  # repete.
   def recebe_aviso?(aviso_id)
     return false if @hoje.nil?
     return true if @hoje.administrator?
-    return false unless @hoje.permission_granted?('integration_manage')
 
-    ::Autonomia::Guide::Aviso.where(id: aviso_id).pick(:chave).to_s.start_with?(*AVISOS_DAS_INTEGRACOES)
+    chave, sinal = ::Autonomia::Guide::Aviso.where(id: aviso_id).pick(:chave, :sinal)
+    self.class.permissoes_do_aviso(chave, sinal).all? { |permissao| @hoje.permission_granted?(permissao) }
   end
 
   private

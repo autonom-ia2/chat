@@ -118,6 +118,68 @@ RSpec.describe Crm::Reports::AiUsage do
     expect(only_pipeline.dig(:totals, :period_spend, :cost_usd)).to be_within(0.000001).of(0.01)
   end
 
+  # #4085: o que roda na nossa chave não é gasto da conta. Conta como uso e fica à parte, sem valor.
+  it 'leaves what runs on our key out of the money and counts it apart', :aggregate_failures do
+    account = create(:account)
+    create(:crm_ai_usage_event, account: account, feature: 'guia_tarefa', cost_estimate: 0.02, chave: 'conta')
+    create(:crm_ai_usage_event, account: account, feature: 'guia', cost_estimate: 5, cached_tokens: 900, chave: 'plataforma')
+    create(:crm_ai_usage_event, account: account, feature: 'jev_guia', model: 'jev-1.13.0', cost_estimate: 7, chave: nil)
+
+    result = payload(account: account)
+
+    expect(result[:por_nossa_conta]).to eq(usage_count: 2)
+    expect(result[:totals]).to include(usage_count: 3, cache_savings: include(cost_usd: 0.0))
+    expect(result.dig(:totals, :period_spend, :cost_usd)).to eq(0.02)
+    expect(result.dig(:totals, :average_cost, :cost_usd)).to eq(0.02)
+    expect(result[:spend_by_resource].pluck(:resource, :usage_count)).to eq([['Guia da Plataforma', 1]])
+    expect(result[:time_series]).to contain_exactly(include(usage_count: 3, cost_usd: 0.02))
+    nossos, pagos = result.dig(:history, :rows).partition { |row| row[:por_nossa_conta] }
+    expect(nossos.size).to eq(2)
+    expect(nossos.flat_map(&:keys)).not_to include(:cost_usd, :cost_brl)
+    expect(pagos.first[:cost_usd]).to eq(0.02)
+  end
+
+  # #4085: gravado antes da coluna. Depois da chave que a conta tem hoje, foi ela; antes, não dá para saber.
+  it 'counts an old use nobody knows who paid for, without money and without saying who paid', :aggregate_failures do
+    account = create(:account)
+    allow(Integrations::Openai::KeyValidator).to receive(:valid?).and_return(true)
+    create(:integrations_hook, account: account, app_id: 'crm_kanban_ai', hook_type: :account, settings: { 'api_key' => 'chave-de-teste' },
+                               created_at: 2.days.ago)
+    create(:crm_ai_usage_event, account: account, cost_estimate: 0.02, chave: nil, created_at: 1.day.ago)
+    create(:crm_ai_usage_event, account: account, cost_estimate: 5, chave: nil, created_at: 4.days.ago)
+
+    result = payload(account: account)
+
+    expect(result[:por_nossa_conta]).to eq(usage_count: 0)
+    expect(result[:totals]).to include(usage_count: 2, paid_count: 1, sem_valor_count: 1, period_spend: include(cost_usd: 0.02),
+                                       average_cost: include(cost_usd: 0.02))
+    pago, antigo = result.dig(:history, :rows)
+    expect(pago[:cost_usd]).to eq(0.02)
+    expect(antigo.keys).not_to include(:cost_usd, :cost_brl, :por_nossa_conta)
+    expect(result[:time_series].map { |ponto| ponto[:cost_usd] }).to eq([nil, 0.02])
+    expect(result[:spend_by_resource].sum { |linha| linha[:usage_count] }).to eq(1)
+  end
+
+  it 'gives the uses, and no money, when nobody knows who paid for any of them', :aggregate_failures do
+    account = create(:account)
+    create(:crm_ai_usage_event, account: account, cost_estimate: 5, chave: nil)
+    create(:crm_ai_usage_event, account: account, cost_estimate: 5, chave: 'plataforma')
+
+    result = payload(account: account)
+
+    expect(result).to include(com_valores: true, totals: { usage_count: 2 }, por_nossa_conta: { usage_count: 1 })
+    expect(result[:spend_by_resource].pluck(:usage_count)).to eq([1])
+    expect(result.to_json).not_to include('cost_usd')
+  end
+
+  it 'a failed call without a mark does not hide the zero spend of who uses our key' do
+    account = create(:account)
+    create(:crm_ai_usage_event, account: account, chave: 'plataforma')
+    create(:crm_ai_usage_event, account: account, chave: nil, cost_estimate: 0)
+
+    expect(payload(account: account).dig(:totals, :period_spend, :cost_usd)).to eq(0.0)
+  end
+
   it 'builds a time series by the selected group_by' do
     account = create(:account)
     create(:crm_ai_usage_event, account: account, cost_estimate: 0.01, created_at: Time.zone.parse('2026-06-28 10:05:00'))

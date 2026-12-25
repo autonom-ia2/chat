@@ -173,9 +173,14 @@ class AutonomiaGuideAPI extends ApiClient {
     return axios.patch(`${this.url}_memorias/${id}`, { texto });
   }
 
-  // Sem desfazer.
+  // Sai na hora. Devolve { token }, que o desfazer manda de volta.
   apagarMemoria(id) {
     return axios.delete(`${this.url}_memorias/${id}`);
+  }
+
+  // { memoria }: a que vale agora. Nula: era de uma empresa que a conta não é mais.
+  desfazerMemoria(token) {
+    return axios.post(`${this.url}_memorias/desfazer`, { token });
   }
 
   // #935 — os avisos do Guia para quem pede: { avisos, novos }. Só administrador.

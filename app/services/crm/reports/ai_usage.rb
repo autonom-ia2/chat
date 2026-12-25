@@ -36,6 +36,10 @@ class Crm::Reports::AiUsage < Crm::Reports::BaseReport
     'Outros'
   end
 
+  # O que roda na nossa chave não é gasto da conta (#4085): fica fora do dinheiro, dos recursos e da economia, e aparece
+  # em `por_nossa_conta`, só com o número de usos. O uso antigo de que não se sabe quem pagou conta como uso e vem sem valor.
+  # O total de usos conta todos.
+  #
   # `com_valores: false` (#1969): who sees AI usage but not the account's costs (no financial_view) gets counts and
   # tokens only, without money, exchange rate or cache savings.
   def initialize(com_valores: false, **)
@@ -51,6 +55,7 @@ class Crm::Reports::AiUsage < Crm::Reports::BaseReport
       exchange_rate: (exchange_rate_payload if @com_valores),
       totals: totals_payload,
       spend_by_resource: spend_by_resource,
+      por_nossa_conta: { usage_count: usage_scope.por_nossa_conta.count },
       time_series: time_series,
       history: history_payload
     }.compact
@@ -79,16 +84,19 @@ class Crm::Reports::AiUsage < Crm::Reports::BaseReport
 
   def totals_payload
     count = usage_scope.count
-    return { usage_count: count } unless @com_valores
+    return { usage_count: count } unless mostra_valores?
 
-    spend_usd = usage_scope.sum(:cost_estimate)
+    spend_usd = paid_scope.sum(:cost_estimate)
+    paid_count = paid_scope.count
     savings_usd = cache_savings_usd
     full_cost = spend_usd.to_d + savings_usd
 
     {
       usage_count: count,
+      paid_count: paid_count,
+      sem_valor_count: sem_saber_scope.count,
       period_spend: money_payload(spend_usd),
-      average_cost: money_payload(count.zero? ? 0 : spend_usd.to_d / count),
+      average_cost: money_payload(paid_count.zero? ? 0 : spend_usd.to_d / paid_count),
       cache_savings: money_payload(savings_usd),
       cache_savings_pct: full_cost.zero? ? 0.0 : percentage(savings_usd / full_cost)
     }
@@ -96,17 +104,22 @@ class Crm::Reports::AiUsage < Crm::Reports::BaseReport
 
   def spend_by_resource
     grouped = accumulate_resource_totals
-    order = @com_valores ? :cost_usd : :usage_count
+    order = mostra_valores? ? :cost_usd : :usage_count
     grouped.sort_by { |_resource, data| -data[order] }.map { |resource, data| serialize_resource(resource, data) }
   end
 
   def accumulate_resource_totals
     grouped = Hash.new { |memo, key| memo[key] = empty_resource_totals }
-    Crm::AiUsageEvent.spend_by_feature(usage_scope).each do |feature, data|
+    Crm::AiUsageEvent.spend_by_feature(resource_scope).each do |feature, data|
       resource = self.class.resource_for_feature(feature, log_unknown: true)
       add_feature_totals(grouped[resource], data)
     end
     grouped
+  end
+
+  # Sem valores a mostrar, os usos por recurso, inclusive os que não se sabe quem pagou.
+  def resource_scope
+    mostra_valores? ? paid_scope : usage_scope.fora_da_nossa_conta
   end
 
   def add_feature_totals(totals, data)
@@ -122,9 +135,11 @@ class Crm::Reports::AiUsage < Crm::Reports::BaseReport
   end
 
   def time_series
-    costs = @com_valores ? usage_scope.group(bucket_expression).sum(:cost_estimate) : {}
+    costs = mostra_valores? ? paid_scope.group(bucket_expression).sum(:cost_estimate) : {}
+    sem_valor = sem_saber_scope.group(bucket_expression).count
     usage_scope.group(bucket_expression).count.sort_by { |bucket, _count| bucket.to_s }.map do |bucket, count|
-      { timestamp: bucket_timestamp(bucket), usage_count: count }.merge(money_payload(costs[bucket]))
+      custo = costs[bucket] || (0 unless sem_valor.key?(bucket))
+      { timestamp: bucket_timestamp(bucket), usage_count: count }.merge(custo ? money_payload(custo) : {})
     end
   end
 
@@ -148,12 +163,12 @@ class Crm::Reports::AiUsage < Crm::Reports::BaseReport
       cached_tokens: event.cached_tokens,
       output_tokens: event.output_tokens,
       total_tokens: event.input_tokens.to_i + event.output_tokens.to_i
-    }.merge(money_payload(event.cost_estimate))
+    }.merge(quem_pagou(event))
   end
 
   def history_scope
     usage_scope
-      .select(:id, :feature, :input_tokens, :cached_tokens, :output_tokens, :cost_estimate, :created_at, :pipeline_id)
+      .select(:id, :feature, :model, :chave, :input_tokens, :cached_tokens, :output_tokens, :cost_estimate, :created_at, :pipeline_id)
       .order(created_at: :desc, id: :desc)
   end
 

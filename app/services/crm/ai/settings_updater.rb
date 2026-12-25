@@ -25,11 +25,12 @@ module Crm
         ai['enabled'] = cast_boolean(@params[:enabled], default: true) if @params.key?(:enabled)
         ai['auto_move_enabled'] = cast_boolean(@params[:auto_move_enabled], default: false) if @params.key?(:auto_move_enabled)
         if @params.key?(:attribute_extraction_enabled)
-          ai['attribute_extraction_enabled'] = cast_boolean(
-            @params[:attribute_extraction_enabled],
-            default: false
-          )
+          ai['attribute_extraction_enabled'] = cast_boolean(@params[:attribute_extraction_enabled], default: false)
         end
+        # A IA de assunto escolher a etapa em que o card nasce (#4229): só fica gravado o desligado, e ele sai quando a conta
+        # liga o movimento automático (os dois são desligados juntos, Crm::Entrega::EscolherQuemRecebe).
+        ai['assunto_na_etapa'] = false if @params[:assunto_na_etapa] == false
+        ai.delete('assunto_na_etapa') if @params.key?(:auto_move_enabled) && ai['auto_move_enabled']
         ai['score_enabled'] = cast_boolean(@params[:score_enabled], default: false) if @params.key?(:score_enabled)
         ai['callback_enabled'] = cast_boolean(@params[:callback_enabled], default: true) if @params.key?(:callback_enabled)
         ai['callback_mode'] = normalize_callback_mode(@params[:callback_mode]) if @params.key?(:callback_mode)

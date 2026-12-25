@@ -33,6 +33,18 @@ RSpec.describe EmailCampaigns::Ai::PollJob do
     expect(event.cost_estimate.to_f).to be_within(1e-9).of(0.006)
   end
 
+  it 'records whose key paid and the web searches of the generation', :aggregate_failures do
+    allow(Crm::Ai::CredentialResolver).to receive(:new)
+      .and_return(instance_double(Crm::Ai::CredentialResolver, resolve: { api_key: 'test-key', source: :system }))
+    allow(client).to receive(:retrieve).and_return(result.merge(buscas: 2))
+
+    described_class.perform_now(123, 'generation', 'resp_old', 0)
+
+    event = Crm::AiUsageEvent.last
+    expect(event.chave).to eq('plataforma')
+    expect(event.cost_estimate.to_f).to be_within(1e-9).of(0.026)
+  end
+
   it 'does not charge twice when another polling job already persisted the generation' do
     allow(campaign).to receive(:ai_succeed!).and_return(false)
 

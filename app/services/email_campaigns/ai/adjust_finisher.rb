@@ -20,11 +20,11 @@ class EmailCampaigns::Ai::AdjustFinisher
     @adjustment = adjustment
   end
 
-  def call(text:, usage:, model:)
+  def call(text:, usage:, model:, chave: nil, buscas: 0)
     return unless EmailCampaigns::Ai::Adjustment.claim_response(@campaign, @response_id)
 
     Crm::Ai::UsageRecorder.record(account: @campaign.account, feature: 'email', model: model, usage: usage,
-                                  reasoning_effort: 'high')
+                                  reasoning_effort: 'high', chave: chave, buscas: buscas)
     finish(text)
     @client.delete(@response_id)
   end

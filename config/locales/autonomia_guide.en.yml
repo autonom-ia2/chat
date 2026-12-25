@@ -120,6 +120,10 @@ en:
       not_done_yet: 'It was not done. Tap "Yes, go ahead" to try again.'
       not_sure: 'I could not tell whether this was done. Take a look before asking again.'
       in_progress: 'This is already being done. Wait a moment.'
+      corrigida: 'This changed. The one that counts is on the new card, in your chat with the Guide.'
+      ja_foi: 'I changed nothing: you had already confirmed this request, and it stands as it was.'
+      ja_foram: 'I changed nothing: you had already confirmed these requests, and they stand as they were.'
+      ja_foi_e_segue: 'You had already confirmed one of these requests, and I changed nothing in it. Now answer the one below.'
       file:
         required: 'Choose a file to attach.'
         invalid_type: 'I cannot open "%{nome}". Send a photo, a PDF, Word or Excel.'
@@ -140,6 +144,15 @@ en:
         vigias_desligadas:
           one: 'I turned off the watch %{nomes}: I could not open what it followed with your access, and the person who created it is no longer an admin.'
           other: 'I turned off the watches %{nomes}: I could not open what they followed with your access, and the person who created them is no longer an admin.'
+        gasto:
+          voce: 'You'
+          formato_do_dia: '%m/%d'
+          hoje: 'today (%{data})'
+          ontem: 'yesterday (%{data})'
+          no_dia: 'on %{data}'
+          fora_do_normal: '%{quem} spent %{gasto} with the Guide %{quando}. On other days, the average is %{normal}.'
+          dia_alto: '%{quem} spent %{gasto} with the Guide %{quando}. That is a high amount for one day.'
+          pergunta: 'Want to see how much the account is spending on AI?'
         canal_caiu: '%{canal} disconnected the inbox "%{caixa}". Until you reconnect it, its messages may not arrive or go out. Open the inbox and sign in again with the same account. Want me to show you how?'
         whatsapp_api_caiu:
           respostas: 'On the inbox "%{caixa}", replying after 24 hours needs an approved template again, because its phone disconnected. Everything else works. To bring it back, generate a new QR code on the inbox page and scan it with that phone. Want me to show you how?'
@@ -320,6 +333,25 @@ en:
             rotulo: 'Say who gets it'
             pedido: 'I want to say who gets this campaign. Which audiences and labels can I use?'
             mesmo_assim: 'Schedule it anyway'
+          caixa:
+            falta: 'You still need to choose which number sends it.'
+            rotulo: 'Choose the number'
+            pedido: 'I want to choose which number sends this campaign. Which ones can I use?'
+            qual: 'Which number sends the campaign?'
+            este: 'I want this campaign to go out from the number %{numero}.'
+            com_final: '%{nome}, ending in %{final}'
+          conectar:
+            falta: 'You still need to connect a number that can send campaigns.'
+            rotulo: 'Connect a number'
+            pedido: 'I want to connect a number to send this campaign.'
+          acesso:
+            falta: 'You do not have access to the number that sends campaigns yet.'
+            rotulo: 'See who can give access'
+            pedido: 'I need access to the number that sends campaigns. Who can give it to me?'
+          desligado:
+            falta: 'Campaigns from this number are not turned on in your account yet. Our team turns them on.'
+            rotulo: 'See how to ask'
+            pedido: 'I want to ask the platform team to turn on campaigns from this number in my account. How do I ask?'
           mensagem:
             rotulo: 'Complete the message'
             pedido: 'I want to complete the message of this campaign. Ask me only for what is missing.'
@@ -351,6 +383,14 @@ en:
           escolhida: 'The others get version %{versao}, which was already chosen.'
         todos: '%{pessoas}, out of all your contacts'
         menos: 'except whoever has the label %{nomes}'
+        sem_conta:
+          linha: '%{quem} (could not count them right now)'
+          todos: 'all your contacts'
+          etiquetas:
+            one: 'the people with the label %{nomes}'
+            other: 'the people with the labels %{nomes}'
+          lista: 'the people on the list of this campaign'
+          faltam: 'the people who have not received it yet'
         publico: '%{pessoas} from the audience %{nome}'
         ate_pessoas:
           one: 'up to 1 person'
