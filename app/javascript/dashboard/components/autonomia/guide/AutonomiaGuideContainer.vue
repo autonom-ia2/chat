@@ -425,7 +425,7 @@ const ondeVer = item => {
 };
 const fraseDeQueMudou = item => {
   if (item.acao.mudou.conversa_id) return 'AUTONOMIA_GUIDE.ACTION.MOVED';
-  return ondeVer(item)
+  return item.acao.mudou.onde_ver
     ? 'AUTONOMIA_GUIDE.ACTION.MOVED_DONE'
     : 'AUTONOMIA_GUIDE.ACTION.MOVED_GONE';
 };
