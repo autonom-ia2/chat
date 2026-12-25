@@ -76,7 +76,7 @@ RSpec.describe Autonomia::Guide::Chat do
 
     expect(responder('A Ana resolveu mais.', registro: registro)).to eq(responder('A Ana resolveu mais.'))
     expect(registro.diagnostico['tempos'].keys).to contain_exactly(
-      'agente_ms', 'diagnostico_ms', 'tela_ms', 'catalogo_ms', 'reescrita_ms', 'anexos_ms', 'resposta_ms'
+      'agente_ms', 'diagnostico_ms', 'tela_ms', 'catalogo_ms', 'explicacoes_ms', 'reescrita_ms', 'anexos_ms', 'resposta_ms'
     )
   end
 

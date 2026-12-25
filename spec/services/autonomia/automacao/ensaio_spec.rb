@@ -542,7 +542,8 @@ RSpec.describe Autonomia::Automacao::Ensaio, :automacao_motor do
     antes = contar.call
     expect { ensaio(receita(se, acao, esperar_passo('e1'))) }.not_to have_enqueued_job
     expect(contar.call).to eq(antes)
-    expect(chaves.call).to eq(redis)
+    # Só as novas: as de outros testes vencem sozinhas, até no meio deste.
+    expect(chaves.call - redis).to eq([])
     expect(ActionCable.server).not_to have_received(:broadcast)
   end
 end

@@ -34,10 +34,13 @@ RSpec.describe Autonomia::Guide::Formatos do
     expect(fontes.do_repositorio?('/tmp/fora/app/controllers/x.rb')).to be(false)
   end
 
-  it 'cobre exatamente o catálogo de ações do Guia' do
+  # As que exigem a mão da pessoa (#4085) também têm formato, e o Guia não as faz.
+  it 'cobre exatamente o catálogo de ações do Guia e as que exigem a mão', :aggregate_failures do
     catalogo = Autonomia::Guide::Acoes.new(account: nil, user: nil).catalogo
+    a_mao = Autonomia::Guide::ExigeAMao::ACOES.keys.reject { |acao| acao.start_with?('GET ') }
 
-    expect(described_class.todos.keys.sort).to eq(catalogo)
+    expect(described_class.todos.keys).to match_array(catalogo + a_mao)
+    expect(catalogo & a_mao).to eq([])
   end
 
   # #1720 — o "Salvar" da gaveta Onde e quando: o "Quando atende" com os valores da validação do Agent.

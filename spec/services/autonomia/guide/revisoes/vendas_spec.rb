@@ -104,13 +104,15 @@ RSpec.describe Autonomia::Guide::Revisoes::Vendas do
     expect(vendas.da(uma)).to match([a_hash_including(fechou_em: '2026-12-31')])
   end
 
-  it 'sem período, a venda antiga que não guardou quando fechou não derruba a leitura' do
+  it 'sem período, a venda antiga que não guardou quando fechou não derruba a leitura', :aggregate_failures do
     lida = conversa
     venda('lost', '2026-12-10 10:00', da_conversa: lida, motivo: 'Preço')
     account.crm_cards.last.update_columns(closed_at: nil) # rubocop:disable Rails/SkipsModelValidations
     vendas = described_class.new(account: account, user: admin, desfecho: 'perdida', periodo: nil...nil)
 
-    expect(vendas.da(lida)).to match([hash_including(motivo_registrado: 'Preço').and(hash_excluding(:fechou_em))])
+    expect(vendas.da(lida).size).to eq(1)
+    expect(vendas.da(lida).first).to include(motivo_registrado: 'Preço')
+    expect(vendas.da(lida).first).not_to have_key(:fechou_em)
   end
 
   it 'recusa um desfecho que não existe' do

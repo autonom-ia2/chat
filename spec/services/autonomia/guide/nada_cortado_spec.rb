@@ -104,7 +104,7 @@ RSpec.describe 'Guia: nada cortado no caminho até o modelo' do
     expect(anotacoes.map(&:length).uniq).to eq([200])
     expect(anotacoes.reject { |texto| tudo.include?(texto) }).to eq([])
     expect(tudo).to include('recurso_novo_de_teste/(0/detalhes, 1/detalhes', ', 99/detalhes)', 'Reclamações de outubro',
-                            'acao parar.]', 'FIM-DO-FILTRO', '(50 selecionados na tela)')
+                            'acao parar.', 'com acao ler.]', 'FIM-DO-FILTRO', '(50 selecionados na tela)')
     expect(mensagens.last).to eq(['user', fala])
     expect((4..11).reject { |n| tudo.include?("FIM-FEITO#{n} (feito)") }).to eq([])
     # O diagnóstico sai em itens inteiros e diz quantos faltaram.

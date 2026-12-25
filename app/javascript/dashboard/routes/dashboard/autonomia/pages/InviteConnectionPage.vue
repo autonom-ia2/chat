@@ -12,6 +12,10 @@ import {
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { useMapGetter } from 'dashboard/composables/store';
+import {
+  getUserPermissions,
+  hasPermissions,
+} from 'dashboard/helper/permissionsHelper';
 import Button from 'dashboard/components-next/button/Button.vue';
 import InviteConnectionAPI from 'dashboard/api/autonomia/inviteConnection';
 import WahaMemberConnectionAPI from 'dashboard/api/wahaMemberConnection';
@@ -25,6 +29,8 @@ const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const caixaDaLoja = useMapGetter('inboxes/getInbox');
+const usuario = useMapGetter('getCurrentUser');
+const idDaConta = useMapGetter('getCurrentAccountId');
 
 const id = ref(null);
 const doConvite = ref(null);
@@ -68,11 +74,31 @@ const pelaCaixa = async inboxId => {
   }
 };
 
+// Quem gerencia as caixas reconecta na aba de conexão da caixa. Se um link o trouxe para cá, ele segue para lá.
+const irParaACaixa = () => {
+  const gerencia = hasPermissions(
+    ['administrator', 'inbox_manage'],
+    getUserPermissions(usuario.value, idDaConta.value)
+  );
+  if (!gerencia) return false;
+  const { accountId, inboxId } = route.params;
+  router.replace(
+    inboxId
+      ? {
+          name: 'settings_inbox_show',
+          params: { accountId, inboxId, tab: 'connection' },
+        }
+      : { name: 'settings_inbox_list', params: { accountId } }
+  );
+  return true;
+};
+
 const carregar = async daRodada => {
   try {
     const inboxId = Number(route.params.inboxId);
     const achada = await (inboxId ? pelaCaixa(inboxId) : peloConvite());
     if (daRodada !== rodada) return;
+    if (!achada.api && irParaACaixa()) return;
     doConvite.value = achada.inbox ?? null;
     id.value = achada.id ?? null;
     api.value = achada.api ?? null;
@@ -81,6 +107,7 @@ const carregar = async daRodada => {
   } catch (erro) {
     if (daRodada !== rodada) return;
     if (recusada(erro)) {
+      if (irParaACaixa()) return;
       carregando.value = false;
       return;
     }

@@ -92,7 +92,8 @@ RSpec.describe 'Guia: vê tudo o que a pessoa vê' do
     allow(leitura).to receive(:new).and_return(instance_double(leitura, call: 'x' * 24_000))
     agente = Autonomia::Agents::Agent.create!(account: conta, name: 'Guia', agent_type: 'custom', status: :active, enabled: true,
                                               instruction: 'Guia.',
-                                              config: { 'with_knowledge' => false, 'native_tool_slugs' => [leitura.slug] })
+                                              config: { 'with_knowledge' => false, 'native_tool_slugs' => [leitura.slug],
+                                                        'system_key' => Autonomia::Guide::Seed::SYSTEM_KEY })
     saidas = nil
     allow(Crm::Ai::CredentialResolver).to receive(:new).and_return(instance_double(Crm::Ai::CredentialResolver, resolve: 'ai-credential'))
     cliente = instance_double(Crm::Ai::ResponsesClient)
