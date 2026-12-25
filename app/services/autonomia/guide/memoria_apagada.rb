@@ -30,22 +30,19 @@ class Autonomia::Guide::MemoriaApagada
 
     def campos_de(memoria)
       datas = memoria.slice(*DATAS).transform_values { |data| data&.iso8601(6) }
-      memoria.slice(*CAMPOS).merge(datas, 'lido_de' => lido_de(memoria))
+      memoria.slice(*CAMPOS).merge(datas, 'lido_de' => lido_de(memoria), 'apagada_em' => Time.current.iso8601(6))
     end
 
     # O CNPJ ou o site de onde o fato veio (e o CNPJ de onde veio esse site): trocado depois, o fato é de outra empresa.
-    # A fonte já foi apagada: vale o que ainda diz qual é a empresa.
+    # Vazio quando a fonte já tinha sido apagada.
     def lido_de(memoria)
-      agora = MEMORIA.fatos_da_empresa(memoria.account_id).where(chave: MEMORIA::FONTES_PUBLICAS).index_by(&:chave)
       fontes = {}
-      while memoria.publico? && memoria.chave != memoria.fonte && !fontes.key?(memoria.fonte)
+      while memoria&.publico? && memoria.chave != memoria.fonte && !fontes.key?(memoria.fonte)
         fonte = memoria.fonte
-        memoria = agora[fonte]
-        return agora.transform_values(&:texto) if memoria.nil?
-
-        fontes[fonte] = memoria.texto
+        memoria = MEMORIA.fatos_da_empresa(memoria.account_id).find_by(chave: fonte)
+        fontes[fonte] = memoria&.texto
       end
-      fontes
+      fontes.compact
     end
 
     def cifra
@@ -87,12 +84,22 @@ class Autonomia::Guide::MemoriaApagada
   # Sem CNPJ (ou site) agora, não há outra empresa: ela pode ter apagado os dois e estar trazendo de volta um por um.
   # Com a linha travada, a troca que está no meio termina antes. Só uma: a troca do CNPJ trava as duas na ordem dela.
   def de_outra_empresa?
+    return trocou_depois? if @campos['lido_de'].empty?
+
     travada = nil
     @campos['lido_de'].any? do |chave, texto|
       atual = (travada ? fatos : fatos.lock).find_by(chave: chave)
       travada ||= atual
       atual.present? && !atual.mesmo?(texto)
     end
+  end
+
+  # Sem a fonte para comparar: o CNPJ ou o site que alguém escreveu depois é de outra empresa. O que voltou com o Desfazer
+  # traz a data de antes.
+  def trocou_depois?
+    return false if [MEMORIA::PESSOA, @campos['chave']].include?(@campos['fonte'])
+
+    fatos.where(chave: MEMORIA::FONTES_PUBLICAS).exists?(updated_at: Time.zone.parse(@campos['apagada_em'])..)
   end
 
   def fatos = MEMORIA.fatos_da_empresa(@campos['account_id'])

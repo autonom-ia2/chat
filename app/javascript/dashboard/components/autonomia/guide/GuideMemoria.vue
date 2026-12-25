@@ -143,8 +143,8 @@ const tirarAsAntigas = (item, sairam = []) => {
     : t('AUTONOMIA_GUIDE.MEMORY.SAVED_NEW_SITE');
 };
 
-// -> salvou?
-const gravar = async (secao, item, texto) => {
+// `calada`: ela tocou em outro lápis, e o aviso cobriria os botões. A linha já mostra o texto novo. -> salvou?
+const gravar = async (secao, item, texto, calada) => {
   salvando.value = true;
   erro.value = '';
   try {
@@ -153,10 +153,10 @@ const gravar = async (secao, item, texto) => {
     // Continuou escrevendo enquanto salvava: o que veio depois fica no campo.
     if (editando.value === item.id && rascunho.value.trim() === texto)
       cancelar();
-    useAlert(
-      tirarAsAntigas(item, data.sairam),
-      data.sairam?.length ? { duration: 5000 } : null
-    );
+    const aviso = tirarAsAntigas(item, data.sairam);
+    const saiuAlgo = data.sairam?.length > 0;
+    if (saiuAlgo || !calada)
+      useAlert(aviso, saiuAlgo ? { duration: 5000 } : null);
     return true;
   } catch {
     // Embaixo do campo, e não num aviso que some: no celular ele cobria o botão Salvar.
@@ -174,10 +174,10 @@ const gravar = async (secao, item, texto) => {
 };
 
 let salvamento = null;
-const salvar = (secao, item) => {
+const salvar = (secao, item, calada = false) => {
   const texto = rascunho.value.trim();
   if (!salvamento && texto) {
-    salvamento = gravar(secao, item, texto).finally(() => {
+    salvamento = gravar(secao, item, texto, calada).finally(() => {
       salvamento = null;
     });
   }
@@ -197,7 +197,7 @@ const guardarAAberta = async () => {
   const aberta = secao && linhaDe(secao, editando.value);
   const texto = rascunho.value.trim();
   if (!aberta || !texto || texto === aberta.texto) return true;
-  salvar(secao, aberta);
+  salvar(secao, aberta, true);
   // De novo, até não sobrar nada do que ela escreveu enquanto salvava.
   return guardarAAberta();
 };
@@ -383,7 +383,7 @@ onMounted(carregar);
                   "
                   custom-text-area-class="!text-base"
                   min-height="1.5rem"
-                  class="!gap-2"
+                  class="!gap-1.5"
                   :message-type="erro ? 'error' : 'info'"
                   auto-height
                   autofocus
@@ -453,7 +453,7 @@ onMounted(carregar);
               </p>
               <div
                 v-if="secao.editavel"
-                class="flex shrink-0 self-center justify-end gap-3 w-[108px]"
+                class="flex shrink-0 self-center justify-end gap-3 w-[108px] [@media(hover:hover)]:mr-1"
               >
                 <Button
                   v-if="item.token"

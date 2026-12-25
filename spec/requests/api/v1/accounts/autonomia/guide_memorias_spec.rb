@@ -243,6 +243,25 @@ RSpec.describe 'Guia da Plataforma — o que eu sei', type: :request do
       expect(desfazer(token)).to be_nil
     end
 
+    it 'apagou o CNPJ, depois a cidade, desfez o CNPJ e trocou de empresa: a cidade não volta' do
+      cnpj = perfil.gravar(:cnpj, '12.345.678/0001-95', fonte: :cnpj)
+      cidade = perfil.gravar(:cidade, 'Campinas', fonte: :cnpj)
+      desfaz_o_cnpj = apagar(cnpj)
+      token = apagar(cidade)
+      desfazer(desfaz_o_cnpj)
+      fatos.find_by(chave: 'cnpj').corrigir('98.765.432/0001-98', autor: admin)
+
+      expect(desfazer(token)).to be_nil
+    end
+
+    it 'apagou o CNPJ, depois a cidade, e desfez os dois: os dois voltam' do
+      cnpj = perfil.gravar(:cnpj, '12.345.678/0001-95', fonte: :cnpj)
+      cidade = perfil.gravar(:cidade, 'Campinas', fonte: :cnpj)
+      [apagar(cnpj), apagar(cidade)].each { |token| desfazer(token) }
+
+      expect(fatos.pluck(:chave)).to contain_exactly('cnpj', 'cidade')
+    end
+
     it 'apagou o CNPJ e a cidade: os dois voltam, em qualquer ordem' do
       cnpj = perfil.gravar(:cnpj, '12.345.678/0001-95', fonte: :cnpj)
       cidade = apagar(perfil.gravar(:cidade, 'Campinas', fonte: :cnpj))

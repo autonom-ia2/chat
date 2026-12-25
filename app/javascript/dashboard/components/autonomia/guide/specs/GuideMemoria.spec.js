@@ -195,6 +195,7 @@ describe('GuideMemoria', () => {
       );
       expect(wrapper.text()).toContain('Prefere tópicos');
       expect(rascunho(wrapper)).toBe('Funil do Zé = funil Comercial');
+      expect(useAlert).not.toHaveBeenCalled();
     });
 
     it('não salvou: fica nela, com o texto e o erro', async () => {
