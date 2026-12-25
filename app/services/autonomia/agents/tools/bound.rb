@@ -98,11 +98,11 @@ class Autonomia::Agents::Tools::Bound
   # total. Cortando, ele precisa saber que cortou.
   def cabendo(output)
     texto = output.to_s
-    return texto if texto.length <= MAX_OUTPUT_CHARS
+    return texto if texto.length <= (maximo = @native&.max_saida || MAX_OUTPUT_CHARS)
 
     # O aviso entra DENTRO do teto, não depois dele: o teto existe para uma
     # ferramenta não comer o contexto, e um aviso que o estoura desmente o teto.
-    "#{texto[0, MAX_OUTPUT_CHARS - AVISO_DE_CORTE.length]}#{AVISO_DE_CORTE}"
+    "#{texto[0, maximo - AVISO_DE_CORTE.length]}#{AVISO_DE_CORTE}"
   end
 
   # O texto que o modelo lê quando a ferramenta HTTP falha, SEM registrar recusa: é o que o teste da

@@ -48,6 +48,10 @@ class Autonomia::Agents::Tools::Native::Base
       []
     end
 
+    # Quanto a saída desta ferramenta pode ter; acima disso o `Bound` corta. O padrão é o do atendimento. As que leem para o
+    # Guia têm mais (#4082): cada ida ao modelo custa segundos à pessoa, e dez leituras curtas não cobrem um mês de conversas.
+    def max_saida = MAX_OUTPUT_CHARS
+
     # Gate por agente: uma ferramenta que depende de recurso não configurado (conexão ausente,
     # feature desligada) não deve nem aparecer no prompt. Melhor não oferecer do que oferecer e
     # falhar na frente do cliente.

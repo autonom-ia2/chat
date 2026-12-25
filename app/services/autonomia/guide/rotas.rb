@@ -14,6 +14,10 @@ module Autonomia::Guide::Rotas
   DENTRO_DA_CONTA = "#{PREFIXO}:account_id/".freeze
   A_CONTA = "#{PREFIXO}:id".freeze
   CONTA = 'conta'.freeze
+  # Os números da tela Relatórios moram noutra versão da API (#4082): `/api/v2/accounts/:account_id/reports` é `v2/reports`.
+  V2 = 'v2'.freeze
+  PREFIXO_V2 = '/api/v2/accounts/'.freeze
+  DENTRO_DA_CONTA_V2 = "#{PREFIXO_V2}:account_id/".freeze
   # As rotas do próprio Guia (conversa, memória, pedido) ficam fora do alcance
   # dele (D3, #933): pela API ele conseguia apagar a própria conversa.
   DO_PROPRIO_GUIA = 'autonomia/guide'.freeze
@@ -26,6 +30,7 @@ module Autonomia::Guide::Rotas
       recurso = caminho.delete_prefix(DENTRO_DA_CONTA)
       return recurso.start_with?(DO_PROPRIO_GUIA) ? nil : recurso.presence
     end
+    return "#{V2}/#{caminho.delete_prefix(DENTRO_DA_CONTA_V2)}" if caminho.start_with?(DENTRO_DA_CONTA_V2)
     return CONTA if caminho == A_CONTA
     return "#{CONTA}/#{caminho.delete_prefix("#{A_CONTA}/")}" if caminho.start_with?("#{A_CONTA}/")
 
@@ -34,6 +39,7 @@ module Autonomia::Guide::Rotas
 
   # O endereço real, a partir dos segmentos do recurso já preenchidos.
   def caminho(account_id, segmentos)
+    return "#{PREFIXO_V2}#{account_id}/#{segmentos.drop(1).join('/')}" if segmentos.first == V2
     return "#{PREFIXO}#{account_id}/#{segmentos.join('/')}" unless segmentos.first == CONTA
 
     ["#{PREFIXO}#{account_id}", *segmentos.drop(1)].join('/')

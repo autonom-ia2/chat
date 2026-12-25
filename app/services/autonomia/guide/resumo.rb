@@ -16,7 +16,7 @@ class Autonomia::Guide::Resumo
   #
   # São TETO, não custo fixo: uma conta com três caixas gasta ~1.700
   # caracteres. Só paga o tamanho quem tem o tamanho.
-  MAX_ITENS = 100
+  MAX_ITENS = 500
 
   # 100.000, por decisão do Rodrigo em 21/09/2026. O critério que ele fixou não
   # é custo — a chave de IA é do cliente — e sim resposta certa e completa.
@@ -48,6 +48,7 @@ class Autonomia::Guide::Resumo
     @item = trecho[:item].presence&.to_s
     # Só a ferramenta de leitura manda `trecho`: só para ela faz sentido dizer como ler o resto.
     @da_para_reler = trecho.key?(:parte)
+    @parte = [trecho[:parte].to_i, 1].max
     @longos = ::Autonomia::Guide::TextosLongos.new(parte: trecho[:parte], reler: @da_para_reler)
     @campos = campos
     @teto = teto
@@ -93,6 +94,8 @@ class Autonomia::Guide::Resumo
     return valores_simples(lista, teto) unless lista.all?(Hash)
     return um_da_lista(lista, campos, teto) if @item
 
+    # Sem `item`, a `parte` é da lista, e o texto comprido de cada um mostra a primeira.
+    @longos = ::Autonomia::Guide::TextosLongos.new(reler: @da_para_reler)
     resumir_objetos(dados, lista, campos, teto)
   rescue JSON::ParserError
     @longos.puro(corpo, teto)
@@ -102,6 +105,9 @@ class Autonomia::Guide::Resumo
     texto = JSON.generate(lista)
     return texto if texto.length <= teto
 
+    partes = em_partes_da_lista(lista, teto - MARGEM_DA_NOTA)
+    return "#{JSON.generate(partes.itens)} [NOTA INTERNA, não repita: são #{lista.size} nesta leitura.#{partes.nota}]" if partes
+
     mostrados = cabem(lista, teto - MARGEM_DA_NOTA)
     "#{JSON.generate(mostrados)} [NOTA INTERNA, não repita: são #{lista.size} nesta leitura, e só #{mostrados.size} couberam. " \
       'Diga que está mostrando uma parte.]'
@@ -110,20 +116,9 @@ class Autonomia::Guide::Resumo
   # Um item só, escolhido pelo id: é como se lê até o fim o texto comprido de um deles.
   def um_da_lista(lista, campos, teto)
     item = lista.find { |um| um['id'].to_s == @item }
-    if item.nil?
-      return "O item #{@item} não está nesta página da leitura. Confira o id ou leia a página em que ele está, com os " \
-             'mesmos filtros.'
-    end
+    return em_partes(sem_segredos(item), campos, teto) if item
 
-    limpo = sem_segredos(item)
-    lido = JSON.generate(escolhidos([limpo], campos))
-    com_notas(lido, campos.present? ? campos_inexistentes([limpo], campos) : catalogo_de_campos(limpo), teto)
-  end
-
-  # O dado e o aviso do texto cortado sempre; a nota dos campos, se ainda couber.
-  def com_notas(lido, dos_campos, teto)
-    texto = "#{lido}#{@longos.nota}"
-    texto.length + dos_campos.to_s.length <= teto ? "#{texto}#{dos_campos}" : texto
+    "O item #{@item} não está nesta página da leitura. Confira o id ou leia a página em que ele está, com os mesmos filtros."
   end
 
   def resumir_objetos(dados, lista, campos, teto)
@@ -134,12 +129,22 @@ class Autonomia::Guide::Resumo
     # corta o fim — justamente onde mora o total.
     catalogo ||= campos_inexistentes(limpos, campos)
     itens = escolhidos(limpos, campos)
-    mostrados = cabem(itens, teto - catalogo.to_s.length - @longos.nota.to_s.length - MARGEM_DA_NOTA)
+    notas = "#{@longos.nota}#{catalogo}"
+    total = ::Autonomia::Guide::TotalDaLeitura.new(dados, filtros: @filtros, vieram: lista.size)
+    "#{mostrados_e_total(itens, total, teto - notas.length - MARGEM_DA_NOTA)}#{notas}"
+  end
+
+  def mostrados_e_total(itens, total, teto)
+    partes = em_partes_da_lista(itens, teto)
+    mostrados = partes ? partes.itens : cabem(itens, teto)
     @cortou = mostrados.size < itens.size
 
-    total = ::Autonomia::Guide::TotalDaLeitura.new(dados, filtros: @filtros, vieram: lista.size)
+    "#{JSON.generate(mostrados)}#{@cortou && partes ? total.nota_da_parte(partes.nota) : total.nota(mostrados.size)}"
+  end
 
-    "#{JSON.generate(mostrados)}#{total.nota(mostrados.size)}#{@longos.nota}#{catalogo}"
+  # Só na leitura que dá para repetir: ali o que não coube se pede pela `parte`.
+  def em_partes_da_lista(itens, teto)
+    ::Autonomia::Guide::PartesDaLista.new(itens, teto: teto, parte: @parte) if @da_para_reler
   end
 
   # Com `campos`, o que foi pedido; sem, o que identifica o item.
@@ -150,7 +155,7 @@ class Autonomia::Guide::Resumo
   # Os campos que quem chamou pediu, e só eles. Sem filtro por forma: quem pede
   # `last_non_activity_message.content` quer o texto da mensagem, e cortá-lo por
   # ser longo seria desobedecer em silêncio. O que passa do tamanho de uma parte
-  # vem em partes, marcadas (`TextosLongos`). O teto por item continua valendo —
+  # mostra o começo, marcado (`TextosLongos`). O teto por item continua valendo —
   # um campo sozinho não pode comer a lista —, e o campo que não coube é dito.
   def pedidos(item, campos)
     inteiro = achatado(item).slice(*Array(campos).map(&:to_s)).transform_values { |valor| @longos.pedaco(valor) }
@@ -190,29 +195,26 @@ class Autonomia::Guide::Resumo
   end
 
   # O que não é lista é o detalhe de um item: vai inteiro, menos os segredos.
-  # Se ainda assim estourar, o corte é por caractere e por isso PRECISA avisar —
-  # calado, ele entrega ao modelo um JSON partido no meio que parece completo.
-  #
-  # Não coube e quem chamou disse os campos: vão só eles, e o texto comprido em partes.
+  # O que não cabe numa leitura vem em partes, ou só com os `campos` pedidos. Onde não dá para reler (a resposta de uma
+  # ação), o corte é por caractere e por isso PRECISA avisar — calado, ele
+  # entrega ao modelo um JSON partido no meio que parece completo.
   def item_unico(dados, campos, teto)
     limpos = sem_segredos(dados)
     texto = JSON.generate(limpos)
     return texto if texto.length <= teto
 
-    so_os_pedidos = limpos.is_a?(Hash) && campos.present? ? pedidos(limpos, campos) : {}
-    return com_notas(JSON.generate(so_os_pedidos), campos_inexistentes([limpos], campos), teto) if so_os_pedidos.present?
+    return em_partes(limpos, campos, teto) if @da_para_reler && limpos.is_a?(Hash)
 
     "#{texto[0, teto]} (esta resposta foi cortada no meio; NÃO afirme totais nem trate a lista " \
-      "acima como completa.#{campos_do_item(limpos)})"
+      'acima como completa.)'
   end
 
-  # Os nomes que dá para pedir em `campos`, para a leitura seguinte trazer o que ficou de fora.
-  MAX_NOMES_DO_ITEM = 40
-
-  def campos_do_item(dados)
-    return unless @da_para_reler && dados.is_a?(Hash)
-
-    " Para ler o que faltou, leia de novo só com os `campos` que precisa: #{dados.keys.first(MAX_NOMES_DO_ITEM).join(', ')}."
+  # O registro que não cabe numa leitura, inteiro, uma parte de cada vez (`EmPartes`).
+  def em_partes(registro, campos, teto)
+    pedido = achatado(registro).slice(*campos.map(&:to_s)).presence if campos.present?
+    ausentes = campos_inexistentes([registro], campos) if campos.present?
+    partes = ::Autonomia::Guide::EmPartes.new(pedido || registro, teto: teto - ausentes.to_s.length)
+    "#{partes.texto(@parte)}#{ausentes}"
   end
 
   # A API embrulha a lista de jeitos diferentes conforme o recurso, e às vezes em

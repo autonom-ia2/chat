@@ -20,6 +20,9 @@ class Autonomia::Guide::Consulta
   # parâmetro no roteador começa com dois pontos — basta procurar o caractere.
   PARAMETRO = ':'.freeze
 
+  # Resposta certa e sem corpo: nenhuma ligação tocando agora, por exemplo.
+  VAZIA = 'Li, e não há nada aqui agora.'.freeze
+
   # Quanto cabe numa leitura, quando o chamador não diz. Quem lê por ferramenta
   # passa um teto bem menor, porque a saída de uma ferramenta tem limite próprio.
   # O número e o porquê dele moram no `Resumo`, que é quem corta.
@@ -33,13 +36,13 @@ class Autonomia::Guide::Consulta
 
   # O que o modelo pode pedir, em linguagem de rota: 'inboxes', 'labels',
   # 'crm/pipelines'. Deriva do roteador, então nasce completo e cresce sozinho.
-  # O que só se faz na tela (`Acoes::SO_NA_TELA`) também fica de fora da leitura.
+  # O que fica de fora, e por quê, está em `ForaDaLeitura`.
   def catalogo
     @catalogo ||= Rails.application.routes.routes.filter_map do |rota|
       next unless rota.verb.to_s == 'GET'
 
       recurso = ::Autonomia::Guide::Rotas.recurso(rota.path.spec.to_s.sub('(.:format)', ''))
-      recurso unless ::Autonomia::Guide::Acoes.fora_do_catalogo?("GET #{recurso}")
+      recurso unless ::Autonomia::Guide::ForaDaLeitura.include?(recurso)
     end.uniq.sort
   end
 
@@ -87,13 +90,13 @@ class Autonomia::Guide::Consulta
   # A resposta crua da mesma leitura, como o usuário: código e corpo, sem resumo. É o que a vigia do
   # Guia mede (#935). Levanta `Recusada` quando a leitura não é da conta.
   def ler_cru(recurso, parametros = {})
-    requisitar(montar_caminho(recurso, parametros), {}, sobras(recurso, parametros))
+    requisitar(montar_caminho(recurso, parametros), {}, com_o_periodo(recurso, sobras(recurso, parametros)))
   end
 
   # A resposta da leitura, inteira e em JSON, para quem precisa dos itens e não de um texto (#936,
   # tarefas longas). Mesmo caminho e mesma permissão de `ler`; recusa com o motivo legível.
   def json(recurso, parametros = {}, filtros = {})
-    resposta = requisitar(montar_caminho(recurso, parametros), filtros, sobras(recurso, parametros))
+    resposta = requisitar(montar_caminho(recurso, parametros), filtros, com_o_periodo(recurso, sobras(recurso, parametros)))
     raise Recusada, indisponivel(recurso, resposta.codigo) unless resposta.codigo.to_i == 200
 
     JSON.parse(resposta.corpo.to_s)
@@ -119,13 +122,17 @@ class Autonomia::Guide::Consulta
     recusa = parametros_recusados(pedida.recurso, pedida.parametros, filtros)
     raise Recusada, recusa if recusa
 
-    [pedida.recurso, caminho, sobras(pedida.recurso, pedida.parametros).merge(filtros_enviados(filtros))]
+    enviados = sobras(pedida.recurso, pedida.parametros).merge(filtros_enviados(filtros))
+    [pedida.recurso, caminho, com_o_periodo(pedida.recurso, enviados)]
   end
 
-  # Quem disse os campos ou o item, e não disse a página, quer a lista toda ou o item onde ele estiver. Leitura sem lista
-  # conhecida de parâmetros pode ter página: a que não tem devolve os mesmos itens, e para ali.
+  def com_o_periodo(recurso, enviados) = ::Autonomia::Guide::PeriodoDosRelatorios.preencher(recurso.to_s, enviados, @account)
+
+  # Quem disse os campos quer a lista toda, da página pedida em diante; quem disse o item, a página em que ele estiver.
+  # A `parte` seguinte de uma lista é da página que não coube. Leitura sem lista conhecida de parâmetros pode ter página:
+  # a que não tem devolve os mesmos itens, e para ali.
   def outras_paginas?(recurso, enviados, campos, trecho)
-    return false if (campos.blank? && trecho[:item].blank?) || enviados.key?('page')
+    return false if trecho[:item].present? ? enviados.key?('page') : campos.blank? || trecho[:parte].to_i > 1
 
     aceitos = ::Autonomia::Guide::Formatos.leituras.dig(recurso, 'parametros')
     aceitos.nil? || aceitos.include?('page')
@@ -133,7 +140,8 @@ class Autonomia::Guide::Consulta
 
   # As páginas seguintes vêm na mesma leitura, enquanto couberem. Com `item`, só até a página em que ele está.
   def com_as_paginas_seguintes(corpo, caminho, enviados, resumir, trecho)
-    ::Autonomia::Guide::PaginasSeguintes.new(corpo: corpo, filtros: enviados, resumir: resumir, item: trecho[:item])
+    ::Autonomia::Guide::PaginasSeguintes.new(corpo: corpo, filtros: enviados, resumir: resumir, item: trecho[:item],
+                                             primeira: enviados['page'])
                                         .texto { |pagina| requisitar(caminho, {}, enviados.merge('page' => pagina.to_s)) }
   end
 
@@ -142,6 +150,8 @@ class Autonomia::Guide::Consulta
   # para quem está perguntando: o recurso não está ligado nesta conta, ou o
   # perfil dela não alcança. Os outros são falha nossa, e o número fica no log.
   def indisponivel(recurso, codigo)
+    return VAZIA if codigo.to_i == 204
+
     Rails.logger.warn("[autonomia][guide][consulta] account=#{@account&.id} recurso=#{recurso} http=#{codigo}")
 
     case codigo.to_s

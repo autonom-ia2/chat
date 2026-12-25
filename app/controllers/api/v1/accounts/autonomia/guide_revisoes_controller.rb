@@ -1,5 +1,5 @@
-# A revisão de conversas em lote do Guia (#3158, B8b): o cartão acompanha o andamento e, acima de 300, manda ler as
-# que faltam.
+# A revisão de conversas em lote do Guia (#3158, B8b): o cartão acompanha o andamento e, na que parou, manda ler as que
+# faltam.
 #
 # A revisão é de quem a pediu: de outra pessoa responde 404, igual a uma que não existe. Fica em `guide/`, fora do
 # catálogo do próprio Guia (`Rotas::DO_PROPRIO_GUIA`): começar e parar são da ferramenta `revisar_conversas`.
@@ -23,15 +23,8 @@ class Api::V1::Accounts::Autonomia::GuideRevisoesController < Api::V1::Accounts:
 
   private
 
-  # A permissão é conferida de novo na hora de mostrar: a conversa que a dona deixou de ver depois da leitura sai do
-  # cartão, com o motivo e o link.
-  def visiveis
-    ids = @revisao.resultados.pluck('conversa_id')
-    return Set.new if ids.empty?
-
-    Conversations::PermissionFilterService.new(Current.account.conversations, Current.user, Current.account, for_reading: true)
-                                          .perform.where(id: ids).pluck(:id).to_set
-  end
+  # A permissão é conferida de novo na hora de mostrar.
+  def visiveis = ::Autonomia::Guide::Revisoes::Visiveis.de(@revisao)
 
   def erro_ao_continuar
     outra = ::Autonomia::Guide::Revisao.de(Current.account, Current.user).andando.where.not(id: @revisao.id).exists?

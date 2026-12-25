@@ -246,9 +246,9 @@ O Guia recusa parâmetro que a leitura não lê. Leitura sem lista conhecida nã
 
 | | Leituras |
 |---|---|
-| No catálogo | 516 |
-| Com parâmetros conhecidos | 470 |
-| Sem parâmetros conhecidos | 46 |
+| No catálogo | 560 |
+| Com parâmetros conhecidos | 513 |
+| Sem parâmetros conhecidos | 47 |
 
 ### Leituras sem parâmetros conhecidos
 
@@ -298,3 +298,4 @@ O Guia recusa parâmetro que a leitura não lê. Leitura sem lista conhecida nã
 - `GET search/messages` — params inteiro repassado a SearchService.new
 - `GET teams/:id/edit` — a rota não tem a action no controller
 - `GET teams/new` — a rota não tem a action no controller
+- `GET v2/reports/drilldown` — params inteiro repassado a Reports::DrilldownTimestampValidator.valid?

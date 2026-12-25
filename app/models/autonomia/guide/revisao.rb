@@ -10,10 +10,10 @@
 class Autonomia::Guide::Revisao < ApplicationRecord
   self.table_name = 'autonomia_guide_reviews'
 
-  # Por vez, como o Copilot (`copilot_run.rb`); "ler as que faltam" soma mais 300.
-  POR_VEZ = 300
-  # As conversas que entram na escolha. Acima disso, o Guia pede para estreitar o filtro.
+  # As conversas que entram numa revisão. Acima disso ela começa pelas mais novas, e o Guia diz quantas ficaram.
   MAX_IDS = 5_000
+  # Lê todas as escolhidas, sem parar no meio para perguntar (#4082). Eram 300 por vez.
+  POR_VEZ = MAX_IDS
   # Quanto tempo a revisão fica guardada: traz motivos tirados das conversas. O `LimparRevisoesJob` apaga depois.
   VALIDADE = 30.days
   # Categorias mostradas; o resto vira "Outros motivos".
@@ -70,7 +70,7 @@ class Autonomia::Guide::Revisao < ApplicationRecord
     mudar!(ANDANDO, PARADA)
   end
 
-  # "Ler as que faltam": mais 300, a partir de onde parou. Só depois do fim da vez anterior, e só se a pessoa não
+  # "Ler as que faltam", a partir de onde parou. Só depois do fim da vez anterior, e só se a pessoa não
   # tiver outra revisão andando (índice único parcial).
   # A revisão que falhou (IA fora, chave desligada) continua a mesma vez, de onde parou, sem ler de novo nem cobrar
   # de novo o que já leu: é o "Continuar de onde parei" do cartão.
@@ -122,12 +122,27 @@ class Autonomia::Guide::Revisao < ApplicationRecord
   # Os motivos agrupados, do mais comum ao menos; acima de `CATEGORIAS`, o resto junto em "outros" (o rótulo é
   # da tela). Cada categoria leva as conversas dela, para a pessoa abrir.
   def categorias(visiveis = nil)
-    grupos = lidos(visiveis).group_by { |resultado| resultado['categoria'] }
-                            .map { |nome, itens| { 'nome' => nome, 'conversas' => itens.map { |item| item.slice('numero', 'motivo') } } }
-                            .sort_by { |grupo| [-grupo['conversas'].size, grupo['nome'].to_s] }
+    grupos = self.grupos(visiveis)
     return grupos if grupos.size <= CATEGORIAS + 1
 
     grupos.first(CATEGORIAS) + [{ 'nome' => nil, 'outros' => true, 'conversas' => grupos.drop(CATEGORIAS).flat_map { |grupo| grupo['conversas'] } }]
+  end
+
+  # Todos os motivos, um grupo para cada categoria.
+  def grupos(visiveis = nil)
+    lidos(visiveis).group_by { |resultado| resultado['categoria'] }
+                   .map { |nome, itens| { 'nome' => nome, 'conversas' => itens.map { |item| item.slice('numero', 'motivo') } } }
+                   .sort_by { |grupo| [-grupo['conversas'].size, grupo['nome'].to_s] }
+  end
+
+  # O que o Guia lê para responder com os motivos. `conversation_id` é o número da tela, como em toda leitura dele.
+  def para_o_guia(visiveis)
+    motivos = grupos(visiveis).map do |grupo|
+      { 'motivo' => grupo['nome'], 'quantas' => grupo['conversas'].size,
+        'conversas' => grupo['conversas'].map { |lida| { 'conversation_id' => lida['numero'], 'por_que' => lida['motivo'] } } }
+    end
+    { 'revisao' => id, 'titulo' => titulo, 'pedido' => pedido, 'situacao' => status, 'andamento' => resumo, 'selecao' => selecao,
+      'motivos' => motivos }
   end
 
   def lidos(visiveis)

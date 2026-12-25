@@ -79,13 +79,19 @@ class Autonomia::Guide::Revisoes::Lote
     leitor = conversa && ::Autonomia::Guide::Revisoes::Leitor.new(conversa)
     return avancar(nil) if leitor.nil? || leitor.vazia?
 
-    resultado = @revisor.revisar(conversa).merge('conversa_id' => conversa.id, 'numero' => conversa.display_id)
+    resultado = @revisor.revisar(conversa) { segurar_a_vaga }.merge('conversa_id' => conversa.id, 'numero' => conversa.display_id)
     @seguidas = 0
     avancar(resultado)
   rescue ::Autonomia::Guide::Revisoes::Revisor::Falhou => e
     Rails.logger.warn("[autonomia][guide][revisao] revisao=#{@revisao.id} conversa=#{conversa_id} #{e.message}")
     @seguidas += 1
     avancar(nil)
+  end
+
+  # Entre as partes de uma conversa comprida: a vaga vence em 3 minutos, e o vigia retoma o que ficou sem batimento.
+  def segurar_a_vaga
+    SEMAFORO.entrar(@revisao)
+    REVISAO.where(id: @revisao.id).update_all(batimento_em: Time.current) # rubocop:disable Rails/SkipsModelValidations
   end
 
   def avancar(resultado)

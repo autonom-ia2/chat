@@ -90,6 +90,13 @@ class Autonomia::Guide::TotalDaLeitura
       'achar que a conta pode ter mais, diga que podem existir outros fora desta lista.]'
   end
 
+  # A lista desta página não coube numa leitura, e o resto se lê pedindo a parte seguinte.
+  def nota_da_parte(resto)
+    total = valor
+    quantos = total.present? ? "são #{total} no total, com os filtros desta leitura; esta página tem #{@vieram}" : "esta página tem #{@vieram}"
+    " [NOTA INTERNA, não repita: #{quantos}.#{resto}]"
+  end
+
   private
 
   # Procura no nível em que a lista mora, não só no topo: em notificações e conversas o `meta` fica dentro de `data`.
