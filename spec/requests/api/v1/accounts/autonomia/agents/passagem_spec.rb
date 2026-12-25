@@ -15,6 +15,7 @@ RSpec.describe 'Autonomia passagem', type: :request do
 
   before do
     account.enable_features!('agente_so_informa')
+    allow(Integrations::Openai::KeyValidator).to receive(:valid?).and_return(true)
     create(:integrations_hook, account: account, app_id: 'crm_kanban_ai', hook_type: :account, settings: { 'api_key' => 'chave-de-teste' })
     atende!(whatsapp)
   end

@@ -17,6 +17,7 @@ RSpec.describe 'Autonomia passagem, por função', type: :request do
 
   before do
     account.enable_features!('agente_so_informa')
+    allow(Integrations::Openai::KeyValidator).to receive(:valid?).and_return(true)
     create(:integrations_hook, account: account, app_id: 'crm_kanban_ai', hook_type: :account, settings: { 'api_key' => 'chave-de-teste' })
     Autonomia::Agents::Operate::InboxConnector.new(agent: clara, inbox: caixa).perform(connect: true)
     funil, etapa = create_crm_pipeline(account: account, user: admin)
