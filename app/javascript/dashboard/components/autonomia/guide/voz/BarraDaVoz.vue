@@ -280,6 +280,12 @@ const contarOndeToca = () => {
       : t('GUIA_VOZ.PARA_A_VOZ.FECHOU_O_PAINEL', { botao: t('GUIA_VOZ.VER') })
   );
 };
+// Ela já respondeu ao que falta: o pedido espera para sair, ou o Guia ainda trabalha nele.
+const jaRespondeu = () =>
+  Boolean(conserto.value) &&
+  (pedidoACaminho() ||
+    (perguntou?.cartao === qualCartao(proposta.value) &&
+      falasDela().some(numero => !perguntou.ditas.includes(numero))));
 // A campanha que chega durante a ligação não cobre a tela: o painel abre quando a ligação sai.
 let abrirDepois = false;
 let abertura;
@@ -298,14 +304,8 @@ watch([painelAberto, painelNaTela, lugarDaLigacao], (_, [, , haviaLigacao]) => {
       return;
     }
   }
-  if (esperaOToque.value) contarOndeToca();
+  if (esperaOToque.value && !jaRespondeu()) contarOndeToca();
 });
-// Ela já respondeu ao que falta: o pedido espera para sair, ou o Guia ainda trabalha nele.
-const jaRespondeu = () =>
-  Boolean(conserto.value) &&
-  (pedidoACaminho() ||
-    (perguntou?.cartao === qualCartao(proposta.value) &&
-      falasDela().some(numero => !perguntou.ditas.includes(numero))));
 // A voz que volta da pausa ou de uma queda é outra sessão, e não sabe do cartão que ficou esperando.
 watch(
   () => estado.situacao,

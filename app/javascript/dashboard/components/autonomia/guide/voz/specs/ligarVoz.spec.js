@@ -126,6 +126,21 @@ describe('ligarVoz', () => {
     await expect(ligar()).rejects.toMatchObject({ recusada });
   });
 
+  it.each([
+    ['com internet, a voz não chega a esta rede', true],
+    ['a internet caiu no meio', false],
+  ])('o servidor abriu e a conversa não começa: %s', async (_, naRede) => {
+    const olhar = vi.spyOn(navigator, 'onLine', 'get');
+    olhar.mockReturnValue(naRede);
+    conexao.setRemoteDescription = async () => {};
+    const falha = expect(ligar()).rejects.toMatchObject({
+      recusada: naRede,
+    });
+    await vi.advanceTimersByTimeAsync(12000);
+    await falha;
+    olhar.mockRestore();
+  });
+
   it('desliga quando outra aba assume, e não quando só o sinal se perde', async () => {
     await ligar();
     api.viva.mockRejectedValueOnce(new Error('sem rede'));

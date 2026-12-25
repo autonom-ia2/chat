@@ -249,8 +249,13 @@ export const ligarVoz = async ({
     await manterAcesa();
     if (acabou) return null;
   } catch (erro) {
-    // `recusada`: o servidor respondeu que não abre, e não foi a internet.
-    return acabou ? null : falhar(FIM.CAIU, Boolean(erro.response));
+    // `recusada`: o servidor respondeu que não abre, ou abriu e a voz não chega a esta rede. Não foi a internet que caiu.
+    return acabou
+      ? null
+      : falhar(
+          FIM.CAIU,
+          Boolean(erro.response || (sessaoId && navigator.onLine))
+        );
   }
 
   return {

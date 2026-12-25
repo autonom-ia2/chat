@@ -96,7 +96,14 @@ export const consertoRespondido = (messages, { id, acao, chegouEm }) => {
   const deOutroCartao = messages
     .filter(outra => outra.id !== id && outra.acao?.descricao?.conserto)
     .flatMap(outra => pedidosDo(outra.acao.descricao.conserto));
-  let outroAssunto = false;
+  // Por escrito, a pergunta do botão entra antes: é ela que tira o outro cartão do caminho e faz este aparecer.
+  const antes = messages
+    .filter(outra => outra.id < id)
+    .reduce((a, b) => (b.id > a.id ? b : a), { id: 0 });
+  let outroAssunto =
+    Boolean(chegouEm) &&
+    antes.message_type === 'user' &&
+    deOutroCartao.includes(antes.message.content);
   return depois.some(outra => {
     const { message_type: quem, message, acao: nova } = outra;
     if (pedidos.includes(message.content)) return true;

@@ -719,6 +719,41 @@ describe('AutonomiaGuideContainer', () => {
       expect(AutonomiaGuideAPI.executarAcao).toHaveBeenCalledOnce();
     });
 
+    it('"Escolher outra hora" e a hora nova são do primeiro cartão: o seguinte segue perguntando quem recebe', async () => {
+      const semPublico = {
+        falta: 'Falta dizer quem recebe.',
+        rotulo: 'Dizer quem recebe',
+        pedido: 'Quero dizer quem recebe.',
+      };
+      await tocarTarde({
+        fila: {
+          posicao: 1,
+          total: 2,
+          proximas: [
+            {
+              ...CAMPANHA,
+              pedido_id: 'p2',
+              dados: { corpo: { title: 'Ano novo' } },
+              descricao: { frase: 'Mandar?', conserto: semPublico },
+              fila: { posicao: 2, total: 2 },
+            },
+          ],
+        },
+      });
+      const relogio = depois();
+      await findByLabel(wrapper, conserto.rotulo).trigger('click');
+      relogio.mockRestore();
+      await flushPromises();
+      const store = useAutonomiaGuideStore();
+      store.addUserMessage('Amanhã às 15h');
+      await flushPromises();
+      expect(findByLabel(wrapper, semPublico.rotulo)).toBeTruthy();
+
+      store.addUserMessage(semPublico.pedido);
+      await flushPromises();
+      expect(findByLabel(wrapper, semPublico.rotulo)).toBeFalsy();
+    });
+
     // #4212 — em vez de tocar em "Escolher outra hora", ela escreve a hora nova.
     describe('a mesma ação volta corrigida, com a que esperava', () => {
       const PROXIMA = {

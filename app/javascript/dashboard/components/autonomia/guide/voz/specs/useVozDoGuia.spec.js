@@ -326,6 +326,23 @@ describe('useVozDoGuia', () => {
       expect(voz.estado.microfone).toBe('desligado');
     });
 
+    it('a conexão cai sempre antes de começar: também segue no Guia escrito', async () => {
+      ligarVoz.mockImplementation(async ({ aoAcabar }) => {
+        aoAcabar('caiu');
+        return null;
+      });
+      voz.conversar();
+      await flushPromises();
+      await vi.advanceTimersByTimeAsync(1000 + 2000 + 4000);
+      expect(voz.estado).toMatchObject({
+        situacao: 'desligada',
+        microfone: 'sem_voz',
+      });
+      const vezes = ligarVoz.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(60000);
+      expect(ligarVoz).toHaveBeenCalledTimes(vezes);
+    });
+
     it('quem já conversava espera meio minuto: o servidor pode só estar trocando de versão', async () => {
       voz.conversar();
       await flushPromises();

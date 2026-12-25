@@ -1012,6 +1012,26 @@ describe('a conversa por voz no painel do Guia', () => {
           expect(doCartao(conserto.mesmo_assim)).toBeDefined();
         });
 
+        it.each([
+          ['já respondeu', true, 0],
+          ['não respondeu', false, 1],
+        ])(
+          'fechou o Guia e voltou, e ela %s: a voz só pergunta o que falta responder',
+          async (_, respondeu, vezes) => {
+            await tocarTarde();
+            if (respondeu) store.addUserMessage('Amanhã às 15h');
+            await flushPromises();
+            contar.mockClear();
+            mockAberto.value = false;
+            await flushPromises();
+            mockAberto.value = true;
+            await flushPromises();
+            expect(
+              contar.mock.calls.filter(([recado]) => recado === PERGUNTA)
+            ).toHaveLength(vezes);
+          }
+        );
+
         it('"Mandar agora" vai uma vez só, e a voz conta no que deu', async () => {
           await tocarTarde();
           executarAcao.mockResolvedValue({

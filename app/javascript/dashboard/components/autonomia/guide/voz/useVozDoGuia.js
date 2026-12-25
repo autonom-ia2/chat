@@ -264,6 +264,15 @@ const calarNoSegredo = () => {
   voz.contar(NO_SEGREDO);
 };
 
+// Escrevendo, ela não é interrompida: a barra manda o que ela escreve, e a próxima recusa decide. -> se foi para o escrito.
+const naoAbriu = recusada => {
+  recusadas = recusada ? recusadas + 1 : 0;
+  if (recusadas < maxRecusas || estado.segredo || escrevendoAgora())
+    return false;
+  seguirPorEscrito(MICROFONE.SEM_VOZ);
+  return true;
+};
+
 const ligar = async saudacao => {
   ligacao?.abort();
   ligacao = new AbortController();
@@ -290,7 +299,8 @@ const ligar = async saudacao => {
     voz = nova;
     if (!nova) {
       // Caiu antes de terminar de abrir: a volta esperou por esta tentativa, e pode ter passado da hora.
-      if (estado.situacao === SITUACOES.CAIU) marcarAVolta();
+      if (estado.situacao === SITUACOES.CAIU && !naoAbriu(!semInternet()))
+        marcarAVolta();
       return false;
     }
     tentativas = 0;
@@ -303,12 +313,7 @@ const ligar = async saudacao => {
     }
     return true;
   } catch ({ recusada }) {
-    if (!daLigacao()) return false;
-    recusadas = recusada ? recusadas + 1 : 0;
-    // Escrevendo, ela não é interrompida: a barra manda o que ela escreve, e a próxima recusa decide.
-    if (recusadas >= maxRecusas && !estado.segredo && !escrevendoAgora())
-      seguirPorEscrito(MICROFONE.SEM_VOZ);
-    else cair();
+    if (daLigacao() && !naoAbriu(recusada)) cair();
     return false;
   } finally {
     if (tentando === minha) tentando = null;
