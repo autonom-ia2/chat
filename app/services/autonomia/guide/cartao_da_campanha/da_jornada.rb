@@ -5,6 +5,7 @@ class Autonomia::Guide::CartaoDaCampanha::DaJornada < Autonomia::Guide::CartaoDa
   CANAIS = { 'whatsapp_cloud' => 'whatsapp', 'whatsapp_api' => 'whatsapp_api', 'sms' => 'sms', 'email' => 'email' }.freeze
 
   def pede_publico? = true
+  def publico_antes_da_mensagem? = true
   def falta_a_caixa? = !email? && (canal_da(caixa).nil? || canal_da(caixa) != @valores['channel'])
   def para_no_meio? = @valores['channel'] == 'whatsapp_api'
   def nome = @valores['title']

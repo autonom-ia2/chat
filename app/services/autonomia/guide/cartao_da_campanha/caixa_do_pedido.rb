@@ -46,18 +46,18 @@ class Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido
     dados.merge(corpo: com_a_caixa(corpo, campos))
   end
 
-  # As caixas por onde este pedido pode sair: das que a pessoa vê, as que o público salvo recebe. Se ele não recebe por
-  # nenhuma, vale a primeira: o que falta é escolher quem recebe, e o cartão pergunta isso em vez do número.
+  # As caixas que a pessoa vê e por onde este pedido chega a alguém. Se não chega por nenhuma da conta, vale a primeira: o que
+  # falta é escolher quem recebe, e o cartão pergunta isso em vez do número.
   def servem(campos)
-    caixas = por_onde_sai(a_vista, campos)
-    recebidos = recebidos_por(publico_de(campos))
-    return caixas if recebidos.nil?
-
-    caixas.select { |caixa| recebidos.include?(NO_PUBLICO[self.class.canal_de(caixa)]) }.presence || caixas.first(1)
+    vistas = que_alcancam(a_vista, campos)
+    vistas.any? || sem_acesso?(campos) ? vistas : por_onde_sai(a_vista, campos).first(1)
   end
 
-  # A conta tem um número que serve, mas a pessoa não o vê.
-  def sem_acesso?(campos) = por_onde_sai(a_vista, campos).empty? && por_onde_sai(@account.inboxes, campos).any?
+  # O número que serve existe na conta, mas a pessoa não o vê.
+  def sem_acesso?(campos) = que_alcancam(a_vista, campos).empty? && que_alcancam(@account.inboxes, campos).any?
+
+  # A conta tem número, e o público salvo não recebe por nenhum.
+  def ninguem_recebe?(campos) = que_alcancam(@account.inboxes, campos).empty? && por_onde_sai(@account.inboxes, campos).any?
 
   private
 
@@ -70,6 +70,12 @@ class Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido
   def por_onde_sai(caixas, campos)
     canais = possiveis(campos).select { |canal| ligado?(canal) }
     caixas.includes(:channel).select { |caixa| canais.include?(self.class.canal_de(caixa)) }
+  end
+
+  def que_alcancam(caixas, campos)
+    recebidos = recebidos_por(publico_de(campos))
+    caixas = por_onde_sai(caixas, campos)
+    recebidos ? caixas.select { |caixa| recebidos.include?(NO_PUBLICO[self.class.canal_de(caixa)]) } : caixas
   end
 
   def publico_de(campos)

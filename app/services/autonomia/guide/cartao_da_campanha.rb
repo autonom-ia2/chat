@@ -73,8 +73,12 @@ class Autonomia::Guide::CartaoDaCampanha
   def falta_o_publico? = @lida.envia? && @lida.pede_publico? && para_quem.blank?
 
   def falta_a_mensagem?
-    @lida.envia? && @lida.pede_mensagem? && (@lida.incompleta? || textos.any? { |texto| texto.include?(rotulo(:falta_preencher)) })
+    return if !@lida.envia? || !@lida.pede_mensagem? || espera_o_publico?
+
+    @lida.incompleta? || textos.any? { |texto| texto.include?(rotulo(:falta_preencher)) }
   end
+
+  def espera_o_publico? = @lida.publico_antes_da_mensagem? && ninguem_hoje?
 
   # Público escolhido, mas ninguém nele receberia.
   def ninguem_hoje? = @lida.manda? && para_quem.present? && @lida.vazio?
@@ -104,11 +108,13 @@ class Autonomia::Guide::CartaoDaCampanha
 
   def conserto
     return falta(:publico, :falta_o_publico) if falta_o_publico?
-    return @lida.conserto_da_caixa(@account_user) if @lida.manda? && @lida.falta_a_caixa?
+    return @lida.conserto_da_caixa(@account_user) || hoje_ninguem if @lida.manda? && @lida.falta_a_caixa?
     return falta(:mensagem, :falta_a_mensagem) if falta_a_mensagem?
 
-    falta(:publico, :hoje_ninguem).merge(mesmo_assim).compact if ninguem_hoje?
+    hoje_ninguem if ninguem_hoje?
   end
+
+  def hoje_ninguem = falta(:publico, :hoje_ninguem).merge(mesmo_assim).compact
 
   # Com hora marcada, a etiqueta ainda pode ganhar gente até lá: dá para deixar marcada. O e-mail e o público salvo
   # sem ninguém a plataforma recusa.

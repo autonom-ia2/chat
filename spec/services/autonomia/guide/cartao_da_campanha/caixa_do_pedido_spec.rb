@@ -135,19 +135,27 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido do
   end
 
   it 'público que não recebe por nenhum número pergunta quem recebe, e não o número', :aggregate_failures do
+    oficial # sem modelo, também falta a mensagem: antes dela vem quem recebe
     caixa_de_sms
-    pedido = { campaign: { title: 'Natal', message: 'Oi' } }
-    so_whatsapp = propor(pedido.merge(campaign_import_id: publico.id))[:descricao]
-    oficial
+    simples = { title: 'Natal', message: 'Oi' }
+    no_site = simples.merge(inbox_id: create(:inbox, account: conta).id)
     so_email = publico_com({ 'email' => { 'enabled' => true, 'count' => 4 } })
-    com_duas = propor(pedido.merge(campaign_import_id: so_email.id))[:descricao]
+    consertos = [simples, no_site].map { |dela| propor({ campaign_import_id: so_email.id, campaign: dela })[:descricao][:conserto] }
 
-    expect([so_whatsapp, com_duas].pluck(:conserto)).to all(include(falta: 'Hoje ninguém receberia esta campanha.', rotulo: 'Dizer quem recebe'))
+    expect(consertos).to all(include(falta: 'Hoje ninguém receberia esta campanha.', rotulo: 'Dizer quem recebe'))
   end
 
-  it 'quem não vê o número da conta é levado a pedir acesso, e não a conectar outro' do
+  it 'com um número só, que o público não recebe, não pede para conectar outro' do
+    caixa_de_sms
+    descricao = propor({ campaign_import_id: publico.id, campaign: { title: 'Natal', message: 'Oi' } })[:descricao]
+
+    expect(descricao[:conserto]).to include(rotulo: 'Dizer quem recebe')
+  end
+
+  it 'quem não vê o número que alcança o público é levado a pedir acesso, mesmo vendo outro' do
     oficial
     pessoa = create(:user, account: conta, role: :agent)
+    create(:inbox_member, user: pessoa, inbox: caixa_de_sms)
     leitura = Autonomia::Guide::CartaoDaCampanha::DaJornada.new(
       account: conta, acao: 'POST campaign_journey/campaigns', id: nil, valores: { 'campaign_import_id' => publico.id }
     )

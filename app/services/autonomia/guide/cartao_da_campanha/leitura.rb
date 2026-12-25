@@ -25,12 +25,17 @@ class Autonomia::Guide::CartaoDaCampanha::Leitura
   # Não se sabe de qual caixa ela sai, ou a escolhida não manda campanha.
   def falta_a_caixa? = false
 
+  # nil quando o número não é o que falta: o público não recebe por nenhum.
   def conserto_da_caixa(account_user)
     pedido = ::Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido.new(@account, @acao, account_user)
+    return if pedido.ninguem_recebe?(campos(@valores))
+
     ::Autonomia::Guide::CartaoDaCampanha::EscolhaDoNumero
       .new(pedido.servem(campos(@valores)), sem_acesso: pedido.sem_acesso?(campos(@valores))).conserto
   end
 
+  # Sem ninguém no público, a mensagem espera: antes vem quem recebe.
+  def publico_antes_da_mensagem? = false
   # O público é lido na hora do envio, e não quando a campanha é marcada.
   def por_etiqueta? = false
   def assunto = nil
