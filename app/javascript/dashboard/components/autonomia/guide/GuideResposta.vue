@@ -55,7 +55,7 @@ const BOLINHA =
 // respiro antes do parágrafo seguinte. Larga demais, rola dentro do cartão.
 const TABELA = [
   'overflow-x-auto [&_table]:w-full [&_table]:my-3 [&_table:first-child]:mt-0 [&_table:last-child]:mb-0 [&_table]:border-collapse [&_table]:text-sm [&_table]:leading-5',
-  '[&_th]:text-start [&_th]:align-bottom [&_th]:font-medium [&_th]:text-n-slate-11 [&_td]:align-top',
+  '[&_th]:text-start [&_th]:align-bottom [&_th]:font-medium [&_th]:text-n-slate-11 [&_td]:align-top [&_td_a]:text-sm',
   '[&_th]:py-2 [&_th]:ps-0 [&_th]:pe-4 [&_th:last-child]:pe-0 [&_td]:py-2 [&_td]:ps-0 [&_td]:pe-4 [&_td:last-child]:pe-0',
   '[&_tr]:border-b [&_tr]:border-n-weak [&_tbody_tr:last-child]:border-b-0',
 ];
@@ -108,7 +108,7 @@ const formatar = texto => {
         <div
           v-else
           v-dompurify-html="formatar(pedaco.texto)"
-          class="rounded-xl border border-n-weak bg-n-solid-1 px-4 py-3 text-base leading-relaxed break-words text-n-slate-12 [&_p]:text-base [&_p]:leading-relaxed [&_p]:mb-2 [&_p:last-child]:mb-0 [&_ul]:my-2 [&_ul]:ps-5 [&_ul]:list-disc [&_ol]:my-2 [&_ol]:ps-5 [&_ol]:list-decimal [&>ul:last-child]:mb-0 [&>ol:last-child]:mb-0 [&_a]:text-base [&_a]:text-n-blue-11 [&_a]:underline"
+          class="rounded-xl border border-n-weak bg-n-solid-1 px-4 py-3 text-base leading-relaxed break-words text-n-slate-12 [&_p]:text-base [&_p]:leading-relaxed [&_p]:mb-2 [&_p:last-child]:mb-0 [&_ul]:my-2 [&_ul]:ps-5 [&_ul]:list-disc [&_ol]:my-2 [&_ol]:ps-5 [&_ol]:list-decimal [&>ul:last-child]:mb-0 [&>ol:last-child]:mb-0 [&_a]:text-base [&_a]:!text-n-blue-11 [&_a]:underline"
           :class="TABELA"
           data-trecho
         />

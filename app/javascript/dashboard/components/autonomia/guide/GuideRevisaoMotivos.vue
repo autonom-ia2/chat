@@ -91,7 +91,7 @@ const linkDaConversa = numero =>
     <p class="mb-0 text-xs text-n-slate-11">
       {{ t('AUTONOMIA_GUIDE.REVISAO.MOTIVOS.TOQUE') }}
     </p>
-    <ul class="flex flex-col m-0 -mb-2 p-0 list-none">
+    <ul class="reset-base flex flex-col m-0 -mb-2 p-0 list-none">
       <li v-for="(categoria, indice) in categorias" :key="indice">
         <button
           :ref="el => (botoes[chave(categoria)] = el)"
