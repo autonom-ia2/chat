@@ -2,14 +2,12 @@ import { flushPromises, mount } from '@vue/test-utils';
 import OndeQuandoEscolha from '../components/OndeQuandoEscolha.vue';
 import { trocaNoCanal } from '../utils/canais';
 
-const permissoes = vi.hoisted(() => ({ quemRecebe: true, conectar: true }));
+const permissoes = vi.hoisted(() => ({ conectar: true }));
 vi.mock('../composables/usePermissoesDaJornada', async () => {
   const { computed } = await import('vue');
   return {
     usePermissoesDaJornada: () => ({
       podeConectarCanal: computed(() => permissoes.conectar),
-      podeEscolherQuemRecebe: computed(() => permissoes.quemRecebe),
-      crmLigado: computed(() => true),
     }),
   };
 });
@@ -61,7 +59,6 @@ const QUANDO = 'AGENTS.JORNADA.ONDE_QUANDO.QUANDO';
 
 describe('OndeQuandoEscolha', () => {
   beforeEach(() => {
-    permissoes.quemRecebe = true;
     permissoes.conectar = true;
   });
 
@@ -388,22 +385,6 @@ describe('OndeQuandoEscolha', () => {
       'AGENTS.JORNADA.ONDE_QUANDO.TODOS_OCUPADOS'
     );
     wrapper.unmount();
-  });
-
-  it('links to Assignment only for whoever can open it', () => {
-    const wrapper = montar();
-    const link = wrapper.get('[data-quem-recebe]');
-    expect(link.attributes('href')).toBe('/app/crm_handoff_settings_index');
-    expect(link.attributes('target')).toBe('_blank');
-    wrapper.unmount();
-
-    permissoes.quemRecebe = false;
-    const semPermissao = montar();
-    expect(semPermissao.find('[data-quem-recebe]').exists()).toBe(false);
-    expect(semPermissao.text()).toContain(
-      'AGENTS.JORNADA.ONDE_QUANDO.QUEM_RECEBE_SEM_PERMISSAO'
-    );
-    semPermissao.unmount();
   });
 });
 

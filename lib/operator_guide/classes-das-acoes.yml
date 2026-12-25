@@ -449,6 +449,7 @@ parcial:
       - PATCH autonomia/agents/:id
       - PUT autonomia/agents/:id
       - PUT autonomia/agents/:agent_id/onde_atende
+      - PUT autonomia/agents/:agent_id/passagem
       - POST conversations/:conversation_id/passar_para
       - PUT agentes_do_post/:id/estado
       - PUT seus_posts/cuidados

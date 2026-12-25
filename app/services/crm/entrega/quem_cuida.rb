@@ -21,6 +21,14 @@ class Crm::Entrega::QuemCuida
     new(conversation: conversa, card: card, acessos: acessos).cuidam.sort_by { |user| Crm::OrdemDeNome.chave(user.available_name, user.id) }
   end
 
+  # Destas pessoas, quem cuidaria do funil nesta caixa, mesmo quem ainda não está nela (#4229): o acesso por funil de antes
+  # continua gravado para quem saiu.
+  def self.cuidariam(users, inbox:, pipeline_id: nil)
+    conversa = Conversation.new(account_id: inbox.account_id, inbox: inbox)
+    card = pipeline_id && Crm::Card.new(account_id: inbox.account_id, pipeline_id: pipeline_id)
+    new(conversation: conversa, card: card).cuidam(users)
+  end
+
   def initialize(conversation:, card: nil, acessos: nil)
     @conversation = conversation
     @card = card
@@ -33,8 +41,8 @@ class Crm::Entrega::QuemCuida
   end
 
   # Passos 1, 3 e 4, sem o filtro do passo 2.
-  def cuidam
-    membros = membros_que_atendem
+  def cuidam(users = @conversation.inbox.members.to_a)
+    membros = os_que_atendem(users)
     return [] if membros.empty?
 
     acessos = acessos_por_pessoa
@@ -43,8 +51,7 @@ class Crm::Entrega::QuemCuida
 
   private
 
-  def membros_que_atendem
-    membros = @conversation.inbox.members.to_a
+  def os_que_atendem(membros)
     papeis = papeis_na_conta(membros.map(&:id))
     @administradores = papeis.select { |_id, role, _integration| role == 'administrator' }.map(&:first)
     atendentes = papeis.reject { |_id, _role, integration| integration }.map(&:first)
