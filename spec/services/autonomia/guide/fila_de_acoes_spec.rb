@@ -142,7 +142,7 @@ RSpec.describe Autonomia::Guide::FilaDeAcoes do
         campanha('Natal', conserto: conserto)
         na_ida(2)
 
-        expect(campanha('Páscoa')).to eq(total: 2, no_lugar_de: nil)
+        expect(campanha('Páscoa')).to eq(total: 2, no_lugar_de: nil, falta_em_outra: true)
         expect(frases).to eq(['Páscoa', 'Natal sem público'])
       end
     end

@@ -128,8 +128,15 @@ class Autonomia::Guide::Contexto
     @acoes ||= ::Autonomia::Guide::Acoes.new(account: @account, user: @user, account_user: @account_user)
   end
 
-  # Uma ação sem desfazer que o Guia propõe (`Propostas#propor`).
-  def propor(nome:, dados:, descricao:) = @propostas.propor({ nome: nome, dados: dados, descricao: descricao }, @registro&.ida_atual)
+  # Uma ação sem desfazer que o Guia propõe. -> o de `Propostas#propor`, com `esperavam`: as frases das que já esperavam a
+  # resposta da pessoa e entram na fila desta (`TrocaNaFila`).
+  def propor(nome:, dados:, descricao:)
+    lugar = @propostas.propor({ nome: nome, dados: dados, descricao: descricao }, @registro&.ida_atual)
+    turno = ::Autonomia::Guide::Turno.find_by(id: @turno_id) if @turno_id
+    return lugar if turno.nil?
+
+    lugar.merge(esperavam: ::Autonomia::Guide::TrocaNaFila.new(turno, proposta.with_indifferent_access).esperam)
+  end
 
   # O `acao` da resposta: a primeira, com as próximas na fila; nil sem nenhuma.
   def proposta = @propostas.montar
