@@ -1,7 +1,7 @@
 module Autonomia
   module Guide
     # Cria/garante o agente "Guia da Plataforma" de uma conta e ingere a base de conhecimento
-    # (os fluxos de guia-produto.md) com chunking POR FLUXO (1 fluxo = 1 KnowledgeEntry) para retrieval exato.
+    # (os fluxos de guia-produto.md) com chunking POR FLUXO (`ManualGravado`) para retrieval exato.
     #
     # GLOBAL / AUTO-ON: o Guia nasce sozinho em QUALQUER conta elegível (Autonomia habilitada =
     # ENV master + chave de IA do Kanban resolvível). Idempotente: chamado no boot do chat (lazy)
@@ -134,13 +134,14 @@ module Autonomia
         end
       end
 
-      # Versão de freshness = hash do KB + da INSTRUÇÃO. Assim, editar a instrução (não só o KB) muda a
-      # versão → fresh? falha → canonicalize! relê a instrução → a mudança chega em prod sem deploy.
+      # Versão de freshness = hash do KB + da INSTRUÇÃO + do jeito de gravar o manual (`ManualGravado::FORMATO`). Assim, editar
+      # a instrução (não só o KB) muda a versão → fresh? falha → canonicalize! relê a instrução → a mudança chega em prod sem deploy.
       # Com a conta, o KB é o do pacote dela (kb_path_for); conta geral, ou interruptor desligado, tem o mesmo
       # arquivo e o mesmo hash de antes, e o Guia dela não é re-semeado.
       def self.kb_version(account = nil)
         caminho = account ? kb_path_for(account) : KB_PATH
-        Digest::SHA256.hexdigest(::Autonomia::Guide::FluxosLigados.do_arquivo(caminho) + instrucao_para(account))[0, 16]
+        manual = ::Autonomia::Guide::FluxosLigados.do_arquivo(caminho)
+        Digest::SHA256.hexdigest(manual + instrucao_para(account) + ::Autonomia::Guide::ManualGravado::FORMATO)[0, 16]
       rescue StandardError
         'unknown'
       end

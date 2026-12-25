@@ -68,6 +68,14 @@ RSpec.describe Autonomia::Agents::EmbeddingService do
       expect(result.size).to eq(texts.size)
     end
 
+    it 'puts more texts in each call when the caller asks' do
+      texts = Array.new(described_class::EMBED_BATCH_SIZE + 10) { |i| "t#{i}" }
+      allow(ctx).to receive(:embed) { |lote, **| instance_double(RubyLLM::Embedding, vectors: lote.map { [0.0] }) }
+
+      expect(service.embed_batch(texts, por_lote: texts.size).size).to eq(texts.size)
+      expect(ctx).to have_received(:embed).once
+    end
+
     it 'normalizes a single flat vector into an array-of-arrays' do
       # Arrange — provider devolve vetor único (flat) p/ input de 1
       allow(ctx).to receive(:embed).and_return(instance_double(RubyLLM::Embedding, vectors: [1.0, 2.0, 3.0]))
