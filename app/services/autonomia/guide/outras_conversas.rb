@@ -9,6 +9,8 @@ class Autonomia::Guide::OutrasConversas
   # A confirmada há mais tempo é outro pedido, a não ser que a hora dela ainda vá chegar.
   RECENTE = 1.day
   CONFIRMADA = [::Autonomia::Guide::Turno::ACAO_COMECOU, ::Autonomia::Guide::Turno::ACAO_FEITA].freeze
+  # No `acao` da nova: os pedidos já confirmados que a pessoa quer além dela (`JaMarcada`).
+  AS_DUAS = :as_duas
   # O fim da rota do que só muda como um registro está. Repetir não manda nada duas vezes, e o registro pode ter mudado desde o
   # primeiro toque: a automação que alguém ligou de novo, a campanha remarcada.
   SO_MUDAM = %w[ligar desligar parar pause resume schedule comecar seguir register_webhook
@@ -61,6 +63,8 @@ class Autonomia::Guide::OutrasConversas
 
   # A confirmada, enquanto pedir de novo não for um pedido novo.
   def ainda_vale?(turno, nova)
+    return false if Array(nova[AS_DUAS]).include?(turno.pedido_id)
+
     CONFIRMADA.include?(turno.acao_estado) && (identidade.de(nova).present? || turno.confirmada_depois_de?(@turno))
   end
 
