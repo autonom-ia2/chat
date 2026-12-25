@@ -1,6 +1,7 @@
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useCanManage } from 'dashboard/composables/useCanManage';
+import { FAILURE_CAUSES } from '../../insuranceContract';
 import { useConexaoDaCotacao } from './useConexaoDaCotacao';
 import { quando } from './quando';
 import {
@@ -213,16 +214,24 @@ export const useFalhaDaConexao = () => {
         };
       case 'conserto_nosso': {
         // #3755: a equipe recebe o aviso sozinha quando a causa é nossa. Até ele estar no ar, o campo não vem: `false`.
-        const avisada = c.equipe_avisada === true;
+        // #3955: o Aggilizador não deixa a plataforma entrar. Já está com a gente, com aviso automático ou não. Quem
+        // nunca conectou não "parou", e a senha dele ninguém conferiu ainda: o texto não afirma nada sobre ela.
+        const recusa = c.failure?.cause === FAILURE_CAUSES.ACCESS_BLOCKED;
+        const primeira = recusa && nuncaLida;
+        const avisada = c.equipe_avisada === true || recusa;
+        let texto = 'AVISADA_TEXTO';
+        if (recusa) texto = primeira ? 'RECUSA_TEXTO_PRIMEIRA' : 'RECUSA_TEXTO';
         if (avisada) {
           return {
-            frase: parou(),
+            frase: primeira ? t(`${NS}.TOPO.SO_VE_PRIMEIRA`) : parou(),
             selo: { texto: t(`${NS}.SELO.COM_O_SUPORTE`), tom: 'esp' },
             destaque: {
               tom: 'azul',
               icone: 'i-lucide-wrench',
-              titulo: t(`${NS}.SUPORTE.AVISADA_TITULO`),
-              texto: t(`${NS}.SUPORTE.AVISADA_TEXTO`),
+              titulo: t(
+                `${NS}.SUPORTE.${recusa ? 'RECUSA_TITULO' : 'AVISADA_TITULO'}`
+              ),
+              texto: t(`${NS}.SUPORTE.${texto}`),
               acao: 'ajuda',
               ajuda: {
                 motivo: 'SUPORTE',
