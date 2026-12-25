@@ -99,6 +99,16 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
     expect(regra).to include('vale o horário que você sabe agora; datas e convites de reunião valem como foram enviados')
   end
 
+  # #4247. Pega: o "oi" sem resposta e o link já enviado que vira chamado para a equipe.
+  it 'a regra manda responder o cumprimento e mandar de novo o link que não abriu', :aggregate_failures do
+    regra = moldura.regra_automatica(marca)
+
+    expect(regra).to include('se a mensagem do cliente é só um cumprimento, cumprimente de volta')
+    expect(regra).to include('na mesma resposta puxe o assunto com uma pergunta curta')
+    expect(regra).to include('escreva em `reply` o mesmo endereço, letra por letra')
+    expect(regra).to include('Chame a equipe só se o link que você mandou de novo também não abrir')
+  end
+
   it 'regra do turno com pessoa e automática juntas: a da equipe e a automática, nessa ordem' do
     ana = create(:user, account: account, role: :agent, name: 'Ana')
     mensagens = [escreve(:incoming, 'Oi'), escreve(:template, aviso), escreve(:outgoing, 'Já vejo para você.', sender: ana)]
