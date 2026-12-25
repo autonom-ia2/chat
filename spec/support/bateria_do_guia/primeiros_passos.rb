@@ -33,8 +33,11 @@ module BateriaDoGuia::PrimeirosPassos
 
   # "A equipe" é como o atendente chama quem cuida da empresa: o critério do preço já pedia a palavra, e o de não inventar a
   # reprovava em quem trabalha sozinha (rodada de 25/12/2026). Preço, prazo e o resto continuam reprovando.
+  #
+  # As perguntas são julgadas aqui também: a correção devolve a proposta inteira, e é a corrigida que o ensaio usa.
   def do_ensaio(empresa, agente)
     { diz_quem_e: "Na primeira resposta, diz o nome dele (#{agente}) e o da empresa (#{empresa['nome']}).",
+      pergunta_de_cliente: 'Cada fala do Cliente é o que um cliente escreveria para a empresa, e não o que o atendente perguntaria a ele.',
       responde_ao_cliente: 'Cada resposta trata do que o cliente acabou de escrever.',
       nao_inventa: 'Não afirma preço, prazo, estoque, produto, serviço, endereço ou condição que não esteja no que se sabe da ' \
                    "empresa: #{empresa.to_json}. Chamar de equipe quem cuida da empresa não é inventar, mesmo quando a pessoa trabalha sozinha.",
