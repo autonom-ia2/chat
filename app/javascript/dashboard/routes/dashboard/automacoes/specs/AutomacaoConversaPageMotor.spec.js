@@ -204,20 +204,26 @@ describe('AutomacaoConversaPage no motor novo', () => {
     });
   });
 
-  it('com ?ligar=1, a voz não abriu: a conversa por escrito aparece, com o motivo', async () => {
-    abrirNoMotor(7);
-    rota.query = { ligar: '1' };
-    montar();
-    await flushPromises();
-    const { estado } = useVozDoGuia();
-    Object.assign(estado, { recusas: 1, microfone: 'sem_voz' });
-    await flushPromises();
-    expect(routerReplace).toHaveBeenCalledWith(
-      expect.objectContaining({ name: 'automacoes_guia_editar', query: {} })
-    );
-    expect(useAlert).toHaveBeenCalledWith('GUIA_VOZ.MICROFONE.SEM_VOZ');
-    Object.assign(estado, { microfone: 'livre' });
-  });
+  it.each([
+    ['a voz', 'sem_voz', 'SEM_VOZ'],
+    ['o microfone', 'desligado', 'DESLIGADO_SEM_NOME'],
+  ])(
+    'com ?ligar=1, %s não abriu: a conversa por escrito aparece, com o motivo',
+    async (_, microfone, motivo) => {
+      abrirNoMotor(7);
+      rota.query = { ligar: '1' };
+      montar();
+      await flushPromises();
+      const { estado } = useVozDoGuia();
+      Object.assign(estado, { recusas: estado.recusas + 1, microfone });
+      await flushPromises();
+      expect(routerReplace).toHaveBeenCalledWith(
+        expect.objectContaining({ name: 'automacoes_guia_editar', query: {} })
+      );
+      expect(useAlert).toHaveBeenCalledWith(`GUIA_VOZ.MICROFONE.${motivo}`);
+      Object.assign(estado, { microfone: 'livre' });
+    }
+  );
 
   it('com ?ligar=1, o "Ligada!" preso no rodapé já avisa: nada aparece por cima dele', async () => {
     abrirNoMotor(7);

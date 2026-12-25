@@ -72,14 +72,17 @@ const mudarAntes = async () => {
   await nextTick();
   conversaRef.value?.focus();
 };
-// #4212: a voz não abriu, e a conversa segue por escrito. O painel lateral não aparece nesta tela: quem recebe é a
+// #4212: a voz ou o microfone não abriu, e a conversa segue por escrito. O painel lateral não aparece nesta tela: quem recebe é a
 // conversa dela, que o "Ver e ligar" deixa guardada.
 const { estado: voz } = useVozDoGuia();
 watch(
   () => voz.recusas,
   () => {
-    if (voz.microfone === MICROFONE.SEM_VOZ)
-      useAlert(t('GUIA_VOZ.MICROFONE.SEM_VOZ'));
+    useAlert(
+      voz.microfone === MICROFONE.SEM_VOZ
+        ? t('GUIA_VOZ.MICROFONE.SEM_VOZ')
+        : t('GUIA_VOZ.MICROFONE.DESLIGADO_SEM_NOME')
+    );
     if (soLigar.value) mudarAntes();
   }
 );
