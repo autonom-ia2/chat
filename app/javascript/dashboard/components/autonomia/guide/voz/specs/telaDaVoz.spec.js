@@ -95,6 +95,17 @@ describe('consertoRespondido, com a hora marcada que passou', () => {
     expect(respondeu(antiga, nova)).toBe(true);
   });
 
+  it('a campanha que já existe é uma só, com qualquer público', () => {
+    const muda = (corpo, conserto) => ({
+      ...natal(corpo, conserto),
+      nome: 'PATCH campaigns/:id',
+      dados: { caminho: { id: 7 }, corpo },
+    });
+    const item = { id: 1, acao: muda(etiquetas(1), { agora: true }) };
+    const nova = { id: 2, acao: muda(etiquetas(2)), message: { content: '' } };
+    expect(consertoRespondido([nova], item)).toBe(true);
+  });
+
   it('tocou em outra hora e respondeu com outro público: é a correção', () => {
     expect(respondeu(etiquetas(1), etiquetas(2), 'Quero outra hora.')).toBe(
       true

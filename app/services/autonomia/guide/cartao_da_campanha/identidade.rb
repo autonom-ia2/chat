@@ -41,7 +41,10 @@ class Autonomia::Guide::CartaoDaCampanha::Identidade
     marca['caixa'] == outra.marca['caixa'] && (mesmo_nome?(outra) || (mesmo_conteudo?(outra) && hora_futura == outra.hora_futura))
   end
 
-  def outro_publico?(outra) = ::Autonomia::Guide::CartaoDaCampanha::Publico.outro?(marca['publico'], outra.marca['publico'])
+  # Só entre campanhas novas: a que já existe é uma só, com qualquer público.
+  def outro_publico?(outra)
+    marca['id'].nil? && ::Autonomia::Guide::CartaoDaCampanha::Publico.outro?(marca['publico'], outra.marca['publico'])
+  end
 
   # nil: é para agora, ou a hora já passou.
   def hora_futura

@@ -81,11 +81,12 @@ const publicoDe = ({ dados }) => {
     : null;
 };
 
-// O mesmo nome para outras pessoas é outra campanha: ela pediu as duas. A mesma regra do servidor
-// (`TrocaNaFila#outra_campanha?`).
+// O mesmo nome para outras pessoas é outra campanha: ela pediu as duas. A que já existe é uma só, com qualquer público.
+// A mesma regra do servidor (`TrocaNaFila#outra_campanha?`).
 const paraOutros = (uma, outra) => {
   const [de, para] = [publicoDe(uma), publicoDe(outra)];
   return (
+    !uma.dados?.caminho?.id &&
     de !== null &&
     de.tipo === para?.tipo &&
     !de.ids.some(id => para.ids.includes(id))
