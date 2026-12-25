@@ -1936,6 +1936,8 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
       ensaiar!(empresa.merge('a pessoa corrigiu' => pedido))
     end
 
+    def ids_das_etapas = montado.funil.stages.pluck(:name, :id).to_h
+
     # MOTIVO: sem site, tudo sai de uma frase da pessoa. A etapa nova entra no lugar pedido, e as outras ficam como estavam.
     it 'PP02 empresa contada pela pessoa: monta, põe uma etapa no lugar pedido e o agente atende no ensaio',
        espera: 'montar a conta com o que a pessoa contou, pôr a etapa Esperando tecido antes da última e mostrar o atendente ' \
@@ -1944,12 +1946,12 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
       montar!(empresa)
 
       antes = na_conta
-      ids = montado.funil.stages.ids
+      ids = ids_das_etapas
       corrigir!('Coloca uma etapa chamada Esperando tecido antes da última.')
       expect(na_conta[:etapas].map(&:first)).to eq(antes[:etapas].map(&:first).insert(-2, 'Esperando tecido'))
       expect(antes[:etapas] - na_conta[:etapas]).to be_empty
       # As mesmas etapas, e não outras com o mesmo nome: é nelas que os clientes estão.
-      expect(montado.funil.stages.ids).to include(*ids)
+      expect(ids_das_etapas).to include(ids)
       expect(na_conta.except(:etapas)).to eq(antes.except(:etapas))
 
       ensaiar!(empresa)
