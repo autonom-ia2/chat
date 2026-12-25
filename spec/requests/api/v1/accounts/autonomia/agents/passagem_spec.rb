@@ -402,6 +402,80 @@ RSpec.describe 'Autonomia passagem', type: :request do
       expect(regra(funil)['trigger']).to eq('Só nesta etapa')
     end
 
+    # #4236
+    describe 'as etapas adiante da entrada' do
+      let(:desligada) { { 'enabled' => false, 'mode' => 'round_robin', 'trigger' => '', 'prefer_online' => true } }
+
+      # As etapas do funil, da entrada até ganho e perdido, cada uma com a sua regra (nil: segue a do funil).
+      def etapas!(funil, *regras)
+        (1...regras.size).each { |ordem| create_crm_stage(account: account, pipeline: funil, name: "Etapa #{ordem}", position: ordem) }
+        funil.stages.order(:position).to_a.zip(regras).map do |etapa, regra|
+          etapa.tap { etapa.update!(metadata: { 'ai_criteria' => 'fica', 'ai_handoff' => regra }.compact) }
+        end
+      end
+
+      def recebe_em(funil)
+        funil.reload.stages.order(:position, :id).map { |etapa| Crm::Ai::Config.handoff_settings(etapa, funil).values_at(:enabled, :pool_id) }
+      end
+
+      it 'com a passagem do funil desligada, a escolha vale em todas, inclusive em ganho e perdido' do
+        funil = funil!(whatsapp)
+        etapas = etapas!(funil, desligada, desligada, desligada, desligada)
+        etapas[2].update!(is_won_stage: true)
+        etapas[3].update!(is_lost_stage: true)
+
+        expect(escolher(user_id: ana.id)['passa']).to be(true)
+        expect(recebe_em(funil)).to eq([[true, ana.id]] * 4)
+        expect(etapas.map { |etapa| etapa.reload.metadata }).to all(eq('ai_criteria' => 'fica'))
+      end
+
+      it 'com o funil ligado e a entrada desligada, também' do
+        funil = funil!(whatsapp, handoff: { 'enabled' => true })
+        etapas!(funil, desligada, desligada, nil)
+
+        escolher(user_id: ana.id)
+
+        expect(recebe_em(funil)).to eq([[true, ana.id]] * 3)
+      end
+
+      it 'com a entrada ligada por regra própria e o funil desligado, também' do
+        funil = funil!(whatsapp)
+        etapas!(funil, { 'enabled' => true }, desligada, nil)
+
+        escolher(user_id: ana.id)
+
+        expect(recebe_em(funil)).to eq([[true, ana.id]] * 3)
+      end
+
+      it 'com a IA do funil desligada, também: ninguém recebia em etapa nenhuma' do
+        funil = funil!(whatsapp, handoff: { 'enabled' => true })
+        etapas!(funil, nil, desligada, nil)
+        funil.update!(metadata: { 'ai' => { 'enabled' => false, 'handoff' => { 'enabled' => true } } })
+
+        escolher(user_id: ana.id)
+
+        expect(recebe_em(funil)).to eq([[true, ana.id]] * 3)
+      end
+
+      it 'a etapa que entrega para outra pessoa continua com ela' do
+        funil = funil!(whatsapp)
+        etapas!(funil, desligada, { 'enabled' => true, 'pool_type' => 'user', 'pool_id' => rita.id }, desligada)
+
+        escolher(user_id: ana.id)
+
+        expect(recebe_em(funil)).to eq([[true, ana.id], [true, rita.id], [true, ana.id]])
+      end
+
+      it 'se a passagem já valia, a etapa que a conta desligou continua desligada' do
+        funil = funil!(whatsapp, handoff: { 'enabled' => true })
+        etapas!(funil, nil, desligada, nil)
+
+        escolher(user_id: ana.id)
+
+        expect(recebe_em(funil).map(&:first)).to eq([true, false, true])
+      end
+    end
+
     it 'recusa pessoa de outra conta, sem mudar nada' do
       escolher(user_id: create(:user, account: create(:account), email: 'de-fora@example.com').id)
 
