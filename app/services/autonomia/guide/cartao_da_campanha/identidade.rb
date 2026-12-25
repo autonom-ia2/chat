@@ -13,7 +13,7 @@ class Autonomia::Guide::CartaoDaCampanha::Identidade
 
   def self.marcar(acao)
     campos = ::Autonomia::Guide::OutrasConversas.campos(acao)
-    { 'id' => acao.dig('dados', 'caminho', 'id').presence&.to_s, 'nome' => campos['title'].to_s.strip.presence, 'caixa' => campos['inbox_id'].to_s,
+    { 'id' => acao.dig('dados', 'caminho', 'id').presence&.to_s, 'nome' => campos['title'].presence&.to_s, 'caixa' => campos['inbox_id'].to_s,
       'conteudo' => ::Autonomia::Guide::CartaoDaCampanha::Conteudo.new(acao, campos).resumo, 'hora' => hora(acao, campos)&.iso8601 }.compact
   end
 
@@ -32,7 +32,7 @@ class Autonomia::Guide::CartaoDaCampanha::Identidade
     return false if outra.nil?
     return marca['id'] == outra.marca['id'] if marca['id'] || outra.marca['id']
 
-    marca['caixa'] == outra.marca['caixa'] && (igual?(outra, 'nome') || (igual?(outra, 'conteudo') && hora_futura == outra.hora_futura))
+    marca['caixa'] == outra.marca['caixa'] && (mesmo_nome?(outra) || (mesmo_conteudo?(outra) && hora_futura == outra.hora_futura))
   end
 
   # nil: é para agora, ou a hora já passou.
@@ -43,5 +43,7 @@ class Autonomia::Guide::CartaoDaCampanha::Identidade
 
   private
 
-  def igual?(outra, qual) = marca[qual].present? && marca[qual] == outra.marca[qual]
+  # Guardado como a campanha foi criada, para achá-la na conta; o espaço a mais não faz dela outra.
+  def mesmo_nome?(outra) = marca['nome'].present? && marca['nome'].strip == outra.marca['nome'].to_s.strip
+  def mesmo_conteudo?(outra) = marca['conteudo'].present? && marca['conteudo'] == outra.marca['conteudo']
 end

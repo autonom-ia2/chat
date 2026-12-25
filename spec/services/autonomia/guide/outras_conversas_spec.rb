@@ -130,6 +130,16 @@ RSpec.describe Autonomia::Guide::OutrasConversas do
       expect(mesma?('POST whatsapp_api_campaigns', { template_id: 8 }, { template_id: 9 })).to be(false)
       expect(mesma?('POST campaigns', modelo.merge(message: 'Oi'), modelo.merge(message: 'Olá'))).to be(true)
       expect(mesma?(jornada, modelo.merge(variable_defaults: { '1': 'Natal' }), modelo.merge(variable_defaults: { '1': 'Ano Novo' }))).to be(false)
+      cupons = %w[DEZ VINTE].map { |cupom| { template_params: { name: 'cupom', processed_params: { buttons: [{ parameter: cupom }] } } } }
+      expect(mesma?(jornada, *cupons)).to be(false)
+    end
+
+    it 'confirmada com um espaço a mais no nome, ainda é achada com a conversa apagada' do
+      propor(sem_nome('Renovação'))
+      nova = propor(sem_nome('Renovação por SMS '))
+      tocar(nova)
+      nova.conversa.destroy!
+      expect(propor(sem_nome('Aviso')).acao).to include('ja_foi' => true)
     end
 
     it 'o público em texto é o mesmo da lista; o convite de outra página do site é outro', :aggregate_failures do
