@@ -91,7 +91,7 @@ class Autonomia::Agents::Tools::Native::GuiaLembrar < Autonomia::Agents::Tools::
     memoria.update!(texto: texto, autor_id: @operador.user.id, turno_id: @operador.turno_id, fonte: MEMORIA::PESSOA,
                     conferida_em: nil)
     @operador.anotada(memoria)
-    "Anotado como ##{memoria.id}. Diga à pessoa, numa frase curta, que anotou."
+    "Anotado como ##{memoria.id}."
   end
 
   def lista(memorias = escopo)

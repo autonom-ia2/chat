@@ -34,7 +34,7 @@ class Autonomia::Agents::Tools::Native::GuiaEsquecer < Autonomia::Agents::Tools:
 
     memoria.destroy!
     @operador.esquecida(memoria.id)
-    "Apaguei a anotação ##{memoria.id}. Diga à pessoa, numa frase curta, que esqueceu."
+    "Apaguei a anotação ##{memoria.id}."
   end
 
   private
