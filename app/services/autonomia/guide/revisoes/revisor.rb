@@ -31,6 +31,7 @@ class Autonomia::Guide::Revisoes::Revisor
     "trecho" copia, palavra por palavra e até 300 caracteres, a parte de UMA mensagem que mais mostra o motivo, de
     preferência do cliente. "mensagem" é o id dela. Quando nenhuma mensagem mostra (ninguém respondeu, por exemplo),
     "trecho" fica vazio e "mensagem" nula.
+    O que vem depois de "[imagem]" ou "[documento ...]" descreve um arquivo que foi mandado: não é fala de ninguém.
     "parte" diz qual pedaço da conversa você está lendo. "ate_aqui" é o que as partes anteriores mostraram: mantenha ou
     corrija, e responda pela conversa toda.
     Quando "mensagens_omitidas" for maior que zero, faltam mensagens no meio da conversa: decida pelo que vê.

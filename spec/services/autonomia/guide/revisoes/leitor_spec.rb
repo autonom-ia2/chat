@@ -30,6 +30,30 @@ RSpec.describe Autonomia::Guide::Revisoes::Leitor do
     expect(lidas.pluck(:texto)).to eq(['Cliente achou caro', 'Fechei com outra empresa'])
   end
 
+  def com_anexo(tipo, meta: {}, nome: 'a.ogg', content_type: 'audio/ogg')
+    mensagem(nil).attachments.create!(account_id: account.id, file_type: tipo, meta: meta,
+                                      file: { io: StringIO.new('x'), filename: nome, content_type: content_type })
+  end
+
+  it 'transcreve o áudio que faltava, e o que não abre aparece como não transcrito', :aggregate_failures do
+    primeiro = com_anexo(:audio)
+    com_anexo(:audio)
+    leitor = instance_double(Autonomia::Guide::LeitorDeMidia)
+    allow(Autonomia::Guide::LeitorDeMidia).to receive(:new).and_return(leitor)
+    allow(leitor).to receive(:ler_anexo) { |anexo| anexo.id == primeiro.id ? 'Achei caro' : raise(Crm::Ai::TranscriptionClient::Error) }
+
+    expect(described_class.new(conversa)).not_to be_vazia
+    expect(leitor).not_to have_received(:ler_anexo)
+    expect(textos).to eq(['Achei caro', '[áudio recebido, não transcrito]'])
+  end
+
+  it 'mostra o arquivo que foi mandado, com o que a plataforma já leu dele' do
+    com_anexo(:image, meta: { 'ai_caption' => 'print do preço de outra loja' }, nome: 'a.png', content_type: 'image/png')
+    com_anexo(:file, nome: 'proposta.pdf', content_type: 'application/pdf')
+
+    expect(textos).to eq(['[imagem]: print do preço de outra loja', '[documento recebido]'])
+  end
+
   it 'a conversa comprida vem em partes, sem perder nenhuma mensagem', :aggregate_failures do
     stub_const("#{described_class}::POR_PARTE", 50)
     6.times { |n| mensagem("Mensagem numero #{n}", created_at: n.minutes.from_now) }

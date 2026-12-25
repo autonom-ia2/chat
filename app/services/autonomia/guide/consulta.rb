@@ -198,12 +198,15 @@ class Autonomia::Guide::Consulta
   # A chamada sai com o token do próprio usuário: é o mecanismo oficial da API e
   # é o que garante que a resposta seja exatamente a que ele receberia na tela.
   # O token nunca é registrado em log.
-  # A conversa entra e sai pelo número da tela (`NumeroDaConversa`, #4082).
+  # A conversa entra e sai pelo número da tela (`NumeroDaConversa`, #4082), e o arquivo de link assinado sai como texto
+  # (`ArquivoDaTela`): é por aqui que passa toda leitura, e nenhuma leva o link.
   def requisitar(caminho, filtros, sobras)
     numero = ::Autonomia::Guide::NumeroDaConversa.new(@account)
     enviados = numero.no_pedido(caminho, sobras.merge(filtros_enviados(filtros)))
-    ::Autonomia::Guide::ChamadaInterna.new(user: @user).chamar(:get, caminho, filtros: enviados)
-                                      .tap { |resposta| resposta.corpo = numero.na_leitura(caminho, resposta.corpo) }
+    resposta = ::Autonomia::Guide::ChamadaInterna.new(user: @user).chamar(:get, caminho, filtros: enviados)
+    resposta.corpo = numero.na_leitura(caminho, resposta.corpo)
+    resposta.corpo = ::Autonomia::Guide::ArquivoDaTela.new(@account).na_leitura(caminho, resposta.corpo) if resposta.codigo.to_i == 200
+    resposta
   end
 
   def filtros_enviados(filtros)

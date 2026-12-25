@@ -47,7 +47,8 @@ class Autonomia::Agents::Tools::Native::GuiaLeitura < Autonomia::Agents::Tools::
     def description
       'Lê dados reais da conta, com a permissão de quem está falando. Devolve uma página de itens, que pode ser só uma ' \
         'parte, os campos que cada um tem e, quando a plataforma informa, o total do recorte pedido. É daqui que sai o id de ' \
-        'cada registro. Nome, idioma, fuso e outras configurações da própria conta são o recurso "conta".'
+        'cada registro. Nome, idioma, fuso e outras configurações da própria conta são o recurso "conta". O recurso que é ' \
+        'um arquivo, como o PDF de um seguro ou o original de uma fonte do agente, volta com o texto que está dentro dele.'
     end
 
     def params
