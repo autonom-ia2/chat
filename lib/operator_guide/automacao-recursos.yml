@@ -824,6 +824,7 @@ fora:
       - primeiros_passos
       - primeiros_passos/testes
       - primeiros_passos/chaves
+      - primeiros_passos/colegas
       # #2660 lote F: criar e alterar esperam o formato completo, e arquivar quebra (PortalsController#archive grava
       # `archive`, atributo que o Portal não tem).
       - portals
