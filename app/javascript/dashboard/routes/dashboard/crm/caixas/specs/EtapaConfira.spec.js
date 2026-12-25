@@ -118,9 +118,10 @@ describe('EtapaConfira', () => {
     expect(muda).not.toContain('a equipe cria o card');
   });
 
-  it('with the AI agent tab per inbox on, calls the agent from another system an AI agent (#1648)', () => {
+  it('with the AI agent tab per inbox on, calls the agent from another system an AI agent (#1648)', async () => {
     porCaixa.ligada = true;
     const wrapper = render(true);
+    await wrapper.setProps({ quemRecebe: { triagem: [], funis: {} } });
 
     expect(wrapper.find('[data-robo]').text()).toBe(
       'Primeiro atende Robô n8n, o agente de IA. Depois, as pessoas abaixo.'
@@ -243,5 +244,87 @@ describe('EtapaConfira: quem recebe', () => {
     );
     await wrapper.get('[role="alert"] button').trigger('click');
     expect(wrapper.emitted('conferirDeNovo')).toHaveLength(1);
+  });
+
+  // #4255 — a tela só promete alguém da equipe onde o agente chama a equipe.
+  describe('when the agent does not call the team', () => {
+    const comAgente = (props = {}, robo = { id: 9, name: 'Issy' }) => {
+      const form = {
+        ...formularioDaCaixa(
+          {
+            ...CAIXA,
+            pipeline_ids: [1, 2],
+            subject_ai_mode: 'auto',
+            agent_bot: robo,
+            people: PESSOAS,
+          },
+          false
+        ),
+      };
+      return montar({
+        form,
+        original: form,
+        podeAlterarPassagem: true,
+        ...props,
+      });
+    };
+    const linha = (wrapper, nome) =>
+      wrapper
+        .findAll('li')
+        .map(li => li.text())
+        .find(texto => texto.startsWith(nome));
+    const quemRecebe = {
+      triagem: [5],
+      funis: { 1: [5], 2: [5] },
+      sem_passagem: ['triagem', 2],
+    };
+
+    it('says the conversation stays with the agent, and keeps the names where the team is called', () => {
+      const wrapper = comAgente({ quemRecebe });
+
+      expect(linha(wrapper, 'Vendas')).toBe('Vendas:Ana');
+      expect(linha(wrapper, 'Pós-venda')).toBe(
+        'Pós-venda:A conversa fica com Issy. Ninguém da equipe é chamado.Alterar'
+      );
+      expect(linha(wrapper, 'Sem assunto')).toBe(
+        'Sem assunto:A conversa fica com Issy até virar card.'
+      );
+      expect(wrapper.find('[data-robo]').text()).toBe('Issy atende primeiro.');
+      expect(wrapper.find('[data-rodizio-apoio]').exists()).toBe(true);
+    });
+
+    it('with no funnel calling the team, promises nobody and warns about nothing', () => {
+      const wrapper = comAgente({
+        quemRecebe: {
+          triagem: [],
+          funis: { 1: [], 2: [] },
+          sem_passagem: ['triagem', 1, 2],
+        },
+      });
+
+      expect(wrapper.find('[data-robo]').exists()).toBe(false);
+      expect(wrapper.find('[data-rodizio-apoio]').exists()).toBe(false);
+      expect(wrapper.find('[data-ninguem-recebe]').exists()).toBe(false);
+      expect(wrapper.find('[data-rodizio-fora]').exists()).toBe(false);
+    });
+
+    it('"Alterar" asks for the funnel of that line, and only shows to who can change it', async () => {
+      const wrapper = comAgente({ quemRecebe });
+      await wrapper.get('[data-rodizio-fica] button').trigger('click');
+      expect(wrapper.emitted('alterarPassagem')).toEqual([[2]]);
+
+      const semPoder = comAgente({ quemRecebe, podeAlterarPassagem: false });
+      expect(semPoder.find('[data-rodizio-fica] button').exists()).toBe(false);
+    });
+
+    it('an agent from another system hands over by itself: the names stay', () => {
+      const wrapper = comAgente(
+        { quemRecebe },
+        { id: 99, name: 'Robô n8n', tipo_do_principal: 'externo' }
+      );
+
+      expect(wrapper.find('[data-rodizio-fica]').exists()).toBe(false);
+      expect(linha(wrapper, 'Pós-venda')).toContain('Ana');
+    });
   });
 });

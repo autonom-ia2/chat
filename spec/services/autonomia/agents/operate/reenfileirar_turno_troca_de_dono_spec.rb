@@ -360,7 +360,11 @@ RSpec.describe Autonomia::Agents::Operate::ReenfileirarTurno, :um_turno do
   end
 
   describe 'conta fora da Fase 2' do
-    before { Autonomia::Agents::Fase2.desligar!(account) }
+    # A conversa guarda a conta de antes de desligar; o turno de verdade a lê do banco.
+    before do
+      Autonomia::Agents::Fase2.desligar!(account)
+      conversation.reload
+    end
 
     it 'não refaz turno, nem pelo Responder nem pelo evento' do
       ia_responde!

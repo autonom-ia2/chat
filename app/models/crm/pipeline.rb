@@ -44,6 +44,7 @@ class Crm::Pipeline < ApplicationRecord
 
   before_validation :initialize_followup_days, on: :create
   before_save :turn_off_conversion_sync, unless: :counts_as_sale?
+  before_save :um_principal_so, if: -> { is_default? && active? && (new_record? || is_default_changed? || status_changed?) }
   after_update :restart_lead_form_marks, if: -> { saved_change_to_status?(from: 'archived', to: 'active') }
 
   MAX_WHEN_TO_USE = 1_000
@@ -70,7 +71,7 @@ class Crm::Pipeline < ApplicationRecord
   end
 
   # Por que este funil não pode ser arquivado agora, ou nil: a conta precisa de um funil ativo e, se este é o principal,
-  # de outro principal ativo (vários podem estar marcados como principal). Lê o que está gravado, não o que vai ser:
+  # de outro principal ativo (conta antiga pode ter vários marcados, #4255). Lê o que está gravado, não o que vai ser:
   # o status a gravar é o próprio arquivamento, e desmarcar o principal na mesma mudança não tira a exigência. A API
   # responde 422 com a mensagem crm.pipelines.archive_<motivo>.
   def motivo_para_nao_arquivar
@@ -111,6 +112,15 @@ class Crm::Pipeline < ApplicationRecord
   # Formulários da Meta com destino neste funil (#2804): reativado, o marco da reconciliação nasce de novo.
   def restart_lead_form_marks
     Crm::MetaAdsLeadForm.restart_marks!(id)
+  end
+
+  # Um principal por conta (#4255): criar ou restaurar um funil não toma o lugar do principal que já existe; marcar outro
+  # como principal desmarca o anterior. Conta antiga com dois ou mais fica como está até alguém marcar um deles.
+  def um_principal_so
+    outros = account.crm_pipelines.active.where(is_default: true).where.not(id: id)
+    return outros.update_all(is_default: false, updated_at: Time.current) if persisted? && !status_changed? # rubocop:disable Rails/SkipsModelValidations
+
+    self.is_default = false if outros.exists?
   end
 
   # Funil que não conta como venda (#1144) não manda nada para Meta nem Google, nem mudança de etapa: a sincronização

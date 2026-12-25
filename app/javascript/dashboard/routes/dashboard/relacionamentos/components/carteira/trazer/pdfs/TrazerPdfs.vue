@@ -69,6 +69,14 @@ const naJornada = computed(() => NA_JORNADA[etapa.value] ?? 0);
 
 const rotuloDeTrazer = seguros =>
   tp('CONFERIR.TRAZER', { count: seguros }, seguros);
+const fraseDosNumeros = computed(() => {
+  const { seguros, pessoas } = lote.value;
+  if (!seguros) return tp('CONFERIR.NENHUM');
+  return [
+    tp('CONFERIR.ENTRAM', { count: seguros }, seguros),
+    tp('CONFERIR.DE_PESSOAS', { count: pessoas }, pessoas),
+  ].join(' ');
+});
 const podeTentarDeNovo = computed(() => semAcompanhar.value || parado.value);
 
 watch(etapa, async () => {
@@ -172,12 +180,7 @@ onBeforeUnmount(leitura.parar);
 
       <template v-else-if="etapa === ETAPAS_DOS_PDFS.CONFERIR">
         <p data-carteira="numeros-dos-pdfs" class="m-0 text-lg text-n-slate-12">
-          {{
-            tp('CONFERIR.ENTRAM', {
-              seguros: lote.seguros,
-              pessoas: lote.pessoas,
-            })
-          }}
+          {{ fraseDosNumeros }}
         </p>
         <ul
           class="flex flex-wrap gap-2 p-0 m-0 text-sm list-none text-n-slate-11"
@@ -200,12 +203,13 @@ onBeforeUnmount(leitura.parar);
             @mudar="pedido => leitura.mudarItem(item.id, pedido)"
           />
         </ul>
-        <div class="flex flex-col gap-3 sm:flex-row sm:justify-end">
+        <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           <Button
             slate
             faded
             size="lg"
             type="button"
+            class="shrink-0"
             :label="tp('CONFERIR.OUTROS')"
             @click="outra"
           />
@@ -223,7 +227,7 @@ onBeforeUnmount(leitura.parar);
             data-carteira="nada-para-trazer"
             class="m-0 text-base text-n-slate-11 sm:self-center sm:text-end"
           >
-            {{ t('RELACIONAMENTOS_CARTEIRA.RECUSAS.NADA_PARA_TRAZER') }}
+            {{ tp('CONFERIR.COMPLETE') }}
           </p>
         </div>
       </template>

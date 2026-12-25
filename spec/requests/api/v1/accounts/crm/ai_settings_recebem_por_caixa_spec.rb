@@ -56,6 +56,19 @@ RSpec.describe 'CRM AI settings API: quem recebe por caixa', type: :request do
     expect(recebem.find { |caixa| caixa['inbox_id'] == email.id }['user_ids']).to eq([abel.id, outro_abel.id, zelia.id])
   end
 
+  # #4255: a tela liga a IA do funil junto com a passagem só sem automação de etapa ligada.
+  it 'says whether a stage automation is on' do
+    ajustes = lambda do
+      get "/api/v1/accounts/#{account.id}/crm/pipelines/#{pos_venda.first.id}/ai_settings", params: { quem_recebe: 1 }, headers: auth_headers(admin)
+      response.parsed_body.dig('payload', 'automacao_ligada')
+    end
+    expect(ajustes.call).to be(false)
+
+    account.crm_stage_automations.create!(pipeline: pos_venda.first, stage: pos_venda.last, name: 'Avisar', trigger_event: :on_enter, enabled: true)
+
+    expect(ajustes.call).to be(true)
+  end
+
   it 'leaves the list out unless the screen asks for it (the list of funnels reads every funnel)' do
     get "/api/v1/accounts/#{account.id}/crm/pipelines/#{pos_venda.first.id}/ai_settings", headers: auth_headers(admin)
 

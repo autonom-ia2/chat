@@ -462,7 +462,8 @@ const cardMatchesFilters = (card, filters) => {
 const defaultPipelinePayload = pipeline => ({
   name: pipeline?.name || 'Funil Comercial',
   description: pipeline?.description || 'Funil inicial do CRM Kanban',
-  is_default: pipeline?.is_default ?? true,
+  // Só ao criar (#4255): o servidor faz dele o principal quando a conta ainda não tem um. Editar não mexe nisso.
+  ...(pipeline?.id ? {} : { is_default: true }),
   position: pipeline?.position || 1,
   // "Conta como venda" e os nomes dos desfechos (#1144): false também vai (#1197).
   ...(pipeline?.counts_as_sale !== undefined

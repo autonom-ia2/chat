@@ -65,4 +65,38 @@ RSpec.describe MessageTemplates::HookExecutionService do
 
     expect(avisos(conversation)).to eq([aviso])
   end
+
+  # #4255: no chat do site, o cliente que perguntou via um formulário de e-mail antes da resposta do agente.
+  describe 'pedido de e-mail no chat do site' do
+    let(:contact) { create(:contact, account: account, email: nil) }
+    let(:conversation) { create(:conversation, account: account, inbox: inbox, contact: contact, status: :pending, assignee: nil) }
+
+    before { inbox.update!(enable_email_collect: true, out_of_office_message: nil) }
+
+    around { |example| with_modified_env(AUTONOMIA_AGENTS_ENABLED: 'true') { example.run } }
+
+    def pediu_email? = conversation.messages.exists?(content_type: 'input_email')
+
+    it 'não sai com o agente respondendo' do
+      agent.update!(config: agent.config.merge('response_window' => 'always'))
+
+      cliente_escreve(conversation)
+
+      expect(pediu_email?).to be(false)
+    end
+
+    it 'sai fora do horário do agente, como sempre' do
+      cliente_escreve(conversation)
+
+      expect(pediu_email?).to be(true)
+    end
+
+    it 'sai com o agente desligado' do
+      agent.update!(enabled: false, config: agent.config.merge('response_window' => 'always'))
+
+      cliente_escreve(conversation)
+
+      expect(pediu_email?).to be(true)
+    end
+  end
 end

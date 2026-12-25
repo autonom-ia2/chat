@@ -15,6 +15,7 @@ import {
   TIPOS_DE_SEGURO,
   chaveDoTipo,
 } from '../../../../carteira/tiposDeSeguro';
+import { formatarValor } from '../../../../carteira/formatosDoSeguro';
 import CampoDoSeguro from '../../CampoDoSeguro.vue';
 import VerPdfEscolhido from '../../VerPdfEscolhido.vue';
 
@@ -36,12 +37,20 @@ const props = defineProps({
 });
 const emit = defineEmits(['mudar']);
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const tp = (chave, valores) =>
   t(`RELACIONAMENTOS_CARTEIRA.PDFS.ITEM.${chave}`, valores);
 const tf = chave => t(`RELACIONAMENTOS_CARTEIRA.DE_FORA.${chave}`);
 const rotuloDo = campo => tp(`CAMPOS.${campo.toUpperCase()}`);
 const avisoDo = campo => tp(`FALTA_CAMPO.${campo.toUpperCase()}`);
+// #4255 — o valor sai em reais.
+const perguntaDo = ({ campo, valor }) =>
+  tp(`CONFIRA.${campo.toUpperCase()}`, {
+    valor:
+      campo === 'valor'
+        ? formatarValor(valor, locale.value.replace('_', '-'))
+        : valor,
+  });
 const id = useId();
 const escritos = reactive({ tipo: '', seguradora: '', termina: '', nome: '' });
 const raiz = useTemplateRef('raiz');
@@ -215,17 +224,24 @@ watch(lido, async agora => {
         :data-confira="dado.campo"
         class="flex flex-col gap-2"
       >
-        <p class="m-0 text-base text-n-slate-12">
-          {{ tp(`CONFIRA.${dado.campo.toUpperCase()}`, { valor: dado.valor }) }}
+        <p
+          :id="`${id}-confira-${dado.campo}`"
+          class="m-0 text-base text-n-slate-12"
+        >
+          {{ perguntaDo(dado) }}
         </p>
-        <div class="flex flex-wrap gap-2">
+        <div
+          role="group"
+          :aria-labelledby="`${id}-confira-${dado.campo}`"
+          class="flex flex-wrap gap-3"
+        >
           <Button
             slate
             faded
             size="lg"
             type="button"
             :disabled="ocupado"
-            :label="tp('CONFIRA.E_DO_CLIENTE')"
+            :label="tp('CONFIRA.SIM')"
             @click="emit('mudar', { confirmar: [dado.campo] })"
           />
           <Button
@@ -234,7 +250,7 @@ watch(lido, async agora => {
             size="lg"
             type="button"
             :disabled="ocupado"
-            :label="tp('CONFIRA.NAO_E_DO_CLIENTE')"
+            :label="tp('CONFIRA.NAO')"
             @click="emit('mudar', { recusar: [dado.campo] })"
           />
         </div>

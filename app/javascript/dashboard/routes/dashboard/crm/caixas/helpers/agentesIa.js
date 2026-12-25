@@ -70,6 +70,16 @@ export const funisDoAgente = (agente, funis) =>
 export const donoDoFunil = (agentes, funilId) =>
   agentes.find(agente => agente.pipeline_ids.includes(funilId)) || null;
 
+// #4255 — o nome do agente de área que atende mesmo o funil. Com ele parado, ou com
+// a IA do funil desligada, quem atende é o agente da porta. Agente de fora que
+// está entrando na caixa é ligado ao salvar.
+export const areaQueAtende = (form, funil) => {
+  const dono = donoDoFunil(agentesDoFormulario(form), funil.id);
+  const atende =
+    dono && funil.ai_enabled !== false && !(dono.na_caixa && dono.parado);
+  return atende ? dono.name : '';
+};
+
 const comFunis = (agente, pipelineIds) => ({
   ...agente,
   pipeline_ids: pipelineIds,

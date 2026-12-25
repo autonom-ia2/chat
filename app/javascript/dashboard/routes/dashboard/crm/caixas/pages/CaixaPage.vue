@@ -3,6 +3,8 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { useAlert } from 'dashboard/composables';
+import { usePermissionGranted } from 'dashboard/composables/useCanManage';
+import { CRM_MANAGE_AI_PERMISSION } from 'dashboard/constants/permissions';
 import Button from 'dashboard/components-next/button/Button.vue';
 import CrmCaixasAPI from 'dashboard/api/crmCaixas';
 import { useFase2 } from 'dashboard/routes/dashboard/autonomia/agentes/composables/useFase2';
@@ -12,7 +14,9 @@ import EtapaFunis from '../components/EtapaFunis.vue';
 import EtapaPessoas from '../components/EtapaPessoas.vue';
 import EtapaSozinho from '../components/EtapaSozinho.vue';
 import EtapaConfira from '../components/EtapaConfira.vue';
+import { guardarRascunho, pegarRascunho } from '../helpers/rascunho';
 import {
+  comQuemFica,
   faltaTriagem,
   funisDaCaixa,
   faltaEscolherLegado,
@@ -21,6 +25,7 @@ import {
   primeiroNome,
 } from '../helpers/caixa';
 import {
+  areaQueAtende,
   formularioDaCaixa,
   salvarDaCaixa,
   temAgentesIa,
@@ -55,10 +60,14 @@ const carregar = async () => {
     funis.value = dados.funis;
     caixaSalva.value = dados.caixa;
     original.value = formularioDaCaixa(dados.caixa, fase2.value);
-    form.value = formularioDaCaixa(dados.caixa, fase2.value);
+    // Pego em toda abertura: rascunho que não serviu agora não volta depois.
+    const rascunho = pegarRascunho(route.params.inboxId);
+    form.value =
+      (route.query.volta && rascunho) ||
+      formularioDaCaixa(dados.caixa, fase2.value);
     // Caixa já no CRM: todas as etapas abertas para ir direto ao que mudar.
-    alcancada.value = dados.caixa.crm_enabled ? ULTIMA : 1;
     etapa.value = Number(route.query.etapa) || 1;
+    alcancada.value = dados.caixa.crm_enabled ? ULTIMA : etapa.value;
     estado.value = 'pronto';
   } catch {
     estado.value = 'erro';
@@ -171,8 +180,33 @@ const exemplo = computed(() => {
     funil: funil.name,
     etapa: etapaInicial?.name || '',
     pessoa: proxima ? primeiroNome(proxima) : t('CRM_CAIXAS.SOZINHO.ALGUEM'),
+    agente: comQuemFica({
+      quemRecebe: quemRecebe.value,
+      chave: funil.id,
+      form: form.value,
+      daArea: areaQueAtende(form.value, funil),
+    }),
+    agenteSemCard: comQuemFica({
+      quemRecebe: quemRecebe.value,
+      chave: 'triagem',
+      form: form.value,
+    }),
   };
 });
+
+// #4255 — vai à passagem deste funil e volta para a conferência com tudo o que
+// já foi marcado, pela seta da tela ou pelo voltar do navegador.
+const podeAlterarPassagem = usePermissionGranted(CRM_MANAGE_AI_PERMISSION);
+const alterarPassagem = async pipelineId => {
+  const { accountId, inboxId } = route.params;
+  guardarRascunho(inboxId, form.value);
+  await router.replace({ query: { etapa: ULTIMA, volta: 1 } });
+  router.push({
+    name: 'crm_handoff_settings_edit',
+    params: { accountId, pipelineId },
+    query: { from: 'caixa', caixa: inboxId },
+  });
+};
 
 const funisSemIa = computed(() =>
   funisMarcados.value
@@ -357,6 +391,8 @@ const salvar = async () => {
             :funis="funis"
             :quem-recebe="quemRecebe"
             :quem-recebe-erro="quemRecebeErro"
+            :pode-alterar-passagem="podeAlterarPassagem"
+            @alterar-passagem="alterarPassagem"
             @conferir-de-novo="conferirQuemRecebe({ deNovo: true })"
           />
         </template>
@@ -365,10 +401,10 @@ const salvar = async () => {
 
     <footer
       v-if="estado === 'pronto'"
-      class="border-t border-n-weak bg-n-solid-1 px-4 py-3 md:px-8"
+      class="border-t border-n-weak bg-n-solid-1 py-3"
     >
       <div
-        class="mx-auto flex w-full max-w-4xl flex-wrap items-center justify-end gap-3"
+        class="mx-auto flex w-full max-w-4xl flex-wrap items-center justify-end gap-3 px-4 md:px-8"
       >
         <p
           v-if="bloqueio"

@@ -152,4 +152,26 @@ describe('chaveDoModo', () => {
     expect(iaDeAssuntoLigada({ features: {} })).toBe(false);
     expect(iaDeAssuntoLigada(null)).toBe(false);
   });
+
+  it('with an agent that does not call the team, the example promises nobody (#4255)', () => {
+    conta.ia = false;
+    const wrapper = render({ agente: 'Issy' });
+
+    expect(wrapper.find('[data-exemplo]').text()).toContain(
+      'O card nasce em Vendas, na etapa Novo. A conversa fica com Issy.'
+    );
+    expect(wrapper.find('[data-exemplo]').text()).not.toContain('Ana');
+  });
+
+  it('when the subject is not clear, says who keeps the conversation (#4255)', () => {
+    const wrapper = render({
+      umFunil: false,
+      modo: 'auto',
+      agenteSemCard: 'Issy',
+    });
+
+    expect(wrapper.find('[data-exemplo]').text()).toContain(
+      'a conversa fica com Issy, sem card.'
+    );
+  });
 });

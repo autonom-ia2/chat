@@ -18,6 +18,9 @@ vi.mock('dashboard/composables/store', async () => {
     }),
     getCurrentAccountId: () => 1,
     'inboxes/getInboxById': () => () => ({}),
+    getCurrentUser: () => ({
+      accounts: [{ id: 1, permissions: ['administrator'] }],
+    }),
   };
   conta.estado = estado;
   return { useMapGetter: nome => computed(() => getters[nome]()) };
@@ -33,13 +36,14 @@ vi.mock('dashboard/api/crmCaixas', () => ({ default: api }));
 const alerta = vi.hoisted(() => vi.fn());
 vi.mock('dashboard/composables', () => ({ useAlert: alerta }));
 
+const navegacao = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
 const rota = vi.hoisted(() => ({
   params: { accountId: 1, inboxId: 7 },
   query: { etapa: '2' },
 }));
 vi.mock('vue-router', () => ({
   useRoute: () => rota,
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => navegacao,
 }));
 
 const FUNIS = [
@@ -201,5 +205,78 @@ describe('CaixaPage: quem recebe', () => {
     await flushPromises();
 
     expect(api.quemRecebe).toHaveBeenCalledTimes(2);
+  });
+
+  // #4255 — mudar quando a equipe é chamada e voltar sem perder o que marcou.
+  it('goes to the handover of the funnel and comes back with what was marked', async () => {
+    rota.query = { etapa: '3' };
+    api.quemRecebe.mockResolvedValue({
+      triagem: [],
+      funis: { 1: [] },
+      sem_passagem: ['triagem', 1],
+    });
+    const wrapper = render();
+    await flushPromises();
+    await wrapper.get('[data-modo="off"]').trigger('click');
+    await wrapper.get('[data-continuar]').trigger('click');
+    await flushPromises();
+    await wrapper.get('[data-rodizio-fica] button').trigger('click');
+    await flushPromises();
+
+    expect(navegacao.replace).toHaveBeenCalledWith({
+      query: { etapa: 4, volta: 1 },
+    });
+    expect(navegacao.push).toHaveBeenCalledWith({
+      name: 'crm_handoff_settings_edit',
+      params: { accountId: 1, pipelineId: 1 },
+      query: { from: 'caixa', caixa: 7 },
+    });
+
+    rota.query = { etapa: '4', volta: '1' };
+    const volta = render();
+    await flushPromises();
+    expect(volta.text()).toContain(
+      'Nada acontece sozinho: a equipe cria o card.'
+    );
+    rota.query = { etapa: '2' };
+  });
+
+  // #4255 — o que ficou guardado não volta por cima do que foi salvo depois.
+  it('drops what was marked when the inbox is opened another way', async () => {
+    api.quemRecebe.mockResolvedValue({
+      triagem: [],
+      funis: { 1: [] },
+      sem_passagem: ['triagem', 1],
+    });
+    rota.query = { etapa: '3' };
+    const wrapper = render();
+    await flushPromises();
+    await wrapper.get('[data-modo="off"]').trigger('click');
+    await wrapper.get('[data-continuar]').trigger('click');
+    await flushPromises();
+    await wrapper.get('[data-rodizio-fica] button').trigger('click');
+
+    rota.query = { etapa: '2' };
+    render();
+    await flushPromises();
+    rota.query = { etapa: '4', volta: '1' };
+    const depois = render();
+    await flushPromises();
+
+    expect(depois.text()).not.toContain(
+      'Nada acontece sozinho: a equipe cria o card.'
+    );
+    rota.query = { etapa: '2' };
+  });
+
+  // #4255 — sem a resposta, a tela não promete a equipe.
+  it('does not promise the team before the server answers', async () => {
+    api.quemRecebe.mockReturnValue(new Promise(() => {}));
+    rota.query = { etapa: '4' };
+    const wrapper = render();
+    await flushPromises();
+
+    expect(wrapper.text()).toContain('Clara atende primeiro.');
+    rota.query = { etapa: '2' };
   });
 });

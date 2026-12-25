@@ -82,7 +82,11 @@ export const useArquivarFunil = ({ carregarEtapas }) => {
       passo.value = 'unico';
       return;
     }
-    passo.value = alvo.is_default ? 'principal' : 'escolha';
+    // Conta antiga pode ter mais de um principal (#4255): com outro já no lugar, não há o que escolher.
+    const unicoPrincipal =
+      alvo.is_default && !outros.value.some(item => item.is_default);
+    passo.value = unicoPrincipal ? 'principal' : 'escolha';
+    if (unicoPrincipal) novoPrincipal.value = outros.value[0].id;
     carregando.value = true;
     try {
       const { data } = await CrmArquivadosAPI.previaDoArquivarFunil(alvo.id);

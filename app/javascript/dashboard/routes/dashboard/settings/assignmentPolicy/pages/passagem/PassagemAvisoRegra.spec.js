@@ -91,6 +91,19 @@ describe('PassagemAvisoRegra', () => {
     expect(aviso.find('button').exists()).toBe(true);
   });
 
+  // #4255 — vindo da conferência do canal, liga daqui mesmo.
+  it('turns the pipeline AI on right there when it can', async () => {
+    const aviso = montar({ semIa: true, podeLigar: true });
+    await aviso.get('[data-ligar-ia]').trigger('click');
+
+    expect(aviso.find('strong').text()).toBe('Falta ligar a IA deste funil');
+    expect(aviso.findAll('li').map(li => li.text())).toEqual([
+      'Sem ela, ninguém da equipe é chamado.',
+    ]);
+    expect(aviso.findAll('button')).toHaveLength(1);
+    expect(aviso.emitted('ligar')).toHaveLength(1);
+  });
+
   it('names the fixed person and the inboxes, for the funnel and for a stage', () => {
     const aviso = montar({
       fixas: [

@@ -243,7 +243,7 @@ defineExpose({ abrir, fechar });
       </p>
 
       <template v-else-if="passo === 'principal'">
-        <label class="flex flex-col gap-1 text-sm font-medium text-n-slate-12">
+        <label class="flex flex-col gap-2 text-sm font-medium text-n-slate-12">
           {{ t('CRM_ARQUIVADOS.FUNIL.NOVO_PRINCIPAL') }}
           <ChoiceSelect
             v-model="novoPrincipal"
@@ -288,7 +288,7 @@ defineExpose({ abrir, fechar });
             class="grid gap-3 rounded-xl bg-n-alpha-1 p-3 sm:grid-cols-2"
           >
             <label
-              class="flex flex-col gap-1 text-sm font-medium text-n-slate-12"
+              class="flex flex-col gap-2 text-sm font-medium text-n-slate-12"
             >
               {{ t('CRM_ARQUIVADOS.FUNIL.FUNIL') }}
               <ChoiceSelect
@@ -300,7 +300,7 @@ defineExpose({ abrir, fechar });
               />
             </label>
             <label
-              class="flex flex-col gap-1 text-sm font-medium text-n-slate-12"
+              class="flex flex-col gap-2 text-sm font-medium text-n-slate-12"
             >
               {{ t('CRM_ARQUIVADOS.FUNIL.ETAPA') }}
               <ChoiceSelect
@@ -362,7 +362,7 @@ defineExpose({ abrir, fechar });
             class="flex flex-col gap-2 rounded-xl bg-n-alpha-1 p-3"
           >
             <label
-              class="flex flex-col gap-1 text-sm font-medium text-n-slate-12"
+              class="flex flex-col gap-2 text-sm font-medium text-n-slate-12"
             >
               {{ t('CRM_ARQUIVADOS.FUNIL.CAIXAS_DESTINO') }}
               <ChoiceSelect
@@ -418,7 +418,7 @@ defineExpose({ abrir, fechar });
       </p>
     </div>
     <template #footer>
-      <div class="flex flex-wrap justify-end gap-2">
+      <div class="flex flex-wrap justify-end gap-3">
         <Button
           type="button"
           :label="t('CRM_ARQUIVADOS.CANCELAR')"

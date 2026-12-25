@@ -13,6 +13,11 @@ class Crm::Entrega::PassagemDaCaixa
 
   attr_reader :inbox
 
+  # Neste funil, o aviso do agente chama alguém? A IA do funil ligada e a passagem ligada na etapa.
+  def self.ligada?(funil, etapa)
+    Crm::Ai::Config.pipeline_ai_enabled?(funil) && Crm::Ai::Config.handoff_settings(etapa, funil)[:enabled] == true
+  end
+
   def initialize(inbox, agente: nil)
     @inbox = inbox
     @agente = agente
@@ -53,7 +58,7 @@ class Crm::Entrega::PassagemDaCaixa
   def passa?(entrada)
     return false if entrada.etapa.nil? # funil sem etapa: o card não nasce
 
-    Crm::Ai::Config.pipeline_ai_enabled?(entrada.pipeline) && regra(entrada)[:enabled] && quem_cuida(entrada.pipeline.id).any?
+    self.class.ligada?(entrada.pipeline, entrada.etapa) && quem_cuida(entrada.pipeline.id).any?
   end
 
   # Também com a IA do funil desligada: é o funil dele, e a escolha feita na página dele não pode cair no de outro agente.
