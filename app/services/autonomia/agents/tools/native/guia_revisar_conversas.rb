@@ -216,7 +216,7 @@ class Autonomia::Agents::Tools::Native::GuiaRevisarConversas < Autonomia::Agents
 
   def nenhuma(selecao)
     "Nenhuma conversa atende a este pedido (#{selecao.periodo}, filtro usado: #{selecao.selecao.except('de', 'ate').to_json})." \
-      "#{so_no_card(selecao)}"
+      "#{so_no_card(selecao)}#{' O grupo tem outras conversas, que ainda não olhei.' if selecao.incompleta?}"
   end
 
   # Vendas fechadas sem conversa: o motivo registrado está no card, e o Guia responde por ele.

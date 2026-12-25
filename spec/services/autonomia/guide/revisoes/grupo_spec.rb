@@ -61,12 +61,14 @@ RSpec.describe Autonomia::Guide::Revisoes::Grupo do
     end
   end
 
-  it 'o filtro avançado da tela' do
+  it 'o filtro avançado da tela', :aggregate_failures do
     resolvida = conversa(status: :resolved)
     conversa
     condicao = { attribute_key: 'status', filter_operator: 'equal_to', values: ['resolved'], query_operator: nil }
 
     expect(ids({ recurso: 'conversations/filter', parametros: { payload: [condicao] } })).to eq([resolvida.id])
+    expect { ids({ recurso: 'conversations/filter', parametros: { payload: [condicao], inbox_id: 7 } }) }
+      .to raise_error(Autonomia::Guide::Revisoes::Selecao::Recusado, /inbox_id entra nele/)
   end
 
   describe 'os cards do CRM' do

@@ -83,6 +83,10 @@ class Autonomia::Guide::Revisoes::Grupo
       raise Recusado, 'conversations/filter pede "payload": a lista de condições, cada uma com attribute_key, filter_operator, values e ' \
                       'query_operator ("and" ou "or"; nulo na última).'
     end
+    # O que veio fora do payload seria ignorado, e o grupo viria maior do que o pedido.
+    fora = @parametros.stringify_keys.keys - %w[payload page]
+    raise Recusado, "conversations/filter só lê o payload; #{fora.join(', ')} entra nele como mais uma condição." if fora.any?
+
     lista.map(&:with_indifferent_access)
   end
 
