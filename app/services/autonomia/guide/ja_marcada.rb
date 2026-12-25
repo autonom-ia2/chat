@@ -10,23 +10,34 @@ class Autonomia::Guide::JaMarcada
 
   # `nova`: a proposta, com a descrição. -> [{ id:, nome:, hora:, remarca: }], ou vazio quando não há o que avisar.
   def avisar(nova)
-    nova = nova.with_indifferent_access
-    marcadas = da_mesma(nova).filter_map { |turno| turno.onde_esta_a_campanha.campanha }.select { |uma| ainda_vai_sair?(uma) }
-    marcadas = marcadas.uniq - @avisadas
+    marcadas = da_mesma(nova).map(&:last).uniq - @avisadas
     @avisadas += marcadas
     marcadas.map { |uma| descrever(uma) }
   end
 
+  # O Guia já sabia destas quando propôs de novo: a pessoa quer as duas. -> os pedidos dos cartões delas, para a nova não chegar
+  # parada por causa deles (`OutrasConversas#ja_confirmada`).
+  def as_duas(nova) = da_mesma(nova).select { |_, campanha| @avisadas.include?(campanha) }.map { |turno, _| turno.pedido_id }
+
   private
 
-  # A que já existe é a do registro: agendar de novo não cria outra. A igual em tudo não mudou nada.
+  # -> [[o cartão confirmado, a campanha dele na conta]]. A que já existe é a do registro: agendar de novo não cria outra.
   def da_mesma(nova)
+    nova = nova.with_indifferent_access
     pedida = identidade.de(nova)
     return [] if pedida.nil? || pedida.marca['id']
 
-    confirmadas.select do |turno|
-      pedida.pode_ser?(identidade.de(turno.acao)) && pedidos.o_pedido(turno.acao) != pedidos.o_pedido(nova) && !acesso.esconde?(turno)
-    end
+    por_sair(pedida).reject { |turno, campanha| nada_mudou?(turno, campanha, nova) }
+  end
+
+  def por_sair(pedida)
+    parecidos = confirmadas.select { |turno| pedida.pode_ser?(identidade.de(turno.acao)) && !acesso.esconde?(turno) }
+    parecidos.map { |turno| [turno, turno.onde_esta_a_campanha.campanha] }.select { |_, campanha| ainda_vai_sair?(campanha) }
+  end
+
+  # Igual ao cartão, na hora em que a campanha está agora: ela pode ter sido remarcada depois do toque.
+  def nada_mudou?(turno, campanha, nova)
+    pedidos.o_pedido(turno.acao) == pedidos.o_pedido(nova) && identidade.hora(nova, pedidos.campos(nova)) == campanha.scheduled_at
   end
 
   def confirmadas
@@ -36,7 +47,7 @@ class Autonomia::Guide::JaMarcada
   end
 
   def ainda_vai_sair?(campanha)
-    return false unless campanha.scheduled_at&.future?
+    return false unless campanha&.scheduled_at&.future?
 
     campanha.is_a?(::Campaign) ? campanha.active? : campanha.is_a?(::WhatsappApiCampaign) && campanha.scheduled?
   end

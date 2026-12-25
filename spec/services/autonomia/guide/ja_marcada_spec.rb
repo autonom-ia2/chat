@@ -54,6 +54,23 @@ RSpec.describe Autonomia::Guide::JaMarcada do
     expect(operador.proposta[:nome]).to eq('POST campaigns')
   end
 
+  it 'em outra conversa, quem quer as duas recebe um cartão que pergunta' do
+    campanha
+    conversa = Autonomia::Guide::Conversa.create!(account: conta, user: admin, titulo: 'y')
+    turno = Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: SecureRandom.uuid, pergunta: 'manda também', tela: 'home')
+    2.times { propor(corpo(daqui: 2.days)) }
+    Autonomia::Guide::Turno.concluir(turno.pedido_id, { text: 'Confira.', available: true, acao: operador.proposta }, {})
+
+    expect(turno.reload.acao).to include('nome' => 'POST campaigns').and(satisfy { |acao| !acao.key?('ja_foi') })
+  end
+
+  it 'já remarcada, voltar à hora do cartão também avisa' do
+    original = corpo
+    campanha.update!(scheduled_at: 3.days.from_now)
+
+    expect(propor(original)).to include('já confirmou esta campanha')
+  end
+
   it 'a mesma mensagem com outro nome avisa; para outras pessoas ou outra campanha, não', :aggregate_failures do
     campanha
     outra = conta.labels.create!(title: 'novos')
