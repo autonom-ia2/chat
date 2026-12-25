@@ -8,7 +8,7 @@ class Autonomia::Guide::CartaoDaCampanha::Conteudo
   # nil sem mensagem: ainda não há o que comparar.
   def resumo
     mensagem = modelo || texto
-    Digest::SHA256.hexdigest(em_ordem([publico, pagina, mensagem, *variaveis]).to_json) if mensagem
+    Digest::SHA256.hexdigest(em_ordem([publico, pagina, mensagem, variaveis]).to_json) if mensagem
   end
 
   private
@@ -27,13 +27,40 @@ class Autonomia::Guide::CartaoDaCampanha::Conteudo
     escolhido = @campos['template_params']
     return unless escolhido.is_a?(Hash) && escolhido['name'].present?
 
-    [escolhido['name'], escolhido['language'].to_s.downcase, preenchido(escolhido['processed_params']).presence]
+    preenchido = campos_de(escolhido['processed_params'])
+    [escolhido['name'], escolhido['language'].to_s.downcase, (na_jornada? ? so_do_modelo(preenchido) : preenchido).compact_blank]
   end
 
-  # Na jornada, o texto do modelo é preenchido pelas variáveis, e não por aqui; o cupom, a foto e a validade são daqui.
-  def preenchido(valores) = na_jornada? && valores.is_a?(Hash) ? valores.except('body') : valores
+  # Na jornada, as variáveis substituem o que veio preenchido no texto, no topo e nos links
+  # (`CampaignJourney::TemplateVariableKeys.apply`). O resto é do modelo: o cupom, a foto, a validade.
+  def so_do_modelo(preenchido)
+    topo = campos_de(preenchido['header']).reject { |campo, _| variaveis.key?("header.#{campo}") }
+    botoes = Array.wrap(preenchido['buttons']).each_with_index.reject { |_, lugar| variaveis.key?("button.#{lugar}") }
+    preenchido.except('body').merge('header' => topo, 'buttons' => botoes)
+  end
 
-  def variaveis = (@campos.values_at('variable_bindings', 'variable_defaults').map(&:presence) if na_jornada?)
+  # O valor de cada variável da jornada, do mesmo jeito venha ele como texto fixo ou como padrão. Ligada a um dado da pessoa,
+  # conta o dado; o padrão é só para quem não o tem.
+  def variaveis
+    return {} unless na_jornada?
+
+    @variaveis ||= begin
+      padroes = campos_de(@campos['variable_defaults']).transform_values { |padrao| padrao.to_s.squish }
+      ligadas = campos_de(@campos['variable_bindings']).transform_values { |ligacao| dado(campos_de(ligacao)) }
+      padroes.merge(ligadas.compact_blank).compact_blank
+    end
+  end
+
+  def dado(ligacao)
+    valor = ligacao['value'].to_s
+    case ligacao['source']
+    when 'fixed' then valor.squish
+    when 'contact' then ['field', ::CampaignJourney::VariableBindings::CONTACT_FIELDS[valor]]
+    else [ligacao['source'], valor]
+    end
+  end
+
+  def campos_de(valor) = valor.is_a?(Hash) ? valor : {}
 
   def texto = (@campos['message_body'].presence || @campos['message']).to_s.strip.presence
 

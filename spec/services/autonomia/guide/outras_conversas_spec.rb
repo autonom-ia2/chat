@@ -134,6 +134,22 @@ RSpec.describe Autonomia::Guide::OutrasConversas do
       expect(mesma?(jornada, *cupons)).to be(false)
     end
 
+    it 'na jornada, o mesmo valor conta igual, venha como texto fixo ou como padrão, e vale mais que o do modelo' do
+      fixo = { template_params: { name: 'x', processed_params: { header: { '1': 'Olá' } } },
+               variable_bindings: { '1': { source: 'fixed', value: 'Natal' } }, variable_defaults: { 'header.1': 'Oi' } }
+      padrao = { template_params: { name: 'x' }, variable_defaults: { '1': 'Natal', 'header.1': 'Oi' } }
+      expect(mesma?('POST campaign_journey/campaigns', fixo, padrao)).to be(true)
+    end
+
+    it 'confirmou outra mensagem na conversa apagada: a primeira pergunta, e a confirmada chega parada', :aggregate_failures do
+      propor(sem_nome('Renovação'))
+      conversa = propor(sem_nome('Renovação por SMS')).conversa
+      tocar(propor(sem_nome('Renovação por SMS', mensagem: 'Outra.'), onde: conversa))
+      conversa.destroy!
+      expect(propor(sem_nome('Aviso')).acao).not_to have_key('ja_foi')
+      expect(propor(sem_nome('Aviso B', mensagem: 'Outra.')).acao).to include('ja_foi' => true)
+    end
+
     it 'confirmada com um espaço a mais no nome, ainda é achada com a conversa apagada' do
       propor(sem_nome('Renovação'))
       nova = propor(sem_nome('Renovação por SMS '))

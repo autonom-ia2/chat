@@ -62,10 +62,10 @@ class Autonomia::Guide::OutrasConversas
 
   # A pessoa confirmou em outra conversa e a apagou: quem conta é o cartão que tinha dado lugar àquele, aqui ou em outra.
   def a_da_apagada(nova)
-    antigas = do_mesmo_pedido.select do |turno|
-      (mesmo?(turno.acao, nova) || turno.confirmacoes.any? { |marca| identidade.new(marca).mesma?(identidade.de(nova)) }) && !acesso.esconde?(turno)
-    end
-    antigas.reverse.find { |turno| nova_na_conta?(turno.campanha_que_ficou&.campanha) }
+    pedida = identidade.de(nova)
+    return if pedida.nil?
+
+    do_mesmo_pedido.reverse.find { |turno| nova_na_conta?(turno.campanha_que_ficou(pedida)&.campanha) && !acesso.esconde?(turno) }
   end
 
   def nova_na_conta?(campanha)

@@ -147,13 +147,13 @@ class Autonomia::Guide::TrocaNaFila
   # A que já foi fica por último: ela não pergunta, e na frente seguraria as outras.
   def montar
     ::Autonomia::Guide::FilaDeAcoes.montar([*perguntam, *levadas.map(&:with_indifferent_access)],
-                                           saiu.map { |nova, antiga| nova.merge(JA_FOI => true, ONDE_VER => onde_ver(antiga)) })
+                                           saiu.map { |nova, antiga| nova.merge(JA_FOI => true, ONDE_VER => onde_ver(antiga, nova)) })
   end
 
   def perguntam = novas - saiu.keys
 
-  def onde_ver(turno)
-    campanha = turno.campanha_que_ficou ||
+  def onde_ver(turno, nova)
+    campanha = turno.campanha_que_ficou(::Autonomia::Guide::CartaoDaCampanha::Identidade.de(nova)) ||
                ::Autonomia::Guide::CartaoDaCampanha::OndeEsta.new(turno.conversa.account, turno.acao, desde: turno.confirmada_em)
     return campanha.tela if campanha.de_campanha?
 
