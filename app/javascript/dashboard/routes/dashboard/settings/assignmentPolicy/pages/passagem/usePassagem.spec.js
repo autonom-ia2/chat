@@ -213,40 +213,100 @@ describe('usePassagem', () => {
 
   // #4255 — quem vem da conferência de um canal: a regra não chama ninguém com a IA do funil desligada.
   describe('com a IA do funil desligada', () => {
-    const salvarCom = async (opcoes, extra = {}) => {
+    const DESLIGADO = { ...HANDOFF, enabled: false };
+    const abrir = async (opcoes, extra = {}) => {
       CrmKanbanAPI.getAiSettings.mockImplementation(() =>
-        resposta({ ...ajustes, enabled: false, ...extra })
+        resposta({
+          ...ajustes,
+          enabled: false,
+          handoff: DESLIGADO,
+          stages: [{ ...ajustes.stages[0], handoff: DESLIGADO }],
+          ...extra,
+        })
       );
       const passagem = usePassagem(opcoes);
       await passagem.carregar(9);
-      await passagem.salvar(9);
-      return {
-        passagem,
-        ia: CrmKanbanAPI.updateAiSettings.mock.calls[0][1].ai_settings,
-      };
+      return passagem;
     };
+    const ligar = passagem => {
+      passagem.regra.value = { ...passagem.regra.value, enabled: true };
+    };
+    const enviado = () => CrmKanbanAPI.updateAiSettings.mock.calls[0][1];
 
     it('vindo do canal, ligar a regra liga a IA junto, sem escrever ao cliente', async () => {
-      const { passagem, ia } = await salvarCom({ ligaIaJunto: true });
+      const passagem = await abrir({ ligaIaJunto: true });
+      ligar(passagem);
+      await passagem.salvar(9);
 
-      expect(ia).toMatchObject({ enabled: true, callback_mode: 'reminder' });
+      expect(enviado().ai_settings).toMatchObject({
+        enabled: true,
+        callback_mode: 'reminder',
+      });
       expect(passagem.iaDoFunilLigada.value).toBe(true);
     });
 
-    it('não liga a IA quando nada chama a equipe, com automação de etapa ou fora do canal', async () => {
-      const nada = {
-        handoff: { ...HANDOFF, enabled: false },
-        stages: [ajustes.stages[0]],
-      };
-      expect(
-        (await salvarCom({ ligaIaJunto: true }, nada)).ia
-      ).not.toHaveProperty('enabled');
+    it.each([
+      [
+        'com automação de etapa',
+        { ligaIaJunto: true },
+        { automacao_ligada: true },
+      ],
+      ['por outro caminho', undefined, {}],
+    ])('%s, ligar a regra não mexe na IA', async (_, opcoes, extra) => {
+      const passagem = await abrir(opcoes, extra);
+      ligar(passagem);
+      await passagem.salvar(9);
+
+      expect(enviado().ai_settings).not.toHaveProperty('enabled');
+    });
+
+    it('mudar uma regra que já estava ligada não liga a IA; o botão liga', async () => {
+      const passagem = await abrir({ ligaIaJunto: true }, { handoff: HANDOFF });
+      passagem.regra.value = { ...passagem.regra.value, mode: 'direct' };
+      await passagem.salvar(9);
+      expect(enviado().ai_settings).not.toHaveProperty('enabled');
+
       CrmKanbanAPI.updateAiSettings.mockClear();
-      expect(
-        (await salvarCom({ ligaIaJunto: true }, { automacao_ligada: true })).ia
-      ).not.toHaveProperty('enabled');
-      CrmKanbanAPI.updateAiSettings.mockClear();
-      expect((await salvarCom()).ia).not.toHaveProperty('enabled');
+      await passagem.salvar(9, { ligarIa: true });
+      expect(enviado().ai_settings.enabled).toBe(true);
+    });
+
+    it('desligar a regra com uma etapa do seu jeito não liga a IA', async () => {
+      const passagem = await abrir(
+        { ligaIaJunto: true },
+        { handoff: HANDOFF, stages: [ajustes.stages[1]] }
+      );
+      passagem.regra.value = { ...passagem.regra.value, enabled: false };
+      await passagem.salvar(9);
+
+      expect(enviado().ai_settings).not.toHaveProperty('enabled');
+    });
+
+    it('com todas as etapas em "Não chamar ninguém", ligar a regra faz elas a seguirem', async () => {
+      const passagem = await abrir(
+        { ligaIaJunto: true },
+        { stages: [ajustes.stages[2]] }
+      );
+      ligar(passagem);
+      await passagem.salvar(9);
+
+      expect(enviado().stage_handoff[3]).toEqual({ custom: false });
+      expect(passagem.etapas.value[0].modo).toBe(ETAPA_IGUAL);
+      expect(passagem.alterado.value).toBe(false);
+    });
+
+    it('com alguma etapa chamando, a exceção da outra fica', async () => {
+      const passagem = await abrir(
+        { ligaIaJunto: true },
+        { stages: [ajustes.stages[0], ajustes.stages[2]] }
+      );
+      ligar(passagem);
+      await passagem.salvar(9);
+
+      expect(enviado().stage_handoff[3]).toMatchObject({
+        custom: true,
+        enabled: false,
+      });
     });
   });
 });

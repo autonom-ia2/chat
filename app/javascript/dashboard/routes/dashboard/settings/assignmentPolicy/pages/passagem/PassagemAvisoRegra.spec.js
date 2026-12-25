@@ -96,6 +96,10 @@ describe('PassagemAvisoRegra', () => {
     const aviso = montar({ semIa: true, podeLigar: true });
     await aviso.get('[data-ligar-ia]').trigger('click');
 
+    expect(aviso.find('strong').text()).toBe('Falta ligar a IA deste funil');
+    expect(aviso.findAll('li').map(li => li.text())).toEqual([
+      'Sem ela, ninguém da equipe é chamado.',
+    ]);
     expect(aviso.findAll('button')).toHaveLength(1);
     expect(aviso.emitted('ligar')).toHaveLength(1);
   });

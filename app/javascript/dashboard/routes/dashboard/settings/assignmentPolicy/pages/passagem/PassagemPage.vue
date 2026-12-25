@@ -206,10 +206,10 @@ const aoVoltar = () => {
 };
 
 // Do resumo, o liga/desliga e o "Corrigir agora" gravam na hora, como o resto. Se não der, volta como estava.
-const salvarJa = async campos => {
+const salvarJa = async (campos, opcoes) => {
   const antes = regra.value;
   regra.value = { ...antes, ...campos };
-  const deuCerto = await passagem.salvar(funilId.value);
+  const deuCerto = await passagem.salvar(funilId.value, opcoes);
   if (deuCerto) return;
   regra.value = antes;
   useAlert(t('CRM_KANBAN.PASSAGEM.ERRO_SALVAR'));
@@ -285,7 +285,7 @@ watch(
               :pessoas="todasComIa"
               :funil-id="funilId"
               :pode-ligar="ligaIaAoSalvar"
-              @ligar="salvarJa({})"
+              @ligar="salvarJa({}, { ligarIa: true })"
             />
             <PassagemAvisos
               v-if="(!iaPronta && !regraSemIa) || semCaixa"

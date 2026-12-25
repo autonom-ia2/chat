@@ -93,7 +93,8 @@ const equipeDoServidor = lista =>
 
 // `ligaIaJunto` (#4255): quem veio da conferência de um canal quer que a equipe seja chamada, e a regra não chama
 // ninguém com a IA do funil desligada. Ligar a regra liga a IA junto, sem começar a escrever ao cliente, como em
-// Crm::Entrega::EscolherQuemRecebe. Com automação de etapa no funil, a pessoa decide lá.
+// Crm::Entrega::EscolherQuemRecebe; mudar ou desligar uma regra não mexe na IA. Com automação de etapa no funil, a
+// pessoa decide lá.
 export function usePassagem({ ligaIaJunto = false } = {}) {
   const carregando = ref(false);
   const falhou = ref(false);
@@ -170,16 +171,41 @@ export function usePassagem({ ligaIaJunto = false } = {}) {
     return faltas;
   });
 
-  const salvar = async funilId => {
+  const propria = etapa => etapa.modo === ETAPA_PROPRIA;
+
+  // O que a pessoa acabou de ligar, comparado com o que está salvo.
+  const oQueLigou = () => {
+    const salvo = JSON.parse(original.value);
+    const etapasProprias = salvo.etapas.filter(propria).map(({ id }) => id);
+    const regraLigou = regra.value.enabled && !salvo.regra.enabled;
+    return {
+      regraLigou,
+      algoLigou:
+        regraLigou ||
+        etapas.value.some(
+          etapa => propria(etapa) && !etapasProprias.includes(etapa.id)
+        ),
+    };
+  };
+
+  // `ligarIa`: a pessoa tocou em "Ligar a IA do funil".
+  const salvar = async (funilId, { ligarIa = false } = {}) => {
     salvando.value = true;
     salvoAgora.value = false;
-    const chamaAlguem =
-      regra.value.enabled ||
-      etapas.value.some(etapa => etapa.modo === ETAPA_PROPRIA);
-    const comIa = ligaIaAoSalvar.value && chamaAlguem;
+    const { regraLigou, algoLigou } = oQueLigou();
+    const comIa = ligaIaAoSalvar.value && (ligarIa || algoLigou);
+    // Com todas as etapas em "Não chamar ninguém", a regra ligada não chamaria ninguém: elas voltam a segui-la.
+    const soltaEtapas =
+      ligaIaJunto &&
+      regra.value.enabled &&
+      (regraLigou || ligarIa) &&
+      etapas.value.every(etapa => etapa.modo === ETAPA_DESLIGADA);
+    const etapasNovas = soltaEtapas
+      ? etapas.value.map(etapa => ({ ...etapa, modo: ETAPA_IGUAL }))
+      : etapas.value;
     try {
       const stageHandoff = Object.fromEntries(
-        etapas.value.map(etapa => [
+        etapasNovas.map(etapa => [
           etapa.id,
           etapaParaServidor(etapa, regra.value),
         ])
@@ -192,6 +218,7 @@ export function usePassagem({ ligaIaJunto = false } = {}) {
         stage_handoff: stageHandoff,
       });
       if (comIa) iaDoFunilLigada.value = true;
+      etapas.value = etapasNovas;
       original.value = estado();
       salvoAgora.value = true;
       return true;

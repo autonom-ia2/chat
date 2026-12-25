@@ -401,10 +401,10 @@ const salvar = async () => {
 
     <footer
       v-if="estado === 'pronto'"
-      class="border-t border-n-weak bg-n-solid-1 px-4 py-3 md:px-8"
+      class="border-t border-n-weak bg-n-solid-1 py-3"
     >
       <div
-        class="mx-auto flex w-full max-w-4xl flex-wrap items-center justify-end gap-3"
+        class="mx-auto flex w-full max-w-4xl flex-wrap items-center justify-end gap-3 px-4 md:px-8"
       >
         <p
           v-if="bloqueio"

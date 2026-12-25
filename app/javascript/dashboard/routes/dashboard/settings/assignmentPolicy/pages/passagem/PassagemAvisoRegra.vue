@@ -22,7 +22,9 @@ const { t, locale } = useI18n();
 const A = 'CRM_KANBAN.PASSAGEM.REGRA_NAO_RODA';
 
 const frases = computed(() => [
-  ...(props.semIa ? [t(`${A}.SEM_IA`)] : []),
+  ...(props.semIa
+    ? [t(`${A}.${props.podeLigar ? 'FALTA_IA' : 'SEM_IA'}`)]
+    : []),
   ...props.fixas.map(fixa => {
     const valores = {
       nome: nomeDe(props.pessoas, fixa.pessoaId) || t(`${A}.ALGUEM`),
@@ -48,7 +50,7 @@ const frases = computed(() => [
       />
       <span class="flex min-w-0 flex-col gap-1">
         <strong class="text-[0.9375rem] font-semibold text-n-slate-12">
-          {{ t(`${A}.TITULO`) }}
+          {{ t(`${A}.${semIa && podeLigar ? 'TITULO_FALTA_IA' : 'TITULO'}`) }}
         </strong>
         <ul
           class="m-0 flex list-disc flex-col gap-1 ps-5 text-[0.9375rem] text-n-slate-12"

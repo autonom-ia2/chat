@@ -31,7 +31,7 @@ const etapas = computed(() =>
 <template>
   <ol
     :aria-label="$t('CRM_CAIXAS.ETAPAS.ROTULO')"
-    class="m-0 flex list-none flex-wrap items-center gap-x-0 gap-y-2 p-0 sm:gap-x-2"
+    class="m-0 -ms-2 flex list-none flex-wrap items-center gap-x-0 gap-y-2 p-0 sm:gap-x-2"
   >
     <template v-for="(etapa, indice) in etapas" :key="etapa.chave">
       <li

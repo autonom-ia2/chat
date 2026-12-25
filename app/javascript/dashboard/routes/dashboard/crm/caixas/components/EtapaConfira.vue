@@ -23,7 +23,6 @@ import {
 import {
   agentesDoFormulario,
   areaQueAtende,
-  donoDoFunil,
   ficaNaCaixa,
   funisDoAgente,
   funisSemAgente,
@@ -217,7 +216,7 @@ const rodizio = computed(() => [
   // #1447: com agente de área, ele atende primeiro e fica fora do rodízio; as
   // pessoas recebem quando o cliente pede uma pessoa.
   ...funisMarcados.value.map(funil => {
-    const agente = donoDoFunil(areas.value, funil.id)?.name || '';
+    const agente = areaQueAtende(props.form, funil);
     return {
       ...linhaDoRodizio(funil.id, quemCuida(props.form, funil.id)),
       nome: funil.name,
@@ -228,7 +227,7 @@ const rodizio = computed(() => [
         quemRecebe: props.quemRecebe,
         chave: funil.id,
         form: props.form,
-        daArea: areaQueAtende(props.form, funil),
+        daArea: agente,
       }),
     };
   }),
