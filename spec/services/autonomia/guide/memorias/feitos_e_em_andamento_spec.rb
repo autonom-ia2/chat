@@ -189,6 +189,15 @@ RSpec.describe 'Guia: o que já fez e o que está em andamento' do
         expect(fora.scan(de_novo).size).to eq(1)
       end
 
+      it 'o cartão desta conversa continua à vista quando nasceu outro depois, em outra', :aggregate_failures do
+        propos('Mandar a campanha de Natal')
+        propos('Mandar a de Páscoa').update!(conversa: Autonomia::Guide::Conversa.create!(account: conta, user: pessoa, titulo: 'outra'))
+
+        bloco = agora('teste').lines
+        expect(bloco.find { |linha| linha.include?('Natal') }).to include('está à vista nesta conversa')
+        expect(bloco.find { |linha| linha.include?('Páscoa') }).to include('ficou em OUTRA conversa')
+      end
+
       it 'sem o turno da pergunta, não diz que está à vista' do
         propos('Mandar a campanha')
 

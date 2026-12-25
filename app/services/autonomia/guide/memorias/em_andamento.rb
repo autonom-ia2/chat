@@ -68,8 +68,8 @@ class Autonomia::Guide::Memorias::EmAndamento
     @acesso.esconde?(turno)
   end
 
-  # Só os cartões da última pergunta: a proposta nova é a que vale. Com várias (`FilaDeAcoes`), as que ela ainda não
-  # respondeu, na ordem.
+  # Só os cartões da última pergunta com proposta, a desta conversa e a da pessoa: a proposta nova é a que vale. Com várias
+  # (`FilaDeAcoes`), as que ela ainda não respondeu, na ordem.
   def cartoes
     abertos = propostos.select { |turno| turno.acao_estado.nil? && !escondido?(turno) }
     linhas = com_teto(abertos) do |turno|
@@ -94,10 +94,15 @@ class Autonomia::Guide::Memorias::EmAndamento
   # Como na tela (`Conversa#na_vez`): o que ela não vê mais não segura a vez de ninguém.
   def fila = @fila ||= ::Autonomia::Guide::FilaDeAcoes.new(propostos.reject { |turno| escondido?(turno) })
 
-  def propostos = @propostos ||= da_ultima_pergunta
+  # As desta conversa vêm na frente: a proposta mais nova pode ter nascido em outra, e o cartão à vista continua valendo.
+  def propostos
+    @propostos ||= begin
+      turnos = ::Autonomia::Guide::Turno.de(@account, @user).where(created_at: CARTAO_VALE.ago..).where.not(acao: nil)
+      [turnos.where(conversation_id: conversa_de_agora), turnos].flat_map { |onde| da_ultima_pergunta(onde) }.uniq
+    end
+  end
 
-  def da_ultima_pergunta
-    turnos = ::Autonomia::Guide::Turno.de(@account, @user).where(created_at: CARTAO_VALE.ago..).where.not(acao: nil)
+  def da_ultima_pergunta(turnos)
     ultimo = turnos.order(created_at: :desc, id: :desc).first
     ultimo ? turnos.da_mesma_pergunta(ultimo).order(:created_at, :id).to_a : []
   end
