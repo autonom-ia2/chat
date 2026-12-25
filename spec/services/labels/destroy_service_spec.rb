@@ -104,6 +104,20 @@ describe Labels::DestroyService do
       expect(contact.reload.label_list).to eq(['vip'])
       expect(other_conversation.reload.label_list).to eq([label.title])
     end
+
+    # #4085: the Guide's undo brings the same row back, possibly before this job runs.
+    it 'keeps the associations when the same label was restored', :aggregate_failures do
+      described_class.new(label_title: label.title, account_id: account.id, label_deleted_at: label_deleted_at, label_id: label.id).perform
+
+      expect(conversation.reload.label_list).to include(label.title)
+      expect(contact.reload.label_list).to include(label.title)
+    end
+
+    it 'still cleans up when another label took the title' do
+      described_class.new(label_title: label.title, account_id: account.id, label_deleted_at: label_deleted_at, label_id: 0).perform
+
+      expect(conversation.reload.label_list).not_to include(label.title)
+    end
   end
 
   def set_label_tagging_created_at(record, created_at)

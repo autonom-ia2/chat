@@ -2,6 +2,7 @@
 # plataforma faria sozinha ao mudar o registro é feito aqui, depois da transação:
 #
 # - etiqueta que volta ao nome antigo: as conversas e os contatos dela voltam junto, por job;
+# - etiqueta apagada que volta: as conversas e os contatos que a usavam, por job;
 # - empresa que volta ao nome antigo: o nome copiado nos contatos dela;
 # - etiqueta posta ou tirada de uma conversa: a cópia que a conversa guarda para a lista;
 # - etiqueta, caixa, time ou resposta pronta: o painel aberto relê a lista que ele guarda. Quem entra ou sai de uma caixa
@@ -20,6 +21,7 @@ class Autonomia::Guide::EfeitosDoDesfazer
     @user = user
     @conversas = Set.new
     @trocas = []
+    @apagadas = []
     @empresas = Set.new
     @listas = Set.new
     @membros = Set.new
@@ -41,6 +43,7 @@ class Autonomia::Guide::EfeitosDoDesfazer
   def aplicar
     refazer_copia_das_etiquetas
     devolver_nomes if @trocas.any?
+    @apagadas.each { |mudanca_id| ::Autonomia::Guide::DevolverEtiquetaJob.perform_later(@account.id, mudanca_id) }
     acertar_quem_atende
     acertar_sugestoes
     @account.crm_cards.where(id: @cards.to_a).find_each { |card| ::Crm::FollowUps::CardNextDueUpdater.update(card, validar: false) }
@@ -54,7 +57,7 @@ class Autonomia::Guide::EfeitosDoDesfazer
   def anotar_copias(mudanca, dados)
     case mudanca.record_type
     when 'ActsAsTaggableOn::Tagging' then anotar_conversa(dados)
-    when 'Label' then anotar_troca_de_nome(mudanca, dados)
+    when 'Label' then anotar_etiqueta(mudanca, dados)
     when 'Company' then @empresas << mudanca.record_id if mudou?(mudanca, 'name')
     when 'Autonomia::Agents::Agent' then @agentes << mudanca.record_id if mudou?(mudanca, 'enabled', 'status')
     end
@@ -64,8 +67,9 @@ class Autonomia::Guide::EfeitosDoDesfazer
     @conversas << dados['taggable_id'] if dados['taggable_type'] == 'Conversation'
   end
 
-  def anotar_troca_de_nome(mudanca, dados)
+  def anotar_etiqueta(mudanca, dados)
     @trocas << [mudanca.record_id, dados['title'], mudanca.antes['title']] if mudou?(mudanca, 'title')
+    @apagadas << mudanca.id if mudanca.operacao == 'destroy'
   end
 
   def anotar_marca(mudanca)
@@ -111,14 +115,5 @@ class Autonomia::Guide::EfeitosDoDesfazer
     ::Autonomia::Guide::DevolverNomeDaEtiquetaJob.set(wait: SEGUNDA_PASSADA).perform_later(@account.id, @trocas, segunda: true)
   end
 
-  # Sem callback, como `Labels::DestroyService`: é a cópia, não uma mudança na conversa.
-  def refazer_copia_das_etiquetas
-    return if @conversas.empty?
-
-    @account.conversations.where(id: @conversas.to_a).find_each do |conversa|
-      nomes = conversa.labels.pluck(:name).join("#{ActsAsTaggableOn.delimiter} ")
-      conversa.update_columns(cached_label_list: nomes) # rubocop:disable Rails/SkipsModelValidations
-    end
-    ::Conversations::UnreadCounts::FilteredCountInvalidator.new(@account).conversation_changed!
-  end
+  def refazer_copia_das_etiquetas = ::Autonomia::Guide::CopiaDasEtiquetas.refazer(@account, @conversas.to_a)
 end

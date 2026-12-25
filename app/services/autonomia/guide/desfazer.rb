@@ -57,6 +57,7 @@ class Autonomia::Guide::Desfazer
     ActiveRecord::Base.transaction do
       voltar_tudo(@execucao.mudancas.reorder(ordem: :desc).to_a)
       @execucao.update!(desfeita_em: Time.current, desfeita_por: @user, relatorio_desfazer: @relatorio)
+      ::Autonomia::Guide::PassoDoSim.desfeito(@execucao)
     end
   end
 
@@ -199,7 +200,7 @@ class Autonomia::Guide::Desfazer
 
   def conflito(mudanca, motivo, colunas = [], nome: nil)
     @relatorio['conflitos'] << { 'tipo' => mudanca.record_type, 'id' => mudanca.record_id,
-                                 'motivo' => motivo, 'campos' => colunas, 'nome' => nome,
+                                 'passo' => mudanca.passo, 'motivo' => motivo, 'campos' => colunas, 'nome' => nome,
                                  'texto' => texto_do_conflito(motivo, nome) }.compact
   end
 

@@ -33,7 +33,6 @@ import {
   confirmaNoPainel,
   consertoRespondido,
   passouNaFrente,
-  fraseDeQueMudou,
   temProxima,
   textoParaCliente,
 } from './mensagemDoCartao';
@@ -341,7 +340,7 @@ watch(
     const voltou = id < ultima.value?.id;
     ultima.value = proposta.value;
     esperaOGuia = voltou && store.temPendente();
-    // A que chegou parada só aparece aqui depois do toque: já não há o que mandar tocar.
+    // Já tocada: não há o que mandar tocar.
     if (proposta.value.acaoEstado === 'executando') return;
     if (conserto.value) guardarAPergunta(proposta.value);
     const { fila, descricao } = proposta.value.acao;
@@ -396,11 +395,11 @@ const oferta = falharam =>
       ? 'GUIA_VOZ.TENTAR_DE_NOVO'
       : 'GUIA_VOZ.AJUDO_A_RESOLVER'
   );
-// #4212 — a que chegou parada, porque a antiga já foi, fica no fim da fila e não pergunta nada.
+// #4085 — a que já teve resposta na conversa não pergunta mais nada.
 const segueOutra = item => {
   if (!temProxima(item)) return false;
   const depois = store.messages.filter(({ id, acao }) => id > item.id && acao);
-  return !depois.length || depois.some(({ acao }) => !acao.ja_foi);
+  return !depois.length || depois.some(({ acao }) => !acao.respondida);
 };
 // O que não deu certo antes, na mesma fila. A voz volta a isso só no fim, com todas respondidas.
 const faltouNaFila = item =>
@@ -435,9 +434,9 @@ watch(
 );
 const contarDesfecho = item => {
   const resultado = item.acaoResultado;
-  // #4085 — nada foi feito por este cartão: quem leva ao que vale é o painel.
-  if (item.acaoSubstituida && item.acaoEstado === 'cancelada') {
-    const mudou = t(fraseDeQueMudou(item));
+  // #4085 — o cartão já tinha tido resposta: nada foi feito por este toque, e o que houve está no painel.
+  if (item.acaoEstado === 'cancelada') {
+    const mudou = t('GUIA_VOZ.MUDOU');
     contar(t('GUIA_VOZ.PARA_A_VOZ.MUDOU', { mudou }), mudou);
     if (!painelAberto.value && !lugarDaLigacao.value) abrirPainel();
     return;
@@ -507,8 +506,8 @@ watch(
 );
 const contarRecusa = item => {
   recusada.value = item;
-  // Ela não disse "não": a mesma ação voltou corrigida, e a voz já fala do cartão novo.
-  if (item.acaoSubstituida) return;
+  // Ela não disse "não": pediu falando, e a voz já conta o que foi feito ou fala do cartão novo.
+  if (item.acao.respondida) return;
   const faltou = faltouNaFila(item);
   let recado = 'RECUSOU';
   if (segueOutra(item)) recado = 'RECUSOU_E_SEGUE';
@@ -566,9 +565,8 @@ const FALA_CURTA = 90;
 // No fim da fila e na ação que não deu, o que houve vem antes da pergunta: só a última frase não diria o motivo.
 const contaNoQueDeu = computed(() => {
   if (proposta.value || !ultima.value || !contando.value) return false;
-  const { acao, acaoEstado, acaoSubstituida } = ultima.value;
+  const { acao, acaoEstado } = ultima.value;
   return (
-    acaoSubstituida ||
     ['falhou', 'sem_certeza'].includes(acaoEstado) ||
     (acao.fila?.posicao > 1 && acaoEstado !== 'aguardando')
   );

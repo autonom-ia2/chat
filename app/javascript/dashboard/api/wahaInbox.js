@@ -27,6 +27,7 @@ class WahaInboxAPI extends ApiClient {
   }
 
   // `onlyIfOut`: a tela não conseguia ver o estado. O servidor não desfaz o login da caixa (#3390).
+  // `startOver`, junto dele: religar não bastou; se a caixa continua fora, o login que houver é descartado (#4253).
   // `otherNumber`: o número da caixa está bloqueado pelo WhatsApp, e quem gerencia vai ler o QR Code com outro (#3419).
   // `cancelOtherNumber`: desistiu do outro número antes de ler; a tela volta a explicar o bloqueio. O login do número bloqueado já foi
   // descartado ao gerar o QR Code: ele não volta sozinho (`number_released`). `sameNumber`: depois de desistir, ler o QR Code com o
@@ -35,6 +36,7 @@ class WahaInboxAPI extends ApiClient {
     inboxId,
     {
       onlyIfOut = false,
+      startOver = false,
       otherNumber = false,
       sameNumber = false,
       cancelOtherNumber = false,
@@ -42,6 +44,7 @@ class WahaInboxAPI extends ApiClient {
   ) {
     const corpo = {
       ...(onlyIfOut && { only_if_out: true }),
+      ...(startOver && { start_over: true }),
       ...(otherNumber && { other_number: true }),
       ...(sameNumber && { same_number: true }),
       ...(cancelOtherNumber && { cancel_other_number: true }),

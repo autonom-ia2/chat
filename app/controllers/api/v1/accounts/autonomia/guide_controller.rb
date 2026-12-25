@@ -81,12 +81,17 @@ class Api::V1::Accounts::Autonomia::GuideController < Api::V1::Accounts::BaseCon
 
   # #4085 — o "Não" no cartão, guardado: ao reabrir a conversa, a pessoa volta para a próxima ação que falta responder,
   # e não para a que já recusou. Confirmada antes em outra aba, a resposta diz no que deu, e o cartão mostra isso.
+  #
+  # `cancelar_campanha`: o "Cancelar campanha" do cartão já feito, ou, com `execucao_id` e `passo`, da que o Guia marcou direto.
+  # Devolve como a campanha ficou na conta.
   def recusar_acao
+    return cancelar_campanha if ActiveModel::Type::Boolean.new.cast(params[:cancelar_campanha])
+
     desfecho = ::Autonomia::Guide::AcaoConfirmada.new(account: Current.account, user: Current.user, account_user: Current.account_user,
                                                       pedido: { pedido_id: params[:pedido_id] }).recusar
     return head :no_content if desfecho.nil?
 
-    render json: { acao_estado: desfecho.estado, mensagem: desfecho.mensagem, tela: desfecho.tela }.compact
+    render json: { acao_estado: desfecho.estado, mensagem: desfecho.mensagem, tela: desfecho.tela, execucao: desfecho.execucao }.compact
   end
 
   # #857 — um arquivo que a pessoa anexou na conversa. Sobe aqui e volta como signed_id; quem lê é o
@@ -190,6 +195,26 @@ class Api::V1::Accounts::Autonomia::GuideController < Api::V1::Accounts::BaseCon
       'arquivos' => Array(params[:arquivos]).map(&:to_s).first(::Autonomia::Guide::Arquivos::MAX_POR_TURNO) }
   end
 
+  # O turno que saiu com um acesso que a pessoa perdeu não aparece na conversa, e aqui também não.
+  def cancelar_campanha
+    return cancelar_campanha_do_passo if params[:execucao_id].present?
+
+    turno = ::Autonomia::Guide::Turno.de(Current.account, Current.user).find_by!(pedido_id: params[:pedido_id].to_s)
+    return head :not_found if ::Autonomia::Guide::AcessoDoTurno.new(Current.account_user).esconde?(turno)
+
+    ::Autonomia::Guide::CartaoDaCampanha::NaConta.do_turno(turno)&.cancelar
+    render json: { execucao: turno.feito_pelo_sim }.compact
+  end
+
+  # Só quem pediu cancela por aqui, como no `desfazer`.
+  def cancelar_campanha_do_passo
+    execucao = ::Autonomia::Guide::Execucao.de(Current.account, Current.user).find_by(id: params[:execucao_id])
+    return head :not_found if execucao.nil?
+
+    execucao.campanha_do_passo(params[:passo].to_i)&.cancelar
+    render json: { execucao: execucao.reload.resumo }
+  end
+
   def levar_ao_desfecho(repeticao:)
     pedido = { acao: params[:acao], dados: dados_do_pedido, pedido_id: params[:pedido_id],
                agora: ActiveModel::Type::Boolean.new.cast(params[:agora]) }
@@ -199,11 +224,13 @@ class Api::V1::Accounts::Autonomia::GuideController < Api::V1::Accounts::BaseCon
 
   def render_desfecho(desfecho)
     feita = desfecho.estado == ::Autonomia::Guide::Turno::ACAO_FEITA
-    return render json: { mensagem: desfecho.mensagem, descricao: desfecho.descricao }.compact if feita && desfecho.na_hora
+    if feita && desfecho.na_hora
+      return render json: { mensagem: desfecho.mensagem, descricao: desfecho.descricao, execucao: desfecho.execucao }.compact
+    end
 
     recusada = [::Autonomia::Guide::Turno::ACAO_FALHOU, ::Autonomia::Guide::AcaoConfirmada::HORA_PASSOU].include?(desfecho.estado)
     render json: { error: feita ? I18n.t('autonomia.guide.already_done') : desfecho.mensagem, acao_estado: desfecho.estado,
-                   mensagem: desfecho.mensagem, tela: desfecho.tela, descricao: desfecho.descricao, conversa_id: desfecho.conversa_id }.compact,
+                   mensagem: desfecho.mensagem, tela: desfecho.tela, descricao: desfecho.descricao, execucao: desfecho.execucao }.compact,
            status: recusada ? :unprocessable_entity : :conflict
   end
 

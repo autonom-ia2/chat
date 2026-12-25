@@ -1,7 +1,7 @@
 require 'rails_helper'
 
-# #4085: o Guia só pede o toque no pedido que sai agora para muita gente, gasta fora ou perde o que o desfazer não traz.
-# Ajuste que a pessoa pediu e que dá para desligar ele faz na hora, com o Desfazer.
+# #4085: o Guia faz na hora o que a pessoa pede, com o Desfazer. O app conectado ainda pede o "sim" dela no pedido que sai
+# agora para muita gente, gasta fora ou perde o que o desfazer não traz (`pede_toque?`).
 RSpec.describe Autonomia::Guide::Acoes do
   let(:conta_e_admin) { create_account_and_user }
   let(:conta) { conta_e_admin.first }
@@ -9,10 +9,10 @@ RSpec.describe Autonomia::Guide::Acoes do
   let(:caixa) { create_crm_inbox(account: conta) }
 
   def pede_toque?(acao, corpo = {}, **caminho)
-    !described_class.new(account: conta, user: admin).desfazivel?(acao, { caminho: caminho, corpo: corpo })
+    !Mcp::Plataforma::Acoes.new(app_name: 'App', account: conta, user: admin).desfazivel?(acao, { caminho: caminho, corpo: corpo })
   end
 
-  # Pelo mesmo caminho do turno do Guia: `Contexto#executar` recusa o que precisa de confirmação.
+  # Pelo mesmo caminho do turno do Guia.
   def na_hora!(acao, corpo = {}, **caminho)
     guia = Autonomia::Guide::Contexto.new(account: conta, user: admin)
     resultado = guia.executar(acao, { descricao: 'Pronto.', caminho: caminho, corpo: corpo })

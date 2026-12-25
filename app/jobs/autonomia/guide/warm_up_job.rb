@@ -1,9 +1,9 @@
 # Reaquece o Guia da Plataforma, nas contas que JÁ o usam, depois de um deploy que mudou o mapa ou
 # a instrução (#636, revisão #637).
 #
-# Hoje `Seed.ensure_async_for` só roda quando ALGUÉM usa o Guia: a primeira pergunta depois do
-# deploy paga sozinha o custo da preparação (cache frio, `EnsureJob` na fila) e espera. Este job
-# dispara essa preparação sozinho — a mesma ideia da Central de Ajuda em
+# Sem isto, `Seed.ensure_async_for` só roda quando ALGUÉM abre o painel do Guia ou pergunta, e as
+# primeiras respostas depois do deploy sairiam com o manual anterior. Este job dispara essa
+# preparação sozinho — a mesma ideia da Central de Ajuda em
 # `config/initializers/central_de_ajuda.rb`.
 #
 # SÓ para quem JÁ TEM o agente do Guia criado (revisão #637, HIGH): o embedding usa a chave de IA

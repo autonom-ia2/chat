@@ -10,13 +10,13 @@
 # construção da ferramenta vazaria a pessoa de um turno para o turno seguinte.
 #
 # Também é aqui que fica o que o Guia FEZ neste turno (#855): a execução, com
-# cada passo anotado para desfazer, e — só para o que não tem volta — a
-# PROPOSTA que a tela mostra com o botão Confirmar.
+# cada passo anotado para desfazer, e as ideias do próprio Guia, que a tela
+# mostra num cartão para a pessoa aceitar.
 class Autonomia::Guide::Contexto
   include Passos
 
   attr_reader :account, :user, :account_user, :telas, :artigos, :execucao, :registro, :turno_id, :tarefa,
-              :revisao, :pedido_id
+              :revisao, :pedido_id, :na_conversa
 
   # Até 5 telas e 5 artigos por turno (#636). Cinco porque é mais do que uma
   # pergunta com várias partes precisa na prática, e um painel estreito não
@@ -42,7 +42,9 @@ class Autonomia::Guide::Contexto
     @telas = []
     @artigos = []
     @lembrancas = {}
-    @propostas = ::Autonomia::Guide::Propostas.new
+    @propostas = []
+    @cartoes_respondidos = []
+    @tocados = []
     @andamento_anterior = ::Autonomia::Guide::AndamentoAnterior.new(turno_id)
     continuar
   end
@@ -51,17 +53,22 @@ class Autonomia::Guide::Contexto
   def registrar_chamada(call, output, milissegundos)
     @registro&.registrar_chamada(call, output, milissegundos)
     # O mesmo corte que o modelo recebe (Answerer): número que só existe depois do corte não tem fonte.
-    saidas << output.to_s.truncate(::Autonomia::Agents::Tools::Bound::MAX_OUTPUT_CHARS)
+    saidas << output.to_s.truncate(::Autonomia::Agents::Tools::Native::GuiaLeitura::MAX_SAIDA)
   end
 
   # #4083 — quem mostra na tela o que o Guia faz e escreve, enquanto ele trabalha. nil sem pedido (bateria, specs).
   def ao_vivo
-    @ao_vivo ||= ::Autonomia::Guide::AoVivo.new(pedido_id: @pedido_id, account: @account, user: @user, registro: @registro) if @pedido_id
+    return if @pedido_id.nil?
+
+    @ao_vivo ||= ::Autonomia::Guide::AoVivo.new(pedido_id: @pedido_id, account: @account, user: @user, registro: @registro)
+                                           .tap { |ao_vivo| ao_vivo.feitos(frases_do_feito) }
   end
 
   # O `Answerer` avisa antes de executar cada ferramenta: a pessoa lê o que ele está fazendo, não o que já fez.
   def comecar_chamada(call)
-    ao_vivo&.etapa(call['name'], sobre: recurso_lido(call))
+    argumentos = argumentos_de(call)
+    ao_vivo&.dizer(::Autonomia::Guide::FalaNaFerramenta.de(argumentos))
+    ao_vivo&.etapa(call['name'], sobre: recurso_lido(call, argumentos))
   end
 
   # #3158 — o que as ferramentas devolveram neste turno: é contra isso que a conferência de números
@@ -105,16 +112,21 @@ class Autonomia::Guide::Contexto
     return { textos: [], telas: [], documentos: [] } if @pedido_id.blank?
 
     juntas = ::Autonomia::Guide::Pedido.ler_juntas(@pedido_id)
-    # Ela pode ter trazido o que faltava: a mesma tentativa merece ser feita de novo.
-    tentativas.mudou if juntas.any?
     novos = juntas.flat_map { |junta| Array(junta['arquivos']) }.uniq - @arquivos
     @arquivos += novos
     { textos: juntas.map { |junta| junta['texto'].to_s }, telas: juntas.map { |junta| tela_nova(junta['onde']) },
       documentos: ::Autonomia::Guide::Arquivos.new(account: @account).ler(novos) }
   end
 
-  # #4085 — o que já foi tentado neste turno sem avançar.
-  def tentativas = @tentativas ||= ::Autonomia::Guide::Tentativas.new
+  # #4082 — todas as explicações da plataforma que valem para esta conta, para o modelo escolher.
+  def explicacoes = @explicacoes ||= ::Autonomia::Guide::Explicacoes.new(account: @account, account_user: @account_user)
+
+  # Devolve se é a primeira vez neste turno: repetida, a ferramenta não manda o mesmo texto de novo.
+  def explicacao_aberta(explicacao, parte)
+    @abertas ||= Set.new
+    @registro&.explicacao_aberta(explicacao.titulo) if @abertas.none? { |numero, _parte| numero == explicacao.numero }
+    @abertas.add?([explicacao.numero, parte]).present?
+  end
 
   def administrador?
     @account_user&.role.to_s == 'administrator'
@@ -128,19 +140,18 @@ class Autonomia::Guide::Contexto
     @acoes ||= ::Autonomia::Guide::Acoes.new(account: @account, user: @user, account_user: @account_user)
   end
 
-  # Uma ação sem desfazer que o Guia propõe. -> o de `Propostas#propor`, com `esperavam`: as frases das que já esperavam a
-  # resposta da pessoa e entram na fila desta, e `mudadas`: as das que deram lugar a ela (`TrocaNaFila`).
+  # Uma ideia do Guia, para a pessoa aceitar no cartão. A mesma, igual em tudo, vale uma. -> quantas são.
   def propor(nome:, dados:, descricao:)
-    lugar = @propostas.propor({ nome: nome, dados: dados, descricao: descricao }, @registro&.ida_atual)
-    turno = ::Autonomia::Guide::Turno.find_by(id: @turno_id) if @turno_id
-    return lugar if turno.nil?
-
-    troca = ::Autonomia::Guide::TrocaNaFila.new(turno, proposta.with_indifferent_access)
-    lugar.merge(esperavam: troca.esperam, mudadas: troca.mudadas)
+    nova = { nome: nome, dados: dados, descricao: descricao }
+    @propostas |= [nova]
+    @propostas.size
   end
 
   # O `acao` da resposta: a primeira, com as próximas na fila; nil sem nenhuma.
-  def proposta = @propostas.montar
+  def proposta = ::Autonomia::Guide::FilaDeAcoes.montar(@propostas)
+
+  # Os cartões de antes que a pessoa respondeu escrevendo, e o Guia fez agora (`CartoesAbertos`): a tela para de perguntar.
+  attr_reader :cartoes_respondidos
 
   # #936 — a tarefa longa que o Guia planejou neste turno: a tela mostra o cartão dela (`tarefa:
   # {id, status}` na resposta) e busca o resto em `GET tarefas/:id`. A última vale.
@@ -153,6 +164,13 @@ class Autonomia::Guide::Contexto
   # {id, status}` na resposta) e acompanha em `GET guide/revisoes/:id`.
   def revisao_iniciada(revisao)
     @revisao = { 'id' => revisao.id, 'status' => revisao.status }
+  end
+
+  # #4253 — o que só a mão da pessoa faz, trazido para a conversa (`NaConversa`). O último vale. No turno já agora: se o
+  # processo cair, o cartão continua na tela.
+  def abrir_na_conversa(cartao)
+    @na_conversa = cartao
+    marcar_no_turno(na_conversa: cartao)
   end
 
   # Até 5 telas por turno, na ordem em que o modelo chamou `mostrar_tela`, sem
@@ -283,13 +301,17 @@ class Autonomia::Guide::Contexto
     ::Autonomia::Guide::OndeEscreveu.new(contexto: self, onde: onde).bloco('A MENSAGEM A SEGUIR')
   end
 
-  # O nome do recurso é do catálogo ("conversations"), nunca dado da conta. JSON quebrado fica sem ele.
-  def recurso_lido(call)
+  # O nome do recurso é do catálogo ("conversations"), nunca dado da conta.
+  def recurso_lido(call, argumentos)
     return unless call['name'] == ::Autonomia::Agents::Tools::Native::GuiaLeitura.slug
 
+    argumentos['recurso'].to_s.first(::Autonomia::Guide::Pedido::MAX_ETAPA).presence
+  end
+
+  def argumentos_de(call)
     argumentos = JSON.parse(call['arguments'].presence || '{}')
-    argumentos['recurso'].to_s.first(::Autonomia::Guide::Pedido::MAX_ETAPA).presence if argumentos.is_a?(Hash)
+    argumentos.is_a?(Hash) ? argumentos : {}
   rescue JSON::ParserError
-    nil
+    {}
   end
 end

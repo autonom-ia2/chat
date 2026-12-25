@@ -4,7 +4,7 @@ require 'rails_helper'
 RSpec.describe Autonomia::Guide::TextosLongos do
   let(:teto) { Autonomia::Agents::Tools::Native::GuiaLeitura::TETO }
   # Quebras de linha e aspas, que o JSON escreve com dois caracteres: é o e-mail de verdade.
-  let(:email) { "#{(1..900).map { |n| %(Linha "#{n}" do e-mail) }.join("\n")}\nFIM-DO-EMAIL" }
+  let(:email) { "#{(1..2_500).map { |n| %(Linha "#{n}" do e-mail) }.join("\n")}\nFIM-DO-EMAIL" }
 
   def ler(corpo, campos: nil, trecho: { item: nil, parte: nil })
     corpo = corpo.to_json unless corpo.is_a?(String)
@@ -21,16 +21,16 @@ RSpec.describe Autonomia::Guide::TextosLongos do
 
       expect(dados(lido).last['content']).to start_with('Linha "1"').and include("só o começo de #{email.length} caracteres")
       expect(dados(lido).first['content']).to eq('oi')
-      expect(lido).to include('repita esta leitura com `item`')
+      expect(lido).to include('mesma leitura com `item`')
     end
 
     it 'pedindo o item e o campo, as partes juntas são o texto inteiro', :aggregate_failures do
-      primeira = dados(ler(lista, campos: %w[id content], trecho: { item: '8', parte: nil })).first['content']
-      total = primeira.split('[parte 1 de ').last.to_i
+      primeira = ler(lista, campos: %w[id content], trecho: { item: '8', parte: nil })
+      total = primeira.split('esta é a parte 1 de ').last.to_i
       partes = (1..total).map do |parte|
         lido = ler(lista, campos: %w[id content], trecho: { item: '8', parte: parte.to_s })
         expect(lido.length).to be <= teto
-        dados(lido).first['content'].delete_suffix(" [parte #{parte} de #{total}]")
+        dados(lido)['content']
       end
 
       expect(total).to be > 1
@@ -41,7 +41,7 @@ RSpec.describe Autonomia::Guide::TextosLongos do
       lido = ler({ payload: [{ id: 7, content: 'a' * 3_000 }] }, campos: %w[id content])
 
       expect(dados(lido)).to eq([{ 'id' => 7, 'content' => 'a' * 3_000 }])
-      expect(lido).not_to include('parte 1')
+      expect(lido).not_to include('só o começo')
     end
 
     it 'dois textos compridos no mesmo pedido: o que não coube é dito' do
@@ -58,24 +58,32 @@ RSpec.describe Autonomia::Guide::TextosLongos do
   describe 'num registro só' do
     let(:registro) { { id: 5, subject: 'Renovação', body: email, extra: 'x' * 3_000 } }
 
-    it 'cortado, diz quais campos dá para pedir; pedindo, traz só eles', :aggregate_failures do
-      expect(ler(registro)).to include('cortada no meio', 'subject, body, extra')
+    it 'não cabe: vem em partes, sem deixar campo de fora', :aggregate_failures do
+      total = ler(registro).split('esta é a parte 1 de ').last.to_i
+      partes = (1..total).map { |parte| dados(ler(registro, trecho: { item: nil, parte: parte.to_s })) }
 
-      lido = ler(registro, campos: %w[subject body])
-      expect(dados(lido)).to match('subject' => 'Renovação', 'body' => a_string_including('[parte 1 de'))
+      expect(partes.flat_map(&:keys).uniq).to match_array(%w[id subject body extra])
+      expect(partes.filter_map { |parte| parte['body'] }.join).to eq(email)
+    end
+
+    it 'com campos, traz só eles e diz qual não existe', :aggregate_failures do
+      lido = ler(registro, campos: %w[subject extra nome])
+
+      expect(dados(lido)).to eq('subject' => 'Renovação', 'extra' => 'x' * 3_000)
+      expect(lido).to include('não vieram: nome')
     end
   end
 
   describe 'planilha exportada (texto que não é JSON)' do
-    let(:planilha) { "nome,valor\n#{(1..2_000).map { |n| "Cliente #{n},#{n}" }.join("\n")}\n" }
+    let(:planilha) { "nome,valor\n#{(1..4_000).map { |n| "Cliente #{n},#{n}" }.join("\n")}\n" }
 
     it 'diz quantas linhas existem e lê a parte pedida', :aggregate_failures do
       lido = ler(planilha)
-      expect(lido).to start_with('nome,valor').and include('[parte 1 de', 'tem 2001 linhas')
+      expect(lido).to start_with('nome,valor').and include('[parte 1 de', 'tem 4001 linhas')
       expect(lido.length).to be <= teto
 
       ultima = lido.split('[parte 1 de ').last.to_i.to_s
-      expect(ler(planilha, trecho: { item: nil, parte: ultima })).to include('Cliente 2000,2000')
+      expect(ler(planilha, trecho: { item: nil, parte: ultima })).to include('Cliente 4000,4000')
     end
   end
 
@@ -84,13 +92,13 @@ RSpec.describe Autonomia::Guide::TextosLongos do
     lido = Autonomia::Guide::Resumo.new(corpo: { payload: [{ id: 8, content: email }] }.to_json, teto: teto).texto
 
     expect(lido).to include('só o começo')
-    expect(lido).not_to include('repita esta leitura')
+    expect(lido).not_to include('mesma leitura')
   end
 
   it 'lista comprida de valores simples diz quantos ficaram de fora', :aggregate_failures do
-    lido = ler(Array.new(1_000) { |n| "etiqueta-#{n}" })
+    lido = ler(Array.new(3_000) { |n| "etiqueta-#{n}" })
 
     expect(dados(lido)).to include('etiqueta-0')
-    expect(lido).to include('são 1000 nesta leitura')
+    expect(lido).to include('são 3000 nesta leitura', '`parte` 2')
   end
 end

@@ -44,7 +44,7 @@ module Autonomia::PerguntaRepetida
     return aberta if aberta == dela
 
     # Travadas, na ordem em que o fim do turno as grava: o que outra aba escrever nela agora espera, e não some junto.
-    ::Autonomia::Guide::Turno.na_vez_da_pessoa(turno.user_id) do
+    ::Autonomia::Guide::Turno.transaction do
       turno.lock!
       da_pergunta = [turno, *da_fila(turno).lock]
       dela.lock!
@@ -131,7 +131,7 @@ module Autonomia::PerguntaRepetida
   # espera a vez vai junto da que está na frente dela.
   def cartoes_da_fila(turno, na_tela)
     outras = da_fila(turno).pluck(:pedido_id)
-    primeira = na_tela[turno.pedido_id].to_h.slice('pedido_id', 'acao', 'acao_estado', 'acao_resultado')
+    primeira = na_tela[turno.pedido_id].to_h.slice('pedido_id', 'acao', 'acao_estado', 'acao_resultado', 'acao_execucao')
     return if outras.empty? || primeira.empty?
 
     decidida = primeira.merge('status' => ::Autonomia::Guide::Turno::PRONTO, 'resposta' => '') if primeira['acao_estado'].present?

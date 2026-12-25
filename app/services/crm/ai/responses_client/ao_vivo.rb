@@ -2,7 +2,7 @@
 # `create_with_tool_executor` (o Guia, `Autonomia::Guide::AoVivo`); sem ele, a ida é a de sempre, byte a byte.
 #
 # O ouvinte fica sabendo do que chega, na ordem: `nova_rodada` (uma ida saiu, inclusive a que repete uma que caiu),
-# `ferramenta(nome)` (o modelo começou a pedir uma), `nova_mensagem(comentario:)`
+# `ferramenta(nome)` (o modelo começou a pedir uma), `argumentos(pedaco)` (os campos dela, crus), `nova_mensagem(comentario:)`
 # (`comentario`: não é a resposta final) e `texto(pedaco)` (o texto cru do modelo).
 #
 # No fim, a ida devolve o mesmo que a de sempre: `Resposta` tem o código, o corpo e os cabeçalhos que o resto do

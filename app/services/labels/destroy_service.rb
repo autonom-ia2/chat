@@ -1,5 +1,5 @@
 class Labels::DestroyService
-  pattr_initialize [:label_title!, :account_id!, :label_deleted_at!]
+  pattr_initialize [:label_title!, :account_id!, :label_deleted_at!, :label_id]
 
   def perform
     conversation_labels_removed = remove_conversation_labels
@@ -13,10 +13,8 @@ class Labels::DestroyService
     conversation_labels_removed = false
 
     tagged_conversations.find_in_batches do |conversation_batch|
-      conversation_batch.each do |conversation|
-        update_conversation_cached_labels(conversation)
-      end
-      delete_label_taggings('Conversation', conversation_batch.map(&:id))
+      break unless unless_restored { remove_from_conversations(conversation_batch) }
+
       conversation_labels_removed = true
     end
 
@@ -25,9 +23,29 @@ class Labels::DestroyService
 
   def remove_contact_labels
     contact_label_taggings.in_batches do |tagging_batch|
-      ActsAsTaggableOn::Tagging.where(id: tagging_batch.select(:id)).delete_all
+      break unless unless_restored { ActsAsTaggableOn::Tagging.where(id: tagging_batch.select(:id)).delete_all }
     end
   end
+
+  def remove_from_conversations(conversation_batch)
+    conversation_batch.each do |conversation|
+      update_conversation_cached_labels(conversation)
+    end
+    delete_label_taggings('Conversation', conversation_batch.map(&:id))
+  end
+
+  # Returns false, without running the block, when the label came back.
+  def unless_restored
+    Labels::Trava.com(account) do
+      next false if label_restored?
+
+      yield
+      true
+    end
+  end
+
+  # The Guide's undo brings this same label back, with its id (#4085). Another label with the same title doesn't count.
+  def label_restored? = label_id.present? && account.labels.exists?(id: label_id)
 
   def update_conversation_cached_labels(conversation)
     label_list = conversation.label_list.dup

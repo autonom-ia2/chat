@@ -22,6 +22,10 @@ const abrir = id => {
       rodada: 0,
       etapa: null,
       sobre: null,
+      // O que o Guia disse antes de consultar: vale até a próxima fala (#4082).
+      fala: '',
+      // { total, ultimos }: o que já ficou pronto na conta neste pedido (#4082).
+      feitos: null,
       // O que está na tela e o que esta rodada já escreveu. São iguais, menos
       // quando o Guia recomeça: o que a pessoa lia fica até o novo alcançar.
       texto: '',
@@ -60,6 +64,11 @@ const comTexto = (item, texto) => {
   if (texto.length >= item.texto.length) item.texto = texto;
 };
 
+// Só cresce: o aviso que chega fora de hora não apaga o que já ficou pronto.
+const comFeitos = (item, feitos) => {
+  if (feitos?.total > (item.feitos?.total || 0)) item.feitos = feitos;
+};
+
 const receber = data => {
   if (!data?.pedido_id) return;
   const item = abrir(data.pedido_id);
@@ -70,6 +79,8 @@ const receber = data => {
   }
   item.peloCabo = true;
   if (!naRodada(item, data.rodada)) return;
+  comFeitos(item, data.feitos);
+  if (data.fala) item.fala = data.fala;
   if (data.etapa) {
     comEtapa(item, data);
     return;
@@ -100,9 +111,17 @@ export const andamentoDaBusca = (id, data) => {
   if (rodada < item.rodada) return;
   const mesma = rodada === item.rodada;
   naRodada(item, rodada);
+  comFeitos(item, vindo.feitos);
+  // A fala que já veio pelo cabo nesta rodada pode ser mais nova que a da busca.
+  if (vindo.fala && !(mesma && item.peloCabo && item.fala)) {
+    item.fala = vindo.fala;
+  }
   if (vindo.texto) {
     if (vindo.texto.length > item.chegando.length) comTexto(item, vindo.texto);
-  } else if (!mesma || !(item.chegando || (item.etapa && item.peloCabo))) {
+  } else if (
+    vindo.etapa &&
+    (!mesma || !(item.chegando || (item.etapa && item.peloCabo)))
+  ) {
     comEtapa(item, vindo);
   }
 };

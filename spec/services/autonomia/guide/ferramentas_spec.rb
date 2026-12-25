@@ -160,24 +160,71 @@ RSpec.describe 'Ferramentas do Guia' do
       end.to change(conta.labels, :count).by(-1)
     end
 
-    # Mensagem para cliente, campanha, credencial: não tem volta, então não
-    # passa por aqui.
-    it 'recusa o que não tem desfazer e manda para a confirmação', :aggregate_failures do
-      resposta = executar({ 'acao' => 'POST campaigns', 'descricao' => 'Disparei a campanha.' })
+    # #4085 (Rodrigo, 25/12/2026): o pedido da pessoa já é a autorização, com ou sem volta.
+    describe 'o que não tem desfazer' do
+      let(:vip) { conta.labels.create!(title: 'vip') }
+      let(:campanha) do
+        create_labelled_contact(account: conta, label: vip, name: 'Ana', phone_number: '+5511911110001')
+        { title: 'Natal', message: 'Oi!', inbox_id: create(:channel_sms, account: conta).inbox.id,
+          scheduled_at: 1.day.from_now.iso8601, audience: [{ type: 'Label', id: vip.id }] }
+      end
 
-      expect(resposta).to include('propor_acao')
-      expect(operador.execucao).to be_nil
-    end
+      def mandar(corpo)
+        operador.lido([{ id: campanha[:inbox_id] }, { id: vip.id }].to_json)
+        executar({ 'acao' => 'POST campaigns', 'descricao' => 'Agendei a campanha.', 'corpo_json' => corpo.to_json })
+      end
 
-    # #856 — a confirmação do que não tem volta não pode depender só da
-    # ferramenta: qualquer caminho que execute pelo contexto do turno recusa.
-    it 'recusa, já no contexto do turno, o que não tem desfazer', :aggregate_failures do
-      expect do
-        operador.executar('POST campaigns', { descricao: 'Disparar campanha.', corpo: { title: 'x' } })
-      end.to raise_error(Autonomia::Guide::Acoes::Recusada, I18n.t('autonomia.guide.needs_confirmation'))
+      it 'faz na hora, sem cartão, e avisa o modelo que não volta', :aggregate_failures do
+        resposta = mandar(campanha)
 
-      expect(operador.execucao).to be_nil
-      expect(conta.campaigns.count).to eq(0)
+        expect(conta.campaigns.sole.title).to eq('Natal')
+        expect(resposta).to start_with('Feito.').and end_with('Isto não tem desfazer: não diga que dá para desfazer.')
+        expect(operador.proposta).to be_nil
+      end
+
+      # Desfazer só a parte daqui apagaria a campanha que o cliente já recebeu.
+      it 'anota o passo, e nenhuma mudança para desfazer', :aggregate_failures do
+        mandar(campanha)
+
+        expect(operador.execucao.reload.passos.first).to include('frase' => 'Agendei a campanha.', 'ok' => true, 'sem_volta' => true)
+        expect(operador.execucao.mudancas).to be_empty
+        expect(operador.execucao).not_to be_desfazivel
+      end
+
+      it 'o que tem desfazer não leva o aviso' do
+        expect(executar(pedido)).not_to include('não tem desfazer')
+      end
+
+      it 'campanha sem público não sai: diz o que falta, para o modelo perguntar', :aggregate_failures do
+        resposta = mandar(campanha.except(:audience))
+
+        expect(resposta).to start_with("Não executei: #{I18n.t('autonomia.guide.campanha.falta_o_publico')}")
+        expect(conta.campaigns.count).to eq(0)
+        expect(operador.execucao).to be_nil
+      end
+
+      it 'campanha com uma hora que já passou não sai agora: pergunta outra', :aggregate_failures do
+        resposta = mandar(campanha.merge(scheduled_at: 2.hours.ago.iso8601))
+
+        expect(resposta).to start_with("Não executei: #{I18n.t('autonomia.guide.campanha.conserto.hora.falta')}")
+        expect(conta.campaigns.count).to eq(0)
+      end
+
+      it 'exclui o contato que a pessoa pediu para excluir', :aggregate_failures do
+        contato = create(:contact, account: conta, name: 'Beto')
+        operador.lido({ id: contato.id }.to_json)
+
+        executar({ 'acao' => 'DELETE contacts/:id', 'descricao' => 'Excluí o Beto.', 'caminho_json' => { id: contato.id }.to_json })
+
+        expect(Contact.exists?(contato.id)).to be(false)
+      end
+
+      it 'leva à tela o que pede a mão da pessoa', :aggregate_failures do
+        resposta = executar({ 'acao' => 'POST contacts/import', 'descricao' => 'Trouxe a planilha.' })
+
+        expect(resposta).to eq(I18n.t('autonomia.guide.by_hand.planilha'))
+        expect(operador.execucao).to be_nil
+      end
     end
 
     # #3117: o Guia não recusa pelo papel. O que o perfil não alcança, a plataforma nega, e a ferramenta repassa.
@@ -208,14 +255,13 @@ RSpec.describe 'Ferramentas do Guia' do
         'corpo_json' => { title: 'Boas-vindas', message: 'Olá!', inbox_id: caixa.id }.to_json }
     end
 
-    # Para o que não tem volta, a ferramenta PREPARA; quem grava é o endpoint de
-    # confirmação, noutro request, depois do clique.
-    it 'não toca no banco: prepara e espera a confirmação', :aggregate_failures do
+    # A ideia do Guia: a ferramenta PREPARA; quem grava é o endpoint do toque, noutro request.
+    it 'não toca no banco: prepara e espera o toque', :aggregate_failures do
       expect { propor(pedido) }.not_to change(conta.campaigns, :count)
-      expect(propor(pedido)).to include('confirmar')
+      expect(propor(pedido)).to include('A ideia está na tela', 'Nada foi feito ainda.')
     end
 
-    it 'deixa a proposta pronta para a tela mostrar o Confirmar', :aggregate_failures do
+    it 'deixa a ideia pronta para a tela mostrar os botões', :aggregate_failures do
       propor(pedido)
 
       expect(operador.proposta[:nome]).to eq('POST campaigns')
@@ -233,53 +279,24 @@ RSpec.describe 'Ferramentas do Guia' do
       end
 
       expect(para_vip.call('Boas-vindas')).not_to include('uma de cada vez')
-      expect(para_vip.call('Natal')).to include('São 2 neste turno', 'dizendo quantas são')
+      expect(para_vip.call('Natal')).to include('São 2 ideias neste turno', 'uma de cada vez')
       expect(operador.proposta[:descricao][:campanha]).to eq('Boas-vindas')
       expect(operador.proposta[:fila][:proximas].first[:descricao][:campanha]).to eq('Natal')
     end
 
-    # #4212: a campanha volta corrigida, mas ainda pede algo, e a que esperava vem antes dela. Falar do botão levaria a pessoa a
-    # confirmar a outra.
-    it 'com outra esperando na frente, não manda tocar no botão da que falta', :aggregate_failures do
-      conversa = Autonomia::Guide::Conversa.create!(account: conta, user: admin, titulo: 'Boas-vindas')
-      campanha = { 'nome' => 'POST campaigns', 'dados' => { 'caminho' => {}, 'corpo' => { 'title' => 'Boas-vindas' } },
-                   'descricao' => { 'frase' => 'Boas-vindas às 10h', 'conserto' => { 'agora' => true } } }
-      etiqueta = { 'nome' => 'DELETE labels/:id', 'dados' => { 'caminho' => { 'id' => 9 }, 'corpo' => {} },
-                   'descricao' => { 'frase' => 'Apagar a etiqueta' } }
-      antiga = Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: SecureRandom.uuid, pergunta: 'manda e apaga', tela: 'home')
-      # A hora passou no toque: a campanha já estava na frente quando ganhou o conserto.
-      acao = Autonomia::Guide::FilaDeAcoes.montar([campanha.merge('descricao' => {}), etiqueta].map(&:with_indifferent_access))
-      antiga.update!(status: 'done', acao: campanha)
-      Autonomia::Guide::FilaDeAcoes.guardar(antiga, acao)
-      agora = Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: SecureRandom.uuid, pergunta: 'às 15h', tela: 'home')
-      quem = Autonomia::Guide::Contexto.new(account: conta, user: admin, turno_id: agora.id)
-      sem_publico = JSON.parse(pedido['corpo_json']).merge('title' => 'Boas-vindas', 'audience' => [])
+    it 'com algo faltando na campanha, diz o que é' do
+      sem_publico = JSON.parse(pedido['corpo_json']).merge('audience' => [])
 
-      fala = propor(pedido.merge('corpo_json' => sem_publico.to_json), quem: quem)
-
-      expect(fala).to include('são 2', '"Apagar a etiqueta"', 'antes ela responde ao que está logo abaixo', 'não fale do botão')
-      expect(fala).not_to include('é só tocar no botão')
-      expect(propor(pedido.merge('corpo_json' => sem_publico.to_json))).to include('é só tocar no botão')
+      expect(propor(pedido.merge('corpo_json' => sem_publico.to_json)))
+        .to include("Ainda falta algo nela (#{I18n.t('autonomia.guide.campanha.falta_o_publico')})")
     end
 
-    # A completa passa à frente da que falta, mesmo proposta depois.
-    it 'com a que falta proposta antes, corrige a fala sobre o botão dela', :aggregate_failures do
-      vip = conta.labels.create!(title: 'vip')
-      create_labelled_contact(account: conta, label: vip, name: 'Ana', phone_number: '+5511911110001')
-      campanha = lambda do |titulo, publico|
-        propor(pedido.merge('corpo_json' => JSON.parse(pedido['corpo_json']).merge('title' => titulo, 'audience' => publico).to_json))
-      end
+    # #4085: o cartão é da ideia do Guia, tenha ela volta ou não.
+    it 'aceita também a ideia que tem desfazer', :aggregate_failures do
+      propor({ 'acao' => 'POST labels', 'descricao' => 'Criar a etiqueta.', 'corpo_json' => '{"title":"x"}' })
 
-      expect(campanha.call('Boas-vindas', [])).to include('é só tocar no botão')
-      expect(campanha.call('Natal', [{ 'type' => 'Label', 'id' => vip.id }])).to include('não fale do botão dela')
-    end
-
-    # O que tem desfazer o Guia faz direto (#855); propor só atrasaria.
-    it 'manda fazer direto o que tem desfazer', :aggregate_failures do
-      resposta = propor({ 'acao' => 'POST labels', 'descricao' => 'Criar a etiqueta.', 'corpo_json' => '{"title":"x"}' })
-
-      expect(resposta).to include('executar_acao')
-      expect(operador.proposta).to be_nil
+      expect(operador.proposta[:nome]).to eq('POST labels')
+      expect(conta.labels.count).to eq(0)
     end
 
     # Sem frase não há confirmação informada, e cair no verbo com a rota traria

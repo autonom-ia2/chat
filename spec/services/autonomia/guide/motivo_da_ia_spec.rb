@@ -86,29 +86,24 @@ RSpec.describe Autonomia::Guide::MotivoDaIa do
   end
 
   describe 'a primeira pergunta de uma conta sem manual' do
-    before { allow(Autonomia::Guide::Seed).to receive(:ready_agent_for).and_return(nil) }
-
-    it 'prepara o manual e responde na mesma pergunta' do
-      allow(Autonomia::Guide::Seed).to receive(:preparar!).and_return(guia)
-      allow(cliente).to receive(:create_with_tool_executor)
-        .and_return({ text: { reply: 'Oi! Como ajudo?', confidence: 1.0, answered_from_knowledge: true, used_snippet_ids: [] }.to_json })
-
-      expect(perguntar.text).to eq('Oi! Como ajudo?')
+    before do
+      allow(Autonomia::Guide::Seed).to receive(:ready_agent_for).and_call_original
+      allow(Autonomia::Guide::Seed).to receive(:eligible?).and_return(true)
     end
 
-    it 'sem crédito para preparar, diz o motivo' do
-      allow(Autonomia::Guide::Seed).to receive(:preparar!)
-        .and_raise(Autonomia::Agents::EmbeddingService::EmbeddingError, Autonomia::Agents::EmbeddingService::SEM_CREDITO)
+    it 'é respondida na hora, e o manual é preparado na fila', :aggregate_failures do
+      allow(cliente).to receive(:create_with_tool_executor)
+        .and_return({ text: { reply: 'Oi! Como ajudo?', confidence: 1.0, answered_from_knowledge: false, used_snippet_ids: [] }.to_json })
+
+      resposta = nil
+      expect { resposta = perguntar }.to have_enqueued_job(Autonomia::Guide::EnsureJob).with(conta.id)
+      expect(resposta.text).to eq('Oi! Como ajudo?')
+    end
+
+    it 'sem crédito, diz o motivo' do
+      ia_falha(status: 429, code: 'insufficient_quota')
 
       expect(perguntar.text).to include(described_class::LINK_DO_CREDITO)
-    end
-
-    it 'não deu agora: continua tentando na fila e diz que está se preparando', :aggregate_failures do
-      allow(Autonomia::Guide::Seed).to receive(:preparar!).and_raise(Autonomia::Agents::EmbeddingService::Passageira, 'prazo')
-      allow(Autonomia::Guide::Seed).to receive(:ensure_async_for).and_return(true)
-
-      expect(perguntar.text).to eq(I18n.t('autonomia.guide.preparando'))
-      expect(Autonomia::Guide::Seed).to have_received(:ensure_async_for).with(conta)
     end
   end
 end

@@ -464,6 +464,16 @@
     ],
     "sem_corpo": true
   },
+  "DELETE contacts/:id": {
+    "completo": true,
+    "controller": "api/v1/accounts/contacts#destroy",
+    "modelo": "Contact",
+    "origem": [
+      "app/controllers/api/v1/accounts/contacts_controller.rb#destroy",
+      "app/controllers/api/v1/accounts/contacts_controller.rb#fetch_contact"
+    ],
+    "sem_corpo": true
+  },
   "DELETE contacts/:id/avatar": {
     "completo": true,
     "controller": "api/v1/accounts/contacts#avatar",
@@ -1227,6 +1237,51 @@
     ],
     "sem_corpo": true
   },
+  "DELETE relacionamentos/pessoas/:id/meus_seguros": {
+    "completo": true,
+    "controller": "api/v1/accounts/relacionamentos/pessoas/meus_seguros#destroy",
+    "origem": [
+      "app/controllers/api/v1/accounts/relacionamentos/pessoas/meus_seguros_controller.rb#destroy",
+      "app/controllers/api/v1/accounts/relacionamentos/pessoas/meus_seguros_controller.rb#achar_pessoa"
+    ],
+    "sem_corpo": true
+  },
+  "DELETE relacionamentos/seguros/:id": {
+    "completo": true,
+    "controller": "api/v1/accounts/relacionamentos/seguros#destroy",
+    "origem": [
+      "app/controllers/api/v1/accounts/relacionamentos/seguros_controller.rb#destroy",
+      "app/controllers/api/v1/accounts/relacionamentos/carteira_controller.rb#corpo",
+      "app/controllers/api/v1/accounts/relacionamentos/carteira_controller.rb#achar_seguro"
+    ],
+    "sem_corpo": true
+  },
+  "DELETE relacionamentos/seguros/:id/pdf": {
+    "campos": {
+      "desfazer": {}
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/relacionamentos/seguros/pdf#destroy",
+    "origem": [
+      "app/controllers/api/v1/accounts/relacionamentos/seguros/pdf_controller.rb#destroy",
+      "app/controllers/api/v1/accounts/relacionamentos/carteira_controller.rb#corpo",
+      "app/controllers/api/v1/accounts/relacionamentos/carteira_controller.rb#achar_seguro"
+    ],
+    "sem_corpo": false
+  },
+  "DELETE relacionamentos/seguros/:id/pdf/conferencia": {
+    "campos": {
+      "versao": {}
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/relacionamentos/seguros/pdf_conferencias#destroy",
+    "origem": [
+      "app/controllers/api/v1/accounts/relacionamentos/seguros/pdf_conferencias_controller.rb#destroy",
+      "app/controllers/api/v1/accounts/relacionamentos/carteira_controller.rb#corpo",
+      "app/controllers/api/v1/accounts/relacionamentos/carteira_controller.rb#achar_seguro"
+    ],
+    "sem_corpo": false
+  },
   "DELETE saml_settings": {
     "completo": true,
     "controller": "api/v1/accounts/saml_settings#destroy",
@@ -1310,6 +1365,21 @@
       "app/controllers/api/v1/accounts/team_members_controller.rb#destroy",
       "app/controllers/api/v1/accounts/team_members_controller.rb#fetch_team",
       "app/controllers/api/v1/accounts/team_members_controller.rb#validate_member_id_params"
+    ],
+    "sem_corpo": false
+  },
+  "DELETE waha_calls/musica": {
+    "campos": {
+      "inbox_id": {
+        "tipo": "id",
+        "tipo_pela_leitura": "nome"
+      }
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/waha_calls#apagar_musica",
+    "origem": [
+      "enterprise/app/controllers/api/v1/accounts/waha_calls_controller.rb#apagar_musica",
+      "enterprise/app/controllers/api/v1/accounts/waha_calls_controller.rb#set_inbox"
     ],
     "sem_corpo": false
   },
@@ -3601,6 +3671,15 @@
       "app/controllers/api/v1/accounts/concerns/automation_funnel_guard.rb#check_funnel_rule"
     ],
     "sem_corpo": false
+  },
+  "PATCH autonomia/agents/:agent_id/acesso_da_seguradora": {
+    "completo": true,
+    "controller": "api/v1/accounts/autonomia/agents/acesso_da_seguradora#update",
+    "origem": [
+      "app/controllers/api/v1/accounts/autonomia/agents/acesso_da_seguradora_controller.rb#update",
+      "app/controllers/concerns/autonomia/dados_do_contratado.rb#buscar_contratado"
+    ],
+    "sem_corpo": true
   },
   "PATCH autonomia/agents/:agent_id/ajuda": {
     "campos": {
@@ -8784,6 +8863,35 @@
     ],
     "sem_corpo": false
   },
+  "PATCH relacionamentos/trazer/seguros/leituras/:leitura_id/itens/:id": {
+    "campos": {
+      "campos": {
+        "campos": {
+          "nome": {},
+          "seguradora": {},
+          "termina": {},
+          "tipo": {}
+        },
+        "tipo": "objeto"
+      },
+      "confirmar": {
+        "tipo": "lista"
+      },
+      "eApolice": {},
+      "fora": {},
+      "recusar": {
+        "tipo": "lista"
+      }
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/relacionamentos/trazer/seguros/itens#update",
+    "origem": [
+      "app/controllers/api/v1/accounts/relacionamentos/trazer/seguros/itens_controller.rb#update",
+      "app/controllers/api/v1/accounts/relacionamentos/carteira_controller.rb#corpo",
+      "app/controllers/api/v1/accounts/relacionamentos/trazer/seguros/base_controller.rb#achar_lote"
+    ],
+    "sem_corpo": false
+  },
   "PATCH relationships/:entity/:id/values": {
     "campos": {
       "field": {}
@@ -8989,6 +9097,49 @@
       "app/controllers/api/v1/accounts/team_members_controller.rb#members_to_be_added_ids",
       "app/controllers/api/v1/accounts/team_members_controller.rb#fetch_team",
       "app/controllers/api/v1/accounts/team_members_controller.rb#validate_member_id_params"
+    ],
+    "sem_corpo": false
+  },
+  "PATCH waha_calls/chave": {
+    "campos": {
+      "inbox_id": {
+        "tipo": "id",
+        "tipo_pela_leitura": "nome"
+      },
+      "ligada": {
+        "tipo": "booleano",
+        "tipo_pela_leitura": "uso"
+      },
+      "trocar": {
+        "tipo": "booleano",
+        "tipo_pela_leitura": "uso"
+      }
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/waha_calls#mudar_chave",
+    "origem": [
+      "enterprise/app/controllers/api/v1/accounts/concerns/chave_da_caixa.rb#mudar_chave",
+      "enterprise/app/controllers/api/v1/accounts/concerns/chave_da_caixa.rb#trocar_se",
+      "enterprise/app/controllers/api/v1/accounts/waha_calls_controller.rb#set_inbox"
+    ],
+    "sem_corpo": false
+  },
+  "PATCH waha_calls/limite": {
+    "campos": {
+      "inbox_id": {
+        "tipo": "id",
+        "tipo_pela_leitura": "nome"
+      },
+      "limite_por_dia": {
+        "tipo": "inteiro",
+        "tipo_pela_leitura": "uso"
+      }
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/waha_calls#mudar_limite",
+    "origem": [
+      "enterprise/app/controllers/api/v1/accounts/concerns/chave_da_caixa.rb#mudar_limite",
+      "enterprise/app/controllers/api/v1/accounts/waha_calls_controller.rb#set_inbox"
     ],
     "sem_corpo": false
   },
@@ -11562,6 +11713,19 @@
     ],
     "sem_corpo": false
   },
+  "POST autonomia/agents/:agent_id/acesso_da_seguradora": {
+    "completo": false,
+    "controller": "api/v1/accounts/autonomia/agents/acesso_da_seguradora#create",
+    "motivos": [
+      "permit com valor calculado que não deu para resolver"
+    ],
+    "origem": [
+      "app/controllers/api/v1/accounts/autonomia/agents/acesso_da_seguradora_controller.rb#create",
+      "app/controllers/api/v1/accounts/autonomia/agents/acesso_da_seguradora_controller.rb#credenciais",
+      "app/controllers/concerns/autonomia/dados_do_contratado.rb#buscar_contratado"
+    ],
+    "sem_corpo": false
+  },
   "POST autonomia/agents/:agent_id/base/atualizar": {
     "campos": {
       "versao": {
@@ -11668,6 +11832,36 @@
     "origem": [
       "app/controllers/api/v1/accounts/autonomia/agents/material_controller.rb#resolver",
       "app/controllers/api/v1/accounts/autonomia/agents/material_controller.rb#fetch_agent"
+    ],
+    "sem_corpo": false
+  },
+  "POST autonomia/agents/:agent_id/plano/aceitar": {
+    "campos": {
+      "versao": {
+        "tipo": "string",
+        "tipo_pela_leitura": "uso"
+      }
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/autonomia/agents/plano#aceitar",
+    "origem": [
+      "app/controllers/api/v1/accounts/autonomia/agents/plano_controller.rb#aceitar",
+      "app/controllers/api/v1/accounts/autonomia/agents/plano_controller.rb#buscar_agente_cobrado"
+    ],
+    "sem_corpo": false
+  },
+  "POST autonomia/agents/:agent_id/plano/parar": {
+    "campos": {
+      "versao": {
+        "tipo": "string",
+        "tipo_pela_leitura": "uso"
+      }
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/autonomia/agents/plano#parar",
+    "origem": [
+      "app/controllers/api/v1/accounts/autonomia/agents/plano_controller.rb#parar",
+      "app/controllers/api/v1/accounts/autonomia/agents/plano_controller.rb#buscar_agente_cobrado"
     ],
     "sem_corpo": false
   },
@@ -12508,6 +12702,26 @@
     ],
     "sem_corpo": false
   },
+  "POST autonomia/ferramentas_prontas/experimentar": {
+    "campos": {
+      "confirmou_preco": {},
+      "fonte": {
+        "obrigatorio": true,
+        "tipo": "string",
+        "tipo_pela_leitura": "uso"
+      },
+      "valor": {}
+    },
+    "completo": false,
+    "controller": "api/v1/accounts/autonomia/ferramentas_prontas#experimentar",
+    "motivos": [
+      "leitura crua sem tipo: confirmou_preco (repassada a VALORES_DE_CONFIRMACAO.include?), valor (repassada a Autonomia::FerramentasProntas::Experimente.new)"
+    ],
+    "origem": [
+      "app/controllers/api/v1/accounts/autonomia/ferramentas_prontas_controller.rb#experimentar"
+    ],
+    "sem_corpo": false
+  },
   "POST autonomia/ferramentas_prontas/incluir": {
     "campos": {
       "agent_id": {
@@ -12604,6 +12818,42 @@
     ],
     "sem_corpo": false
   },
+  "POST autonomia/insurance/oferta/comecar": {
+    "completo": true,
+    "controller": "api/v1/accounts/autonomia/insurance/oferta#comecar",
+    "origem": [
+      "app/controllers/api/v1/accounts/autonomia/insurance/oferta_controller.rb#comecar"
+    ],
+    "sem_corpo": true
+  },
+  "POST autonomia/insurance/plano/aceitar": {
+    "campos": {
+      "versao": {
+        "tipo": "string",
+        "tipo_pela_leitura": "uso"
+      }
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/autonomia/insurance/plano#aceitar",
+    "origem": [
+      "app/controllers/api/v1/accounts/autonomia/insurance/plano_controller.rb#aceitar"
+    ],
+    "sem_corpo": false
+  },
+  "POST autonomia/insurance/plano/parar": {
+    "campos": {
+      "versao": {
+        "tipo": "string",
+        "tipo_pela_leitura": "uso"
+      }
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/autonomia/insurance/plano#parar",
+    "origem": [
+      "app/controllers/api/v1/accounts/autonomia/insurance/plano_controller.rb#parar"
+    ],
+    "sem_corpo": false
+  },
   "POST autonomia/insurance/quote_agent": {
     "campos": {
       "about_broker": {},
@@ -12656,6 +12906,10 @@
       "same_number": {
         "tipo": "booleano",
         "tipo_pela_leitura": "uso"
+      },
+      "start_over": {
+        "tipo": "booleano",
+        "tipo_pela_leitura": "uso"
       }
     },
     "completo": true,
@@ -12663,6 +12917,7 @@
     "origem": [
       "app/controllers/api/v1/accounts/autonomia/invite_connections_controller.rb#reconnect",
       "app/controllers/api/v1/accounts/concerns/conector_da_caixa.rb#escolha_do_numero",
+      "app/controllers/api/v1/accounts/concerns/conector_da_caixa.rb#como_religar",
       "app/controllers/api/v1/accounts/concerns/conector_da_caixa.rb#desistiu_do_outro_numero?",
       "app/controllers/api/v1/accounts/autonomia/invite_connections_controller.rb#fetch_inbox"
     ],
@@ -12930,6 +13185,53 @@
     "modelo": "Autonomia::Prospecting::Lead",
     "origem": [
       "app/controllers/api/v1/accounts/autonomia/prospecting/lists_controller.rb#add_lead"
+    ],
+    "sem_corpo": false
+  },
+  "POST autonomia/prospecting/oferta/comecar": {
+    "campos": {
+      "dias_gratis": {
+        "tipo": "string",
+        "tipo_pela_leitura": "uso"
+      },
+      "preco_mensal_centavos": {
+        "tipo": "string",
+        "tipo_pela_leitura": "uso"
+      }
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/autonomia/prospecting/oferta#comecar",
+    "origem": [
+      "app/controllers/api/v1/accounts/autonomia/prospecting/oferta_controller.rb#comecar",
+      "app/controllers/api/v1/accounts/autonomia/prospecting/oferta_controller.rb#mudou?"
+    ],
+    "sem_corpo": false
+  },
+  "POST autonomia/prospecting/plano/aceitar": {
+    "campos": {
+      "versao": {
+        "tipo": "string",
+        "tipo_pela_leitura": "uso"
+      }
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/autonomia/prospecting/plano#aceitar",
+    "origem": [
+      "app/controllers/api/v1/accounts/autonomia/prospecting/plano_controller.rb#aceitar"
+    ],
+    "sem_corpo": false
+  },
+  "POST autonomia/prospecting/plano/parar": {
+    "campos": {
+      "versao": {
+        "tipo": "string",
+        "tipo_pela_leitura": "uso"
+      }
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/autonomia/prospecting/plano#parar",
+    "origem": [
+      "app/controllers/api/v1/accounts/autonomia/prospecting/plano_controller.rb#parar"
     ],
     "sem_corpo": false
   },
@@ -15392,6 +15694,51 @@
     ],
     "sem_corpo": false
   },
+  "POST conversations/:conversation_id/seguro_com_a_equipe": {
+    "campos": {
+      "acao": {
+        "tipo": "string",
+        "tipo_pela_leitura": "uso"
+      },
+      "anexoId": {},
+      "arquivo": {},
+      "campos": {
+        "campos": {},
+        "tipo": "objeto"
+      },
+      "cliente": {},
+      "documento": {},
+      "evento": {},
+      "visto": {}
+    },
+    "completo": false,
+    "controller": "api/v1/accounts/conversations/seguro_com_a_equipe#create",
+    "motivos": [
+      "permit com valor calculado que não deu para resolver",
+      "leitura crua sem tipo: anexoId, arquivo, cliente, documento, evento (repassada a EQUIPE::Resolver.new), visto"
+    ],
+    "origem": [
+      "app/controllers/api/v1/accounts/conversations/seguro_com_a_equipe_controller.rb#create",
+      "app/controllers/api/v1/accounts/conversations/seguro_com_a_equipe_controller.rb#dados",
+      "app/controllers/api/v1/accounts/conversations/base_controller.rb#conversation"
+    ],
+    "sem_corpo": false
+  },
+  "POST conversations/:conversation_id/seguro_com_a_equipe/clientes": {
+    "campos": {
+      "termo": {
+        "tipo": "string",
+        "tipo_pela_leitura": "uso"
+      }
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/conversations/seguro_com_a_equipe#clientes",
+    "origem": [
+      "app/controllers/api/v1/accounts/conversations/seguro_com_a_equipe_controller.rb#clientes",
+      "app/controllers/api/v1/accounts/conversations/base_controller.rb#conversation"
+    ],
+    "sem_corpo": false
+  },
   "POST conversations/:id/custom_attributes": {
     "campos": {
       "custom_attributes": {
@@ -16491,6 +16838,26 @@
     ],
     "sem_corpo": false
   },
+  "POST crm/cards/permanent_delete": {
+    "campos": {
+      "card_ids": {
+        "tipo": "lista",
+        "tipo_pela_leitura": "uso"
+      },
+      "confirmation": {
+        "tipo": "string",
+        "tipo_pela_leitura": "uso"
+      }
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/crm/cards/permanent_deletions#create",
+    "modelo": "Crm::Card",
+    "origem": [
+      "app/controllers/api/v1/accounts/crm/cards/permanent_deletions_controller.rb#create",
+      "app/controllers/api/v1/accounts/crm/cards/permanent_deletions_controller.rb#card_ids"
+    ],
+    "sem_corpo": false
+  },
   "POST crm/cards/restore": {
     "campos": {
       "force": {
@@ -16507,6 +16874,28 @@
     "modelo": "Crm::Card",
     "origem": [
       "app/controllers/api/v1/accounts/crm/cards/restores_controller.rb#create"
+    ],
+    "sem_corpo": false
+  },
+  "POST crm/contacts/:contact_id/permanent_delete": {
+    "campos": {
+      "cards": {
+        "tipo": "string",
+        "tipo_pela_leitura": "uso"
+      },
+      "confirmation": {
+        "tipo": "string",
+        "tipo_pela_leitura": "uso"
+      }
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/crm/contacts/permanent_deletions#create",
+    "modelo": "Crm::Card",
+    "origem": [
+      "app/controllers/api/v1/accounts/crm/contacts/permanent_deletions_controller.rb#create",
+      "app/controllers/api/v1/accounts/crm/contacts/permanent_deletions_controller.rb#modo",
+      "app/controllers/api/v1/accounts/crm/contacts/permanent_deletions_controller.rb#fetch_contact",
+      "app/controllers/api/v1/accounts/crm/contacts/permanent_deletions_controller.rb#ensure_deletable!"
     ],
     "sem_corpo": false
   },
@@ -17726,6 +18115,32 @@
       "app/controllers/api/v1/accounts/crm/pipelines_controller.rb#update_outcome_labels!",
       "app/controllers/api/v1/accounts/crm/pipelines_controller.rb#update_goal!",
       "app/controllers/api/v1/accounts/crm/pipelines_controller.rb#outcome_labels_param_valid?"
+    ],
+    "sem_corpo": false
+  },
+  "POST crm/pipelines/:id/permanent_delete": {
+    "campos": {
+      "cards": {
+        "tipo": "string",
+        "tipo_pela_leitura": "uso"
+      },
+      "confirmation": {
+        "tipo": "string",
+        "tipo_pela_leitura": "uso"
+      },
+      "target_stage_id": {
+        "tipo": "id",
+        "tipo_pela_leitura": "nome"
+      }
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/crm/pipelines/permanent_deletions#create",
+    "origem": [
+      "app/controllers/api/v1/accounts/crm/pipelines/permanent_deletions_controller.rb#create",
+      "app/controllers/api/v1/accounts/crm/pipelines/permanent_deletions_controller.rb#etapa_de_destino",
+      "app/controllers/api/v1/accounts/crm/pipelines/permanent_deletions_controller.rb#modo",
+      "app/controllers/api/v1/accounts/crm/pipelines/permanent_deletions_controller.rb#fetch_pipeline",
+      "app/controllers/api/v1/accounts/crm/pipelines/permanent_deletions_controller.rb#ensure_deletable!"
     ],
     "sem_corpo": false
   },
@@ -19988,6 +20403,15 @@
     ],
     "sem_corpo": false
   },
+  "POST inboxes/:inbox_id/conferencia_do_site": {
+    "completo": true,
+    "controller": "api/v1/accounts/inboxes/conferencia_do_site#create",
+    "origem": [
+      "app/controllers/api/v1/accounts/inboxes/conferencia_do_site_controller.rb#create",
+      "app/controllers/api/v1/accounts/inboxes/conferencia_do_site_controller.rb#fetch_inbox"
+    ],
+    "sem_corpo": true
+  },
   "POST inboxes/:inbox_id/csat_template": {
     "campos": {
       "button_text": {},
@@ -21475,6 +21899,20 @@
     ],
     "sem_corpo": false
   },
+  "POST relacionamentos/apagar": {
+    "campos": {
+      "pessoa_ids": {
+        "tipo": "lista"
+      }
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/relacionamentos/apagar#create",
+    "modelo": "Contact",
+    "origem": [
+      "app/controllers/api/v1/accounts/relacionamentos/apagar_controller.rb#create"
+    ],
+    "sem_corpo": false
+  },
   "POST relacionamentos/cards": {
     "campos": {
       "etapa_id": {},
@@ -21524,6 +21962,65 @@
     "origem": [
       "app/controllers/api/v1/accounts/relacionamentos/etiqueta_controller.rb#tirar",
       "app/controllers/api/v1/accounts/relacionamentos/etiqueta_controller.rb#responder"
+    ],
+    "sem_corpo": false
+  },
+  "POST relacionamentos/pessoas/:id/meus_seguros": {
+    "campos": {
+      "conversa": {},
+      "cpf": {}
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/relacionamentos/pessoas/meus_seguros#create",
+    "origem": [
+      "app/controllers/api/v1/accounts/relacionamentos/pessoas/meus_seguros_controller.rb#create",
+      "app/controllers/api/v1/accounts/relacionamentos/carteira_controller.rb#corpo",
+      "app/controllers/api/v1/accounts/relacionamentos/pessoas/meus_seguros_controller.rb#achar_pessoa"
+    ],
+    "sem_corpo": false
+  },
+  "POST relacionamentos/pessoas/:id/seguros_de_fora": {
+    "campos": {
+      "campos": {
+        "campos": {
+          "bem": {},
+          "comeca": {},
+          "corretora": {},
+          "numero": {},
+          "seguradora": {},
+          "termina": {},
+          "tipo": {},
+          "valor": {}
+        },
+        "tipo": "objeto"
+      },
+      "confirmados": {
+        "tipo": "lista"
+      },
+      "eApolice": {},
+      "leituraId": {},
+      "querLembrete": {}
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/relacionamentos/pessoas/seguros_de_fora#create",
+    "origem": [
+      "app/controllers/api/v1/accounts/relacionamentos/pessoas/seguros_de_fora_controller.rb#create",
+      "app/controllers/api/v1/accounts/relacionamentos/carteira_controller.rb#corpo",
+      "app/controllers/api/v1/accounts/relacionamentos/pessoas/seguros_de_fora_controller.rb#achar_pessoa"
+    ],
+    "sem_corpo": false
+  },
+  "POST relacionamentos/pessoas/:id/seguros_de_fora/leitura": {
+    "campos": {
+      "anexoId": {},
+      "arquivo": {}
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/relacionamentos/pessoas/seguros_de_fora#ler",
+    "origem": [
+      "app/controllers/api/v1/accounts/relacionamentos/pessoas/seguros_de_fora_controller.rb#ler",
+      "app/controllers/api/v1/accounts/relacionamentos/carteira_controller.rb#corpo",
+      "app/controllers/api/v1/accounts/relacionamentos/pessoas/seguros_de_fora_controller.rb#achar_pessoa"
     ],
     "sem_corpo": false
   },
@@ -21667,6 +22164,17 @@
     ],
     "sem_corpo": true
   },
+  "POST relacionamentos/seguros/:id/enviar_proposta": {
+    "completo": true,
+    "controller": "api/v1/accounts/relacionamentos/seguros/propostas#create",
+    "modelo": "Carteira::RenovacaoConfig",
+    "origem": [
+      "app/controllers/api/v1/accounts/relacionamentos/seguros/propostas_controller.rb#create",
+      "app/controllers/api/v1/accounts/relacionamentos/carteira_controller.rb#corpo",
+      "app/controllers/api/v1/accounts/relacionamentos/carteira_controller.rb#achar_seguro"
+    ],
+    "sem_corpo": true
+  },
   "POST relacionamentos/seguros/:id/nao_renovou": {
     "campos": {
       "motivo": {},
@@ -21676,6 +22184,72 @@
     "controller": "api/v1/accounts/relacionamentos/seguros/desfechos#nao_renovou",
     "origem": [
       "app/controllers/api/v1/accounts/relacionamentos/seguros/desfechos_controller.rb#nao_renovou",
+      "app/controllers/api/v1/accounts/relacionamentos/carteira_controller.rb#corpo",
+      "app/controllers/api/v1/accounts/relacionamentos/carteira_controller.rb#achar_seguro"
+    ],
+    "sem_corpo": false
+  },
+  "POST relacionamentos/seguros/:id/palavras/enviar": {
+    "completo": true,
+    "controller": "api/v1/accounts/relacionamentos/seguros/palavras#enviar",
+    "origem": [
+      "app/controllers/api/v1/accounts/relacionamentos/seguros/palavras_controller.rb#enviar",
+      "app/controllers/api/v1/accounts/relacionamentos/carteira_controller.rb#corpo",
+      "app/controllers/api/v1/accounts/relacionamentos/carteira_controller.rb#achar_seguro"
+    ],
+    "sem_corpo": true
+  },
+  "POST relacionamentos/seguros/:id/palavras/escrever": {
+    "completo": true,
+    "controller": "api/v1/accounts/relacionamentos/seguros/palavras#escrever",
+    "origem": [
+      "app/controllers/api/v1/accounts/relacionamentos/seguros/palavras_controller.rb#escrever",
+      "app/controllers/api/v1/accounts/relacionamentos/carteira_controller.rb#corpo",
+      "app/controllers/api/v1/accounts/relacionamentos/carteira_controller.rb#achar_seguro"
+    ],
+    "sem_corpo": true
+  },
+  "POST relacionamentos/seguros/:id/pdf": {
+    "campos": {
+      "arquivo": {},
+      "eApolice": {},
+      "leituraId": {},
+      "usar": {
+        "tipo": "lista"
+      }
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/relacionamentos/seguros/pdf#create",
+    "origem": [
+      "app/controllers/api/v1/accounts/relacionamentos/seguros/pdf_controller.rb#create",
+      "app/controllers/api/v1/accounts/relacionamentos/carteira_controller.rb#corpo",
+      "app/controllers/api/v1/accounts/relacionamentos/carteira_controller.rb#achar_seguro"
+    ],
+    "sem_corpo": false
+  },
+  "POST relacionamentos/seguros/:id/pdf/conferencia": {
+    "campos": {
+      "usar": {},
+      "versao": {}
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/relacionamentos/seguros/pdf_conferencias#create",
+    "modelo": "Carteira::Apolice",
+    "origem": [
+      "app/controllers/api/v1/accounts/relacionamentos/seguros/pdf_conferencias_controller.rb#create",
+      "app/controllers/api/v1/accounts/relacionamentos/carteira_controller.rb#corpo",
+      "app/controllers/api/v1/accounts/relacionamentos/carteira_controller.rb#achar_seguro"
+    ],
+    "sem_corpo": false
+  },
+  "POST relacionamentos/seguros/:id/pdf/leitura": {
+    "campos": {
+      "arquivo": {}
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/relacionamentos/seguros/pdf_leituras#create",
+    "origem": [
+      "app/controllers/api/v1/accounts/relacionamentos/seguros/pdf_leituras_controller.rb#create",
       "app/controllers/api/v1/accounts/relacionamentos/carteira_controller.rb#corpo",
       "app/controllers/api/v1/accounts/relacionamentos/carteira_controller.rb#achar_seguro"
     ],
@@ -21751,6 +22325,74 @@
       "app/controllers/api/v1/accounts/relacionamentos/trazer/listas_controller.rb#lista"
     ],
     "sem_corpo": true
+  },
+  "POST relacionamentos/trazer/seguros/busca": {
+    "completo": true,
+    "controller": "api/v1/accounts/relacionamentos/trazer/seguros/buscas#create",
+    "origem": [
+      "app/controllers/api/v1/accounts/relacionamentos/trazer/seguros/buscas_controller.rb#create",
+      "app/controllers/api/v1/accounts/relacionamentos/carteira_controller.rb#corpo"
+    ],
+    "sem_corpo": true
+  },
+  "POST relacionamentos/trazer/seguros/leituras": {
+    "campos": {
+      "arquivos": {
+        "tipo": "lista"
+      }
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/relacionamentos/trazer/seguros/leituras#create",
+    "origem": [
+      "app/controllers/api/v1/accounts/relacionamentos/trazer/seguros/leituras_controller.rb#create",
+      "app/controllers/api/v1/accounts/relacionamentos/carteira_controller.rb#corpo"
+    ],
+    "sem_corpo": false
+  },
+  "POST relacionamentos/trazer/seguros/leituras/:id/de_novo": {
+    "campos": {
+      "leitura_id": {
+        "tipo": "id",
+        "tipo_pela_leitura": "nome"
+      }
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/relacionamentos/trazer/seguros/leituras#de_novo",
+    "origem": [
+      "app/controllers/api/v1/accounts/relacionamentos/trazer/seguros/leituras_controller.rb#de_novo",
+      "app/controllers/api/v1/accounts/relacionamentos/trazer/seguros/base_controller.rb#achar_lote"
+    ],
+    "sem_corpo": false
+  },
+  "POST relacionamentos/trazer/seguros/leituras/:id/desfazer": {
+    "campos": {
+      "leitura_id": {
+        "tipo": "id",
+        "tipo_pela_leitura": "nome"
+      }
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/relacionamentos/trazer/seguros/leituras#desfazer",
+    "origem": [
+      "app/controllers/api/v1/accounts/relacionamentos/trazer/seguros/leituras_controller.rb#desfazer",
+      "app/controllers/api/v1/accounts/relacionamentos/trazer/seguros/base_controller.rb#achar_lote"
+    ],
+    "sem_corpo": false
+  },
+  "POST relacionamentos/trazer/seguros/leituras/:id/trazer": {
+    "campos": {
+      "leitura_id": {
+        "tipo": "id",
+        "tipo_pela_leitura": "nome"
+      }
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/relacionamentos/trazer/seguros/leituras#trazer",
+    "origem": [
+      "app/controllers/api/v1/accounts/relacionamentos/trazer/seguros/leituras_controller.rb#trazer",
+      "app/controllers/api/v1/accounts/relacionamentos/trazer/seguros/base_controller.rb#achar_lote"
+    ],
+    "sem_corpo": false
   },
   "POST saml_settings": {
     "campos": {
@@ -22407,6 +23049,42 @@
     ],
     "sem_corpo": false
   },
+  "POST waha_calls/:id/agente": {
+    "completo": true,
+    "controller": "api/v1/accounts/waha_calls#agente",
+    "origem": [
+      "enterprise/app/controllers/api/v1/accounts/waha_calls_controller.rb#agente",
+      "enterprise/app/controllers/api/v1/accounts/waha_calls_controller.rb#set_call"
+    ],
+    "sem_corpo": true
+  },
+  "POST waha_calls/:id/avisar_admin": {
+    "completo": true,
+    "controller": "api/v1/accounts/waha_calls#avisar_admin",
+    "origem": [
+      "enterprise/app/controllers/api/v1/accounts/waha_calls_controller.rb#avisar_admin",
+      "enterprise/app/controllers/api/v1/accounts/waha_calls_controller.rb#set_call"
+    ],
+    "sem_corpo": true
+  },
+  "POST waha_calls/:id/reject": {
+    "completo": true,
+    "controller": "api/v1/accounts/waha_calls#reject",
+    "origem": [
+      "enterprise/app/controllers/api/v1/accounts/waha_calls_controller.rb#reject",
+      "enterprise/app/controllers/api/v1/accounts/waha_calls_controller.rb#set_call"
+    ],
+    "sem_corpo": true
+  },
+  "POST waha_calls/:id/resumir": {
+    "completo": true,
+    "controller": "api/v1/accounts/waha_calls#resumir",
+    "origem": [
+      "enterprise/app/controllers/api/v1/accounts/waha_calls_controller.rb#resumir",
+      "enterprise/app/controllers/api/v1/accounts/waha_calls_controller.rb#set_call"
+    ],
+    "sem_corpo": true
+  },
   "POST waha_calls/:id/segurar_agente": {
     "completo": true,
     "controller": "api/v1/accounts/waha_calls#segurar_agente",
@@ -22415,6 +23093,21 @@
       "enterprise/app/controllers/api/v1/accounts/waha_calls_controller.rb#set_call"
     ],
     "sem_corpo": true
+  },
+  "POST waha_calls/:id/terminate": {
+    "campos": {
+      "sem_resposta": {
+        "tipo": "booleano",
+        "tipo_pela_leitura": "uso"
+      }
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/waha_calls#terminate",
+    "origem": [
+      "enterprise/app/controllers/api/v1/accounts/waha_calls_controller.rb#terminate",
+      "enterprise/app/controllers/api/v1/accounts/waha_calls_controller.rb#set_call"
+    ],
+    "sem_corpo": false
   },
   "POST waha_inboxes": {
     "campos": {
@@ -22451,6 +23144,10 @@
       "same_number": {
         "tipo": "booleano",
         "tipo_pela_leitura": "uso"
+      },
+      "start_over": {
+        "tipo": "booleano",
+        "tipo_pela_leitura": "uso"
       }
     },
     "completo": true,
@@ -22458,6 +23155,7 @@
     "origem": [
       "app/controllers/api/v1/accounts/waha_inboxes_controller.rb#reconnect",
       "app/controllers/api/v1/accounts/concerns/conector_da_caixa.rb#escolha_do_numero",
+      "app/controllers/api/v1/accounts/concerns/conector_da_caixa.rb#como_religar",
       "app/controllers/api/v1/accounts/concerns/conector_da_caixa.rb#desistiu_do_outro_numero?",
       "app/controllers/api/v1/accounts/waha_inboxes_controller.rb#fetch_inbox"
     ],
@@ -22807,6 +23505,29 @@
       "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb#fetch_inbox"
     ],
     "sem_corpo": true
+  },
+  "POST whatsapp_template_consent": {
+    "campos": {
+      "marcas": {
+        "tipo": "lista",
+        "tipo_pela_leitura": "uso"
+      },
+      "operacao": {
+        "tipo": "string",
+        "tipo_pela_leitura": "uso"
+      },
+      "versao_aviso": {
+        "obrigatorio": "pelo_modelo",
+        "tipo": "string"
+      }
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/whatsapp_template_consents#create",
+    "modelo": "WhatsappTemplateConsent",
+    "origem": [
+      "app/controllers/api/v1/accounts/whatsapp_template_consents_controller.rb#create"
+    ],
+    "sem_corpo": false
   },
   "POST whatsapp_template_suggestions": {
     "campos": {
@@ -30299,6 +31020,47 @@
     "origem": [
       "app/controllers/api/v1/accounts/relacionamentos/trazer/linhas_controller.rb#update",
       "app/controllers/api/v1/accounts/relacionamentos/trazer/linhas_controller.rb#mudanca"
+    ],
+    "sem_corpo": false
+  },
+  "PUT relacionamentos/trazer/seguros/busca_diaria": {
+    "campos": {
+      "ligado": {}
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/relacionamentos/trazer/seguros/buscas#mudar_busca_diaria",
+    "origem": [
+      "app/controllers/api/v1/accounts/relacionamentos/trazer/seguros/buscas_controller.rb#mudar_busca_diaria",
+      "app/controllers/api/v1/accounts/relacionamentos/carteira_controller.rb#corpo"
+    ],
+    "sem_corpo": false
+  },
+  "PUT relacionamentos/trazer/seguros/leituras/:leitura_id/itens/:id": {
+    "campos": {
+      "campos": {
+        "campos": {
+          "nome": {},
+          "seguradora": {},
+          "termina": {},
+          "tipo": {}
+        },
+        "tipo": "objeto"
+      },
+      "confirmar": {
+        "tipo": "lista"
+      },
+      "eApolice": {},
+      "fora": {},
+      "recusar": {
+        "tipo": "lista"
+      }
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/relacionamentos/trazer/seguros/itens#update",
+    "origem": [
+      "app/controllers/api/v1/accounts/relacionamentos/trazer/seguros/itens_controller.rb#update",
+      "app/controllers/api/v1/accounts/relacionamentos/carteira_controller.rb#corpo",
+      "app/controllers/api/v1/accounts/relacionamentos/trazer/seguros/base_controller.rb#achar_lote"
     ],
     "sem_corpo": false
   },

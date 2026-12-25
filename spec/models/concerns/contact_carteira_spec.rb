@@ -90,8 +90,8 @@ RSpec.describe ContactCarteira, type: :request do
     expect { marina.destroy! }.not_to raise_error
   end
 
-  it 'o Guia não guarda, tira, lê nem recebe o link do PDF, e não traz seguros por PDF: só na tela, com a frase nos dois idiomas' do
-    trava = Carteira::Pdf::SO_NA_TELA_DO_GUIA
+  it 'o app conectado não guarda, tira, lê nem recebe o link do PDF, e não traz seguros por PDF: só na tela, com a frase nos dois idiomas' do
+    trava = Carteira::Pdf::SO_NA_TELA_DOS_APPS
     rotas = Rails.application.routes.routes.map do |rota|
       "#{rota.verb} #{Autonomia::Guide::Rotas.recurso(rota.path.spec.to_s.sub('(.:format)', ''))}"
     end
@@ -106,8 +106,8 @@ RSpec.describe ContactCarteira, type: :request do
       'PUT relacionamentos/trazer/seguros/leituras/:leitura_id/itens/:id'
     )
     expect(rotas).to include(*trava.keys)
-    expect(Autonomia::Guide::Acoes::SO_NA_TELA).to include(trava)
-    expect(trava.keys.map { |acao| Autonomia::Guide::Acoes.fora_do_catalogo?(acao) }).to all(be(true))
+    expect(Mcp::Plataforma::Acoes.lista_so_na_tela).to include(trava)
+    expect(trava.keys.map { |acao| Mcp::Plataforma::Acoes.fora_do_catalogo?(acao) }).to all(be(true))
     expect(%i[en pt_BR].map { |idioma| I18n.exists?('autonomia.guide.only_on_screen.seguro_pdf', idioma) }).to eq([true, true])
   end
 end

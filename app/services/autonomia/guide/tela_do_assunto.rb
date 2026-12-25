@@ -1,11 +1,11 @@
 # A tela em que a pessoa vê se uma ação do Guia foi feita, quando nem o banco responde (#4083). Sai do começo da rota da
-# ação: o trecho mais longo que estiver na lista vence (`crm/meetings` antes de `crm`). Toda ação que pode esperar o toque
-# da pessoa (classes `confirma` e `depende` de `ClassesDasAcoes`) tem a sua: sem tela, o cartão mandaria olhar sem dizer onde.
+# ação: o trecho mais longo que estiver na lista vence (`crm/meetings` antes de `crm`). Toda ação que não volta ou que depende do
+# pedido (classes `confirma` e `depende` de `ClassesDasAcoes`) tem a sua: sem tela, o cartão mandaria olhar sem dizer onde.
 module Autonomia::Guide::TelaDoAssunto
   TELAS = {
     'first_steps' => %w[primeiros_passos],
     'home' => %w[conversations conversa_canal bulk_actions autonomia/tarefas],
-    'calls_dashboard_index' => %w[whatsapp_calls],
+    'calls_dashboard_index' => %w[whatsapp_calls waha_calls],
     'contacts_dashboard_index' => %w[contacts crm/contacts actions],
     'contacts_imports_list' => %w[contact_imports],
     'contacts_campaign_imports' => %w[campaign_imports],
@@ -16,6 +16,7 @@ module Autonomia::Guide::TelaDoAssunto
                                 whatsapp_hybrid_connections autonomia/inboxes autonomia/invite_connection],
     'campaigns_journey_index' => %w[campaigns campaign_journey whatsapp_api_campaigns email_campaigns],
     'campaigns_meta_ads_index' => %w[crm/meta_ads_connection crm/meta_ads_lead_forms crm/google_conversion_feed],
+    'modelos_whatsapp_autorizacao' => %w[whatsapp_template_consent],
     'campaigns_tracked_links_index' => %w[ctwa_tracked_links],
     'seus_posts_index' => %w[seus_posts avisos_da_venda],
     'crm_kanban_index' => %w[crm],

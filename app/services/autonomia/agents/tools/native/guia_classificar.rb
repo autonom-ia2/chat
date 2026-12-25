@@ -29,11 +29,9 @@ class Autonomia::Agents::Tools::Native::GuiaClassificar < Autonomia::Agents::Too
     end
 
     def description
-      'Classifica muitos itens de uma vez (até 50) numa pergunta de múltipla escolha, rápido e barato, pelo ' \
-        'Jev. Use para "desses contatos, quais…" e para testar a pergunta de um Decisor antes de salvá-lo. ' \
-        'Cada item é um texto ou um registro que você JÁ LEU neste turno com ler_da_conta (conversa, contato, ' \
-        'card). Devolve a escolha e a certeza de cada item: é estimativa. Não muda nada na conta; agir em ' \
-        'cima do resultado continua com executar_acao ou propor_acao.'
+      'Classifica até 50 itens de uma vez numa pergunta de múltipla escolha, rápido e barato, pelo Jev. Cada item é um texto ' \
+        'ou um registro lido nesta pergunta. Devolve a escolha e a certeza de 0 a 1 de cada um, que é estimativa. Também testa a ' \
+        'pergunta de um Decisor antes de salvá-lo. Não muda nada na conta.'
     end
 
     def params

@@ -35,9 +35,10 @@ module Autonomia::Guide::Diario
   # Jobs que apagam ou alteram dado DEPOIS da requisição, fora do caderno. Se um
   # passo deixou um deles na fila, parte do que ele fez não volta com o desfazer.
   # As ações conhecidas por isso já pedem confirmação (`Acoes::SEM_DESFAZER`);
-  # esta é a rede para o caso que ninguém previu.
+  # esta é a rede para o caso que ninguém previu. O que tira a etiqueta apagada de quem a usava não entra: ela volta com
+  # todos (`EtiquetaApagada`).
   JOBS_QUE_APAGAM = %w[
-    ActiveRecord::DestroyAssociationAsyncJob DeleteObjectJob Labels::RemoveAssociationsJob
+    ActiveRecord::DestroyAssociationAsyncJob DeleteObjectJob
     Companies::DeleteJob MacrosExecutionJob BulkActionsJob
   ].freeze
   EVENTOS_DE_JOB = %w[enqueue.active_job enqueue_at.active_job].freeze
@@ -118,7 +119,10 @@ module Autonomia::Guide::Diario
   # mudanças: o item de uma tarefa longa fica `feito` junto com o que dá para desfazer dele, nunca
   # um sem o outro. O bloco em si fica fora de transação, de propósito: o que a plataforma enfileira
   # ao confirmar (`after_commit`) tem de acontecer aqui dentro, onde o caderno ouve.
-  def gravando(execucao, passo, ao_persistir: nil)
+  #
+  # `com_volta: false` (#4085): a ação sai da plataforma ou termina num job (`Acoes::SEM_DESFAZER`). O que ela mudou não é
+  # guardado: desfazer só a parte daqui apagaria a mensagem que o cliente já recebeu.
+  def gravando(execucao, passo, ao_persistir: nil, com_volta: true)
     raise ArgumentError, 'o caderno do Guia já está aberto nesta thread' if ativo?
 
     atual = Sessao.new(ao_criar: ->(criado) { ::Autonomia::Guide::RegistroDoPasso.nasceu(execucao, passo, criado) })
@@ -128,7 +132,7 @@ module Autonomia::Guide::Diario
     resultado = yield
     Thread.current[CHAVE] = nil
     ActiveRecord::Base.transaction do
-      persistir(execucao, passo, atual)
+      persistir(execucao, passo, atual) if com_volta
       ao_persistir&.call(resultado)
     end
     resultado
@@ -234,7 +238,7 @@ module Autonomia::Guide::Diario
   def antes_de_apagar(objeto)
     return unless registravel?(objeto)
 
-    sessao.guardar_antes(objeto, linha(objeto, trava: TRAVA_DE_APAGAR))
+    sessao.guardar_antes(objeto, linha(objeto, trava: TRAVA_DE_APAGAR).merge(::Autonomia::Guide::EtiquetaApagada.em_uso(objeto)))
     Pendurados.new(objeto, sessao).anotar
   end
 

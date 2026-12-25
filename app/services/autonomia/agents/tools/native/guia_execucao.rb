@@ -7,9 +7,9 @@
 # caixa — e virou um tutorial de seis itens.
 #
 # Agora ele executa, passo a passo, e devolve o que a plataforma respondeu —
-# inclusive o id do que criou, para o passo seguinte usar. O que protege é o
-# desfazer: cada linha que muda fica anotada por 5 dias. O que não tem volta
-# (`Acoes::SEM_DESFAZER`) não passa por aqui: vai para `propor_acao`.
+# inclusive o id do que criou, para o passo seguinte usar. O pedido da pessoa já é
+# a autorização (Rodrigo, 25/12/2026, #4085), com ou sem volta: o que tem volta fica
+# anotado para desfazer por 5 dias, e do que não tem o modelo é avisado.
 class Autonomia::Agents::Tools::Native::GuiaExecucao < Autonomia::Agents::Tools::Native::Base
   # O que volta da plataforma para o modelo. Pequeno: ele precisa do id e dos
   # campos principais do que mudou, não do registro inteiro.
@@ -29,11 +29,10 @@ class Autonomia::Agents::Tools::Native::GuiaExecucao < Autonomia::Agents::Tools:
     end
 
     def description
-      'Faz uma mudança na conta AGORA (criar, alterar, apagar), com a permissão de quem pediu. Tudo o que ' \
-        'você fizer pode ser desfeito pela pessoa por 5 dias. Chame uma vez por passo, na ordem: o retorno ' \
-        'traz o que a plataforma respondeu, inclusive o id do que foi criado, para usar no passo seguinte. ' \
-        'Vale para qualquer pessoa da conta, até onde a permissão dela alcança: se a plataforma recusar por ' \
-        'permissão, diga isso e pare os passos que dependiam deste.'
+      'Faz agora o que a pessoa pediu na conta (criar, alterar, apagar, mandar mensagem, disparar campanha), com a permissão ' \
+        'dela. O pedido dela já basta, inclusive para o que não tem volta. Quase tudo ela desfaz com um toque por 5 dias. ' \
+        'Alcança tudo o que a tela faz, inclusive vigiar a conta e avisar a pessoa ("me avisa se…" é POST autonomia/vigias). ' \
+        'Devolve o que a plataforma respondeu, com o id quando há, e avisa se um campo pode ter sido descartado.'
     end
 
     def params
@@ -42,13 +41,12 @@ class Autonomia::Agents::Tools::Native::GuiaExecucao < Autonomia::Agents::Tools:
           'description' => 'A ação, em linguagem de rota: "POST crm/pipelines", "PATCH inboxes/:id", ' \
                            '"DELETE labels/:id".' },
         { 'name' => 'descricao', 'type' => 'string',
-          'description' => 'UMA frase curta, no idioma da pessoa, dizendo o que este passo fez — é o que ela ' \
-                           'lê na lista do que você fez. Nunca suavize: apagar se diz apagar.' },
+          'description' => 'O que este passo fez, numa frase curta no idioma da pessoa: ela lê isso ao lado do ' \
+                           'Desfazer. Apagar se diz apagar.' },
         { 'name' => 'caminho_json', 'type' => 'string', 'required' => false,
           'description' => 'Preenche os ":id" da rota, como objeto JSON: {"id":"12"}.' },
         { 'name' => 'corpo_json', 'type' => 'string', 'required' => false,
-          'description' => 'Os campos a gravar, como objeto JSON, montados pelo que formato_da_acao ' \
-                           'devolveu para esta ação: só os campos e valores que estão lá.' }
+          'description' => 'Os campos a gravar, como objeto JSON, no formato que formato_da_acao devolve.' }
       ]
     end
   end
@@ -58,42 +56,52 @@ class Autonomia::Agents::Tools::Native::GuiaExecucao < Autonomia::Agents::Tools:
 
     acao = @params['acao'].to_s
     dados = { caminho: objeto('caminho_json'), corpo: objeto('corpo_json'), descricao: @params['descricao'].to_s }
+    # #4253 — o que a mão da pessoa termina (ler o QR Code do WhatsApp) vira o cartão na conversa.
+    na_conversa = ::Autonomia::Guide::NaConversa.no_lugar_de(acao, dados[:caminho], @operador)
+    return na_conversa if na_conversa
+
     nao_lidos = @operador.nao_lidos(dados[:caminho], dados[:corpo], rota: acao)
-    @operador.tentativas.tentar(self.class.slug, acao, dados[:caminho], dados[:corpo], nao_lidos) { fazer(acao, dados, nao_lidos) }
-  end
-
-  private
-
-  def fazer(acao, dados, nao_lidos)
-    return sem_volta(acao) unless @operador.acoes.desfazivel?(acao, dados)
     return sem_leitura(nao_lidos) if nao_lidos.any?
 
-    feito(@operador.executar(acao, dados))
+    fazer(acao, ::Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido.new(@operador.account, acao, @operador.account_user).completar(dados))
   rescue ::Autonomia::Guide::Acoes::CorpoForaDoFormato, ::Autonomia::Guide::AndamentoAnterior::NaoRepetir => e
     e.message
   rescue ::Autonomia::Guide::Acoes::Recusada => e
     "#{e.message}#{vizinhas}"
   end
 
+  private
+
+  def fazer(acao, dados)
+    falta = @operador.acoes.o_que_falta(acao, dados)
+    # Sem ninguém para receber hoje, vale o que a pessoa pediu.
+    return falta_algo(falta) if falta && falta[:mesmo_assim].nil?
+
+    feito(acao, @operador.executar(acao, dados))
+  end
+
+  # A campanha sem número, público ou mensagem: só a pessoa sabe o que falta.
+  def falta_algo(falta)
+    opcoes = " As opções: #{falta[:opcoes].pluck(:rotulo).join('; ')}." if falta[:opcoes]
+    "Não executei: #{falta[:falta]}#{opcoes} Se a pessoa ainda não disse, pergunte em uma frase curta; depois faça."
+  end
+
   # O retorno da plataforma conta como leitura: o id do que acabou de ser
   # criado pode ser usado no passo seguinte sem ler a conta de novo. A recusa
   # leva o que o formato sabe do campo recusado, e o sucesso avisa do campo que
   # a plataforma pode ter descartado calada (#900).
-  def feito(resultado)
+  def feito(acao, resultado)
     return ["Não foi feito: #{resultado.mensagem}", resultado.dica].compact.join(' ') unless resultado.ok
 
-    @operador.tentativas.mudou
     corpo = ::Autonomia::Guide::Resumo.new(corpo: resultado.corpo.to_s, teto: TETO).texto
     @operador.lido(corpo) if corpo.start_with?('[', '{')
-    ["Feito. A plataforma respondeu: #{corpo}", (" Atenção: #{resultado.aviso}" if resultado.aviso)].join
-  end
-
-  def sem_volta(acao)
-    "Não executei: \"#{acao}\" não tem desfazer (sai da plataforma, troca credencial ou deixa ligada uma " \
-      'automação que age sozinha). Use propor_acao, para a pessoa confirmar na tela antes.'
+    ["Feito. A plataforma respondeu: #{corpo}", (" Atenção: #{resultado.aviso}" if resultado.aviso),
+     (' Isto não tem desfazer: não diga que dá para desfazer.' unless @operador.acoes.desfazivel?(acao))].join
   end
 
   def vizinhas
+    return '' if ::Autonomia::Guide::Acoes.so_na_tela?(@params['acao'])
+
     existentes = ::Autonomia::Guide::Rotas.vizinhas(@operador.acoes.catalogo, @params['acao'])
     return '' if existentes.blank?
 

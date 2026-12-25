@@ -6,10 +6,10 @@
 #
 # A trava impede que dois cliques ao mesmo tempo passem.
 class Autonomia::Guide::AcaoConfirmada
-  # `tela`: onde a pessoa vê se foi feito, quando nem o dado responde, ou o que já foi, quando o cartão novo foi apagado.
+  # `tela`: onde a pessoa vê se foi feito, quando nem o dado responde.
   # `descricao`: o que o cartão passa a mostrar, quando a hora marcada passou.
-  # `conversa_id`: onde está o cartão que vale, quando a ação voltou corrigida.
-  Desfecho = Struct.new(:estado, :mensagem, :tela, :na_hora, :descricao, :conversa_id, keyword_init: true)
+  # `execucao`: o que foi feito, com o Desfazer, para ficar no lugar do cartão (`PassoDoSim`).
+  Desfecho = Struct.new(:estado, :mensagem, :tela, :na_hora, :descricao, :execucao, keyword_init: true)
 
   # O que só a tela lê; no turno ficam `comecou`, `feita` e `falhou`.
   EXECUTANDO = 'executando'.freeze
@@ -17,8 +17,6 @@ class Autonomia::Guide::AcaoConfirmada
   SEM_CERTEZA = 'sem_certeza'.freeze
   # A pessoa tocou depois da hora que o cartão mostrou (#4085): nada foi feito, e ele pergunta de novo.
   HORA_PASSOU = 'hora_passou'.freeze
-  # A ação voltou corrigida em outro cartão (`TrocaNaFila`) antes deste toque: nada foi feito, e a tela leva a ele.
-  CORRIGIDA = 'corrigida'.freeze
 
   RECUSADAS = [::Autonomia::Guide::Turno::ACAO_FALHOU, ::Autonomia::Guide::Turno::ACAO_CANCELADA].freeze
 
@@ -43,8 +41,6 @@ class Autonomia::Guide::AcaoConfirmada
     return sem_turno if turno.nil?
 
     desfecho = feita? ? guardado : com_a_trava { na_trava }
-    return perform if mudou_de_turno?
-
     desfecho.descricao = turno.acao['descricao'] if hora.passou?
     desfecho
   end
@@ -56,8 +52,7 @@ class Autonomia::Guide::AcaoConfirmada
 
     @acao = turno.acao['nome']
     @dados = turno.acao['dados'].to_h.deep_symbolize_keys
-    desfecho = feita? ? guardado : com_a_trava { turno.with_lock { guardar_o_nao } }
-    mudou_de_turno? ? recusar : desfecho
+    feita? ? guardado : com_a_trava { turno.with_lock { guardar_o_nao } }
   end
 
   private
@@ -84,16 +79,7 @@ class Autonomia::Guide::AcaoConfirmada
   def turno
     return if @pedido_id.nil?
 
-    @turno ||= ::Autonomia::Guide::Turno.de(@account, @user).find_by(pedido_id: @pedido_id)&.onde_esta_a_acao
-  end
-
-  # A que esperava na fila passou para outro turno enquanto este toque pedia a trava: vale o de lá, com a trava dele.
-  def mudou_de_turno?
-    atual = turno.onde_esta_a_acao
-    return false if atual == turno
-
-    @turno = atual
-    true
+    @turno ||= ::Autonomia::Guide::Turno.de(@account, @user).find_by(pedido_id: @pedido_id)
   end
 
   # Sem o turno não há onde saber se já foi feito: só o toque da pessoa executa, a repetição da tela não.
@@ -104,18 +90,13 @@ class Autonomia::Guide::AcaoConfirmada
     return guardado if feita?
     return conferir if comecou?
 
-    # A proposta corrigida trava o mesmo turno (`TrocaNaFila`): ou este toque começa antes dela, ou não começa.
-    parou = turno.with_lock { o_que_impede || comecar }
-    return parou if parou
-
-    turno.contar_aos_antigos
-    executar
+    # O pedido feito por escrito fecha o mesmo turno (`CartoesAbertos`): ou este toque começa antes, ou não começa.
+    turno.with_lock { o_que_impede || comecar } || executar
   end
 
   # -> o desfecho de quem não vai executar; nil quando a ação pode começar.
   def o_que_impede
-    return corrigida if turno.corrigida?
-    return guardado if turno.trocada?
+    return Desfecho.new(estado: ::Autonomia::Guide::Turno::ACAO_CANCELADA) if turno.respondida?
     # A recusa já foi dada e só a resposta se perdeu, ou a pessoa disse "Não" em outra aba antes de o "Sim" chegar aqui: a
     # repetição da tela não executa. Um toque novo da pessoa tenta de novo.
     return guardado if @repeticao && RECUSADAS.include?(turno.acao_estado)
@@ -138,33 +119,41 @@ class Autonomia::Guide::AcaoConfirmada
   def hora = ::Autonomia::Guide::CartaoDaCampanha::HoraMarcada.new(turno.acao)
 
   # Fica no turno, à espera do toque: a conversa reaberta já mostra a pergunta nova, mesmo depois de um "Não".
-  # Na que chegou parada, este toque já respondeu ao aviso (`TrocaNaFila::JA_FOI`): agora ela pergunta como as outras.
   def perguntar_a_hora
-    turno.update!(acao: hora.com_a_pergunta.except(::Autonomia::Guide::TrocaNaFila::JA_FOI), acao_estado: nil, acao_resultado: nil)
+    turno.update!(acao: hora.com_a_pergunta, acao_estado: nil, acao_resultado: nil)
     Desfecho.new(estado: HORA_PASSOU, mensagem: turno.acao.dig('descricao', 'conserto', 'falta'))
   end
 
   def executar
-    resultado = ::Autonomia::Guide::Acoes.new(account: @account, user: @user, account_user: @account_user).executar(@acao, @dados)
+    acoes = ::Autonomia::Guide::Acoes.new(account: @account, user: @user, account_user: @account_user)
+    resultado = passo.executar(acoes, @acao, @dados)
     registrar(resultado)
     return conferir if resultado.incerto
 
     return anotar(::Autonomia::Guide::Turno::ACAO_FALHOU, resultado.mensagem) unless resultado.ok
 
-    anotar(::Autonomia::Guide::Turno::ACAO_FEITA, a_caminho || resultado.mensagem)
+    anotar(::Autonomia::Guide::Turno::ACAO_FEITA, a_caminho || marcada(resultado.registro) || resultado.mensagem)
   rescue ::Autonomia::Guide::Acoes::Recusada => e
+    # Nada rodou: a lista do que o Guia fez não ganha uma linha vazia.
+    passo.esquecer
     anotar(::Autonomia::Guide::Turno::ACAO_FALHOU, e.message)
   end
 
   # Depois de "Mandar agora", quando a campanha começa a sair; nil se já saiu. Lido do turno: quem conclui pode ser outro processo.
   def a_caminho = (hora.feita(@account) if turno && hora.mandou_agora?)
 
+  # A campanha que ficou para depois: o resultado diz para quando, e o cartão passa a mostrar como ela está na conta.
+  def marcada(registro) = (::Autonomia::Guide::CartaoDaCampanha::NaConta.anotar(turno, registro)&.frase if turno)
+
+  def passo = @passo ||= ::Autonomia::Guide::PassoDoSim.new(account: @account, user: @user, turno: turno)
+
   def conferir
-    return anotar(::Autonomia::Guide::Turno::ACAO_FEITA, a_caminho || traduzir('done')) if turno && hora.gravada?(@account)
+    return dar_por_feita if ja_gravada?
 
     case conferencia.estado
-    when ::Autonomia::Guide::Turno::ACAO_FEITA then anotar(::Autonomia::Guide::Turno::ACAO_FEITA, traduzir('done'))
+    when ::Autonomia::Guide::Turno::ACAO_FEITA then dar_por_feita
     when NAO_FEITA
+      passo.esquecer
       # O turno volta a esperar o toque: os botões da proposta valem de novo.
       turno.update!(acao_estado: nil, acao_resultado: nil)
       Desfecho.new(estado: NAO_FEITA, mensagem: traduzir('not_done_yet'))
@@ -173,8 +162,16 @@ class Autonomia::Guide::AcaoConfirmada
     end
   end
 
-  def corrigida
-    Desfecho.new(estado: CORRIGIDA, mensagem: traduzir('corrigida'), conversa_id: turno.conversa_do_novo, tela: turno.campanha_que_ficou&.tela)
+  # A campanha de "Mandar agora" vale pelo que está na conta: apagada ou movida depois do toque, ela não é anunciada.
+  def ja_gravada?
+    return hora.gravada?(@account) if turno && hora.mandou_agora?
+
+    !conferencia.de_mensagem? && passo.feito?
+  end
+
+  def dar_por_feita
+    passo.dar_por_feito
+    anotar(::Autonomia::Guide::Turno::ACAO_FEITA, a_caminho || marcada(passo.registro) || traduzir('done'))
   end
 
   def sem_certeza = Desfecho.new(estado: SEM_CERTEZA, mensagem: traduzir('not_sure'), tela: conferencia.tela)
@@ -187,14 +184,14 @@ class Autonomia::Guide::AcaoConfirmada
 
   def anotar(estado, mensagem)
     turno&.update!(acao_estado: estado, acao_resultado: mensagem.to_s)
-    Desfecho.new(estado: estado, mensagem: mensagem, na_hora: true)
+    Desfecho.new(estado: estado, mensagem: mensagem, na_hora: true, execucao: turno&.feito_pelo_sim)
   end
 
   def feita? = turno.acao_estado == ::Autonomia::Guide::Turno::ACAO_FEITA
 
   def comecou? = turno.acao_estado == ::Autonomia::Guide::Turno::ACAO_COMECOU
 
-  def guardado = Desfecho.new(estado: turno.acao_estado, mensagem: turno.acao_resultado)
+  def guardado = Desfecho.new(estado: turno.acao_estado, mensagem: turno.acao_resultado, execucao: turno.feito_pelo_sim)
 
   # Quem pediu, o que mudou e quando — para uma ação feita pelo Guia nunca virar
   # mudança sem dono.

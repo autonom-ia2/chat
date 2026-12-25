@@ -2,7 +2,7 @@ require 'rails_helper'
 
 # #4083 — sem saber se a ação foi feita, o cartão leva a pessoa à tela onde ela vê.
 RSpec.describe Autonomia::Guide::TelaDoAssunto do
-  it 'toda ação que pode esperar o toque da pessoa tem uma tela' do
+  it 'toda ação que não volta ou que depende do pedido tem uma tela' do
     esperam = Autonomia::Guide::ClassesDasAcoes::POR_CLASSE.values_at('confirma', 'depende').flatten
     sem_tela = esperam.reject { |acao| described_class.de(acao) }
 

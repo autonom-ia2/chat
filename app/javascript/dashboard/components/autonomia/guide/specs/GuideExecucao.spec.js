@@ -13,7 +13,11 @@ vi.mock('dashboard/composables/store', () => ({
   useMapGetter: () => ref(18),
 }));
 vi.mock('dashboard/api/autonomiaGuide', () => ({
-  default: { desfazer: vi.fn() },
+  default: {
+    desfazer: vi.fn(),
+    cancelarCampanhaDoPasso: vi.fn(),
+    cancelarCampanha: vi.fn(),
+  },
 }));
 
 // #855 — o Guia age sem confirmação; o cartão é onde a pessoa vê o que mudou e
@@ -55,6 +59,76 @@ const montar = props =>
 describe('GuideExecucao', () => {
   beforeEach(() => vi.clearAllMocks());
 
+  // #4085 — ligada pelo cartão, a pessoa continua sabendo como parar.
+  it('repete o aviso do cartão só no que não tem volta', () => {
+    const aviso = 'Para parar, peça para desligar.';
+    const ligada = execucao({
+      passos: [{ frase: 'Liguei a automação.', ok: true, sem_volta: true }],
+      desfazivel: false,
+    });
+
+    expect(
+      montar({ execucao: ligada, aviso }).get('[data-test="aviso"]').text()
+    ).toBe(aviso);
+    expect(montar({ aviso }).find('[data-test="aviso"]').exists()).toBe(false);
+  });
+
+  it('diz o que o Desfazer não muda, antes e depois de desfazer', () => {
+    const passos = [
+      { frase: 'Criei a etiqueta VIP.', ok: true },
+      { frase: 'Mandei a mensagem para a Ana.', ok: true, sem_volta: true },
+      { frase: 'Mandei a mensagem para o Beto.', ok: false, sem_volta: true },
+    ];
+    const antes = montar({ execucao: execucao({ passos }) });
+    const situacoes = wrapper =>
+      wrapper.findAll('li').map(li => {
+        const situacao = li.find('[data-test="situacao"]');
+        return situacao.exists() ? situacao.text() : null;
+      });
+    const fica = 'AUTONOMIA_GUIDE.DONE.STAYS';
+    expect(situacoes(antes)).toEqual([null, fica, null]);
+    expect(antes.text()).toContain('AUTONOMIA_GUIDE.DONE.REST_UNTIL');
+
+    const depois = montar({
+      execucao: execucao({
+        passos,
+        desfazivel: false,
+        desfeita_em: '2026-10-03T10:00:00Z',
+        relatorio: { desfeitas: 1, conflitos: [] },
+      }),
+    });
+    expect(depois.find('[data-test="desfecho"]').text()).toBe(
+      'AUTONOMIA_GUIDE.DONE.UNDONE_PARTIAL'
+    );
+    expect(situacoes(depois)).toEqual([
+      'AUTONOMIA_GUIDE.DONE.STEP_UNDONE',
+      fica,
+      null,
+    ]);
+    // O que voltou deixa de parecer feito, na tela e no leitor de tela.
+    const feitos = wrapper =>
+      wrapper
+        .findAll('li')
+        .map(li => [
+          li.find('.i-lucide-check').exists(),
+          li.text().includes('AUTONOMIA_GUIDE.DONE.STEP_OK'),
+        ]);
+    const [sim, nao] = [
+      [true, true],
+      [false, false],
+    ];
+    expect(feitos(antes)).toEqual([sim, sim, nao]);
+    expect(feitos(depois)).toEqual([nao, sim, nao]);
+  });
+
+  it('sem nada para desfazer, não fala do Desfazer', () => {
+    const passos = [{ frase: 'Mandei.', ok: true, sem_volta: true }];
+    const wrapper = montar({
+      execucao: execucao({ passos, desfazivel: false }),
+    });
+    expect(wrapper.find('[data-test="situacao"]').exists()).toBe(false);
+  });
+
   it('lista cada passo, dizendo o que deu certo e o que não deu', () => {
     const texto = montar().text();
 
@@ -81,6 +155,248 @@ describe('GuideExecucao', () => {
     expect(AutonomiaGuideAPI.desfazer).toHaveBeenCalledWith(7);
     expect(wrapper.text()).toContain('AUTONOMIA_GUIDE.DONE.UNDONE');
     expect(wrapper.find('button').exists()).toBe(false);
+  });
+
+  it('o passo que ficou diz isso nele mesmo, sem a conta embaixo', () => {
+    const wrapper = montar({
+      execucao: execucao({
+        passos: [
+          { frase: 'Criei a etiqueta VIP.', ok: true },
+          { frase: 'Mudei o time.', ok: true, ficou: 'tudo' },
+          { frase: 'Mudei as caixas.', ok: true, ficou: 'parte' },
+          {
+            frase: 'Criei o time.',
+            ok: true,
+            ficou: 'tudo',
+            porque: 'Tem conversas.',
+          },
+        ],
+        desfazivel: false,
+        desfeita_em: '2026-10-02T18:05:00Z',
+        relatorio: {
+          desfeitas: 2,
+          conflitos: [
+            { motivo: 'changed_after', passo: 1 },
+            { motivo: 'changed_after', passo: 2 },
+            { motivo: 'has_children', passo: 3, texto: 'Tem conversas.' },
+          ],
+        },
+      }),
+    });
+
+    expect(
+      wrapper.findAll('[data-test="situacao"]').map(item => item.text())
+    ).toEqual([
+      'AUTONOMIA_GUIDE.DONE.STEP_UNDONE',
+      'AUTONOMIA_GUIDE.DONE.STEP_KEPT',
+      'AUTONOMIA_GUIDE.DONE.STEP_KEPT_PART',
+      'Tem conversas.',
+    ]);
+    expect(wrapper.find('.i-lucide-check').exists()).toBe(false);
+    expect(wrapper.text()).not.toContain('AUTONOMIA_GUIDE.DONE.CONFLICTS');
+    expect(wrapper.text().split('Tem conversas.')).toHaveLength(2);
+    // Quem usa leitor de tela ainda ouve o desfecho.
+    expect(wrapper.get('[data-test="desfecho"]').classes()).toContain(
+      'sr-only'
+    );
+  });
+
+  it('a automação pausada só tira o "Desfeito" do passo dela', () => {
+    const wrapper = montar({
+      execucao: execucao({
+        passos: [
+          { frase: 'Mudei a etiqueta.', ok: true },
+          { frase: 'Ajustei o bloco.', ok: true, pausou: true },
+          { frase: 'Mudei o time.', ok: true, ficou: 'tudo' },
+        ],
+        desfazivel: false,
+        desfeita_em: '2026-10-02T18:05:00Z',
+        relatorio: {
+          desfeitas: 2,
+          conflitos: [
+            { motivo: 'ficou_pausada', passo: 1, id: 42, texto: 'Desligada.' },
+            { motivo: 'changed_after', passo: 2 },
+          ],
+        },
+      }),
+    });
+
+    expect(
+      wrapper
+        .findAll('li')
+        .map(li => li.find('[data-test="situacao"]'))
+        .map(item => (item.exists() ? item.text() : null))
+    ).toEqual([
+      'AUTONOMIA_GUIDE.DONE.STEP_UNDONE',
+      null,
+      'AUTONOMIA_GUIDE.DONE.STEP_KEPT',
+    ]);
+    expect(wrapper.find('[data-test="pausada"]').exists()).toBe(true);
+  });
+
+  describe('campanha marcada', () => {
+    const marcada = (situacao, cancela, frase = 'Marcada.') => ({
+      id: 'pedido-1',
+      passos: [{ acao: 'POST campaigns', frase, ok: true }],
+      campanha: { situacao, cancela },
+    });
+    const botao = wrapper => wrapper.find('[data-cancelar-campanha]');
+
+    it('um toque cancela, e o cartão diz como ficou', async () => {
+      AutonomiaGuideAPI.cancelarCampanha.mockResolvedValue({
+        data: { execucao: marcada('apagada', false, 'Foi cancelada.') },
+      });
+      const wrapper = montar({ execucao: marcada('marcada', true) });
+
+      const cancelar = botao(wrapper);
+      cancelar.trigger('click');
+      cancelar.trigger('click');
+      await flushPromises();
+
+      expect(AutonomiaGuideAPI.cancelarCampanha.mock.calls).toEqual([
+        ['pedido-1'],
+      ]);
+      expect(wrapper.text()).toContain('Foi cancelada.');
+      expect(botao(wrapper).exists()).toBe(false);
+      expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+    });
+
+    // #4082 — pedidas direto, no meio de outras coisas do mesmo pedido.
+    it('duas no mesmo pedido: cada uma tem o seu botão, cancela só ela, e o Desfazer continua', async () => {
+      const passo = (nome, indice, situacao) => ({
+        acao: 'POST campaigns',
+        frase: `${nome} ${situacao}.`,
+        ok: true,
+        sem_volta: true,
+        campanha: {
+          passo: indice,
+          nome,
+          situacao,
+          cancela: situacao === 'marcada',
+        },
+      });
+      const pedido = natal =>
+        execucao({
+          passos: [
+            { acao: 'POST labels', frase: 'Criei a etiqueta.', ok: true },
+            passo('Natal', 1, natal),
+            passo('Ano novo', 2, 'marcada'),
+          ],
+        });
+      AutonomiaGuideAPI.cancelarCampanhaDoPasso.mockResolvedValue({
+        data: { execucao: pedido('apagada') },
+      });
+      const wrapper = montar({ execucao: pedido('marcada') });
+      const comBotao = () =>
+        wrapper
+          .findAll('li')
+          .filter(um => um.find('[data-cancelar-campanha]').exists())
+          .map(um => um.text());
+      expect(comBotao()).toEqual([
+        expect.stringContaining('Natal marcada.'),
+        expect.stringContaining('Ano novo marcada.'),
+      ]);
+
+      await botao(wrapper).trigger('click');
+      await flushPromises();
+
+      expect(AutonomiaGuideAPI.cancelarCampanhaDoPasso.mock.calls).toEqual([
+        [execucao().id, 1],
+      ]);
+      expect(wrapper.text()).toContain('Natal apagada.');
+      expect(comBotao()).toEqual([
+        expect.stringContaining('Ano novo marcada.'),
+      ]);
+      expect(wrapper.text()).toContain('AUTONOMIA_GUIDE.DONE.UNDO');
+      expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+    });
+
+    it('pedida direto, não deu para cancelar: o erro fica na campanha tocada', async () => {
+      const passo = (nome, indice) => ({
+        acao: 'POST campaigns',
+        frase: `${nome}.`,
+        ok: true,
+        campanha: { passo: indice, nome, situacao: 'marcada', cancela: true },
+      });
+      AutonomiaGuideAPI.cancelarCampanhaDoPasso.mockRejectedValue(
+        new Error('rede')
+      );
+      const wrapper = montar({
+        execucao: execucao({ passos: [passo('Natal', 0), passo('Ano', 1)] }),
+      });
+
+      await botao(wrapper).trigger('click');
+      await flushPromises();
+
+      expect(wrapper.findAll('[role="alert"]')).toHaveLength(1);
+      expect(wrapper.findAll('li')[0].find('[role="alert"]').text()).toBe(
+        'AUTONOMIA_GUIDE.DONE.CANCEL_CAMPAIGN_FAILED'
+      );
+      expect(
+        wrapper.get(`#${botao(wrapper).attributes('aria-describedby')}`).text()
+      ).toBe('Natal.');
+    });
+
+    it('não deu tempo: diz, e o botão sai', async () => {
+      AutonomiaGuideAPI.cancelarCampanha.mockResolvedValue({
+        data: { execucao: marcada('saindo', false, 'Já começou a sair.') },
+      });
+      const wrapper = montar({ execucao: marcada('marcada', true) });
+
+      await botao(wrapper).trigger('click');
+      await flushPromises();
+
+      expect(wrapper.get('[role="alert"]').text()).toBe(
+        'AUTONOMIA_GUIDE.DONE.CANCEL_CAMPAIGN_TOO_LATE'
+      );
+      expect(botao(wrapper).exists()).toBe(false);
+    });
+
+    it('pausada: cancela ali ou abre a tela dela', async () => {
+      const parada = marcada('pausada', true);
+      parada.campanha.tela = 'campaigns_email_index';
+      const wrapper = montar({ execucao: parada });
+
+      await wrapper.get('[data-ver-campanha]').trigger('click');
+
+      expect(push).toHaveBeenCalledWith({
+        name: 'campaigns_email_index',
+        params: { accountId: 18 },
+      });
+      expect(botao(wrapper).exists()).toBe(true);
+    });
+
+    it.each([
+      ['a rede caiu', () => Promise.reject(new Error('rede'))],
+      [
+        'a plataforma não cancelou',
+        () => Promise.resolve({ data: { execucao: marcada('marcada', true) } }),
+      ],
+    ])('%s: avisa, e o botão continua', async (_, resposta) => {
+      AutonomiaGuideAPI.cancelarCampanha.mockImplementation(resposta);
+      const wrapper = montar({ execucao: marcada('marcada', true) });
+
+      await botao(wrapper).trigger('click');
+      await flushPromises();
+
+      expect(wrapper.get('[role="alert"]').text()).toBe(
+        'AUTONOMIA_GUIDE.DONE.CANCEL_CAMPAIGN_FAILED'
+      );
+      expect(botao(wrapper).exists()).toBe(true);
+      expect(wrapper.text()).toContain('Marcada.');
+    });
+  });
+
+  it('enquanto desfaz, o segundo toque não repete, e o prazo sai', async () => {
+    AutonomiaGuideAPI.desfazer.mockReturnValue(new Promise(() => {}));
+    const wrapper = montar();
+    expect(wrapper.text()).toContain('7 de outubro');
+
+    await wrapper.find('button').trigger('click');
+    await wrapper.find('button').trigger('click');
+
+    expect(AutonomiaGuideAPI.desfazer).toHaveBeenCalledTimes(1);
+    expect(wrapper.text()).not.toContain('AUTONOMIA_GUIDE.DONE.UNTIL');
   });
 
   // Desfazer não apaga trabalho de outra pessoa — e a tela tem que dizer.

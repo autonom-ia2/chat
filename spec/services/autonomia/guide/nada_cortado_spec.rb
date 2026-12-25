@@ -17,32 +17,20 @@ RSpec.describe 'Guia: nada cortado no caminho até o modelo' do
                                      config: { 'system_key' => Autonomia::Guide::Seed::SYSTEM_KEY, 'with_knowledge' => false })
   end
   let(:pedidos) { [] }
+  let(:reply) { 'ok' }
   let(:rotas_novas) { Array.new(100) { |n| "recurso_novo_de_teste/#{n}/detalhes" } }
 
   before do
     cliente = instance_double(Crm::Ai::ResponsesClient)
     allow(cliente).to receive(:create_with_tool_executor) do |**corpo|
       pedidos << corpo
-      { text: { reply: 'ok', confidence: 1.0, should_handoff: false, handoff_reason: nil, used_snippet_ids: [],
+      { text: { reply: reply, confidence: 1.0, should_handoff: false, handoff_reason: nil, used_snippet_ids: [],
                 answered_from_knowledge: false }.to_json }
     end
     allow(Crm::Ai::ResponsesClient).to receive(:new).and_return(cliente)
     allow(Crm::Ai::CredentialResolver).to receive(:new)
       .and_return(instance_double(Crm::Ai::CredentialResolver, resolve: { api_key: 'chave-de-teste' }))
     allow(Autonomia::Guide::Seed).to receive(:ready_agent_for).and_return(guia)
-    sem_diagnostico
-  end
-
-  def sem_diagnostico
-    allow(Autonomia::Agents::Retriever).to receive(:new)
-      .and_return(instance_double(Autonomia::Agents::Retriever, retrieve: []))
-  end
-
-  def diagnostico_com(achados)
-    fluxo = instance_double(Autonomia::Agents::KnowledgeEntry, content: "### Canal parado\n- diagnostic: channel\n")
-    allow(Autonomia::Agents::Retriever).to receive(:new)
-      .and_return(instance_double(Autonomia::Agents::Retriever, retrieve: [fluxo]))
-    allow(Autonomia::Guide::Diagnostics).to receive(:run).and_return(achados)
   end
 
   def catalogo_de(recursos)
@@ -89,11 +77,10 @@ RSpec.describe 'Guia: nada cortado no caminho até o modelo' do
     pedidos.last[:input].map { |mensagem| [mensagem[:role], mensagem[:content].pluck(:text).join] }
   end
 
-  it 'com tudo cheio e 100 rotas novas, memória, revisão, tela, diagnóstico e fala chegam inteiros', :aggregate_failures do
+  it 'com tudo cheio e 100 rotas novas, memória, revisão, tela e fala chegam inteiros', :aggregate_failures do
     anotacoes = encher_a_memoria
     comecar_revisao
     encher_o_que_ele_fez
-    diagnostico_com(Array.new(30) { |n| "INICIO-CAIXA#{n} #{'d' * 250} FIM-CAIXA#{n}" })
     catalogo_de(catalogo_real + rotas_novas)
     historico = Array.new(20) { |n| { role: n.even? ? 'user' : 'assistant', content: 'h' * 3_900 } }
     fala = "COMECO-DA-FALA #{'e' * 6_000} FIM-DA-FALA"
@@ -104,16 +91,29 @@ RSpec.describe 'Guia: nada cortado no caminho até o modelo' do
     expect(anotacoes.map(&:length).uniq).to eq([200])
     expect(anotacoes.reject { |texto| tudo.include?(texto) }).to eq([])
     expect(tudo).to include('recurso_novo_de_teste/(0/detalhes, 1/detalhes', ', 99/detalhes)', 'Reclamações de outubro',
-                            'acao parar.]', 'FIM-DO-FILTRO', '(50 selecionados na tela)')
+                            'acao parar.', 'com acao ler.]', 'FIM-DO-FILTRO', '(50 selecionados na tela)')
     expect(mensagens.last).to eq(['user', fala])
     expect((4..11).reject { |n| tudo.include?("FIM-FEITO#{n} (feito)") }).to eq([])
-    # O diagnóstico sai em itens inteiros e diz quantos faltaram.
-    inteiros = (0...30).count { |n| tudo.include?("INICIO-CAIXA#{n} #{'d' * 250} FIM-CAIXA#{n}\n") }
-    expect(inteiros).to eq(14)
-    expect(tudo.scan('INICIO-CAIXA').size).to eq(inteiros)
-    expect(tudo).to include("- e mais #{30 - inteiros} além destes")
     expect(registro.diagnostico['acesso']).to eq('permissoes' => ['administrator'], 'caixas' => [], 'times' => [])
-    expect(registro.diagnostico['contexto']).to include('cortes' => ['diagnostico'], 'fala' => fala.length)
+    expect(registro.diagnostico['contexto']).to include('cortes' => [], 'fala' => fala.length)
+  end
+
+  # #4082 — a causa quem acha é o modelo, lendo: o servidor não entrega conclusão, nem com o fluxo de diagnóstico na busca.
+  it 'nenhuma conclusão pronta sobre a conta vai no pedido, e ele sai com o esforço do Guia', :aggregate_failures do
+    create(:inbox, account: conta, enable_auto_assignment: false)
+
+    expect(perguntar('por que as conversas ficam sem responsável?').map(&:last).join).not_to include('ESTADO REAL', 'DESLIGADA')
+    expect(pedidos.last[:reasoning_effort]).to eq('high')
+  end
+
+  describe 'a resposta' do
+    let(:reply) { 'No nosso sistema, a caixa Vendas tem 3 pessoas.' }
+
+    it 'chega à pessoa como o Guia escreveu' do
+      resposta = Autonomia::Guide::Chat.new(account: conta, user: admin, message: 'quem atende?', registro: registro).perform
+
+      expect(resposta.text).to eq(reply)
+    end
   end
 
   it 'o tamanho do catálogo não muda uma letra das outras camadas' do

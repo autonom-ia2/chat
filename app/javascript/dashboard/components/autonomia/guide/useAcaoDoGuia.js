@@ -34,13 +34,7 @@ const SEM_CERTEZA = 'sem_certeza';
 const SEM_DESFECHO = [SEM_CERTEZA, 'comecou'];
 const SEM_RESPOSTA = new Error('sem resposta');
 // Os 409 com resposta. O outro é "ainda está sendo feito".
-const COM_DESFECHO = [
-  'feita',
-  'nao_feita',
-  'cancelada',
-  'corrigida',
-  SEM_CERTEZA,
-];
+const COM_DESFECHO = ['feita', 'nao_feita', 'cancelada', SEM_CERTEZA];
 
 // Na repetição já houve um envio: um 429 ou uma sessão vencida no caminho não
 // diz no que ele deu. Só o Guia diz, com o `acao_estado`.
@@ -60,9 +54,8 @@ const esperar = prazo =>
   });
 
 // O cartão da ação que pede confirmação (#4084): o que ele mostra em cada estado
-// e a execução. `aoConfirmar` recebe o nome da ação feita, e `aoMudarDeConversa`, a
-// conversa em que está o cartão que vale no lugar do que a pessoa tocou.
-export function useAcaoDoGuia({ aoConfirmar, aoMudarDeConversa = () => {} }) {
+// e a execução. `aoConfirmar` recebe o nome da ação feita.
+export function useAcaoDoGuia({ aoConfirmar }) {
   const { t } = useI18n();
   const accountId = useMapGetter('getCurrentAccountId');
   const store = useAutonomiaGuideStore();
@@ -78,11 +71,13 @@ export function useAcaoDoGuia({ aoConfirmar, aoMudarDeConversa = () => {} }) {
     resultado,
     tela = null,
     descricao = null,
+    execucao = null,
     avisoSeSumiu,
   }) => {
     const mesmaConta = accountId.value === conta;
     if (mesmaConta && descricao) store.atualizarDescricao(id, descricao);
-    if (mesmaConta && store.marcarAcao(id, estado, resultado, tela)) return;
+    if (mesmaConta && store.marcarAcao(id, estado, resultado, tela, execucao))
+      return;
     useAlert(avisoSeSumiu);
   };
 
@@ -94,9 +89,10 @@ export function useAcaoDoGuia({ aoConfirmar, aoMudarDeConversa = () => {} }) {
     } catch (erro) {
       const acabou = !pedido.pedidoId || tentativa >= ESPERAS_MS.length;
       // O servidor só tem o "Não" de antes: o "Sim" que veio depois se perdeu no
-      // caminho, e vai de novo.
+      // caminho, e vai de novo. Recusado na primeira vez, o cartão já teve resposta.
       const faltaOSim =
         pedido.mudouDeIdeia &&
+        pedido.repeticao &&
         erro?.response?.data?.acao_estado === 'cancelada';
       if (!faltaOSim && !aindaNaoSeSabe(erro, pedido.repeticao)) throw erro;
       if (acabou) throw SEM_RESPOSTA;
@@ -145,6 +141,7 @@ export function useAcaoDoGuia({ aoConfirmar, aoMudarDeConversa = () => {} }) {
         estado: 'feita',
         resultado: data.mensagem,
         descricao: data.descricao,
+        execucao: data.execucao,
         avisoSeSumiu: t('AUTONOMIA_GUIDE.ACTION.LOST'),
       });
       aoConfirmar(item.acao.nome);
@@ -159,6 +156,7 @@ export function useAcaoDoGuia({ aoConfirmar, aoMudarDeConversa = () => {} }) {
           estado: 'feita',
           resultado: corpo.mensagem,
           descricao: corpo.descricao,
+          execucao: corpo.execucao,
           avisoSeSumiu: t('AUTONOMIA_GUIDE.ACTION.LOST'),
         });
         // Feita em outra aba também mudou o registro: a tela que o mostra relê.
@@ -188,18 +186,8 @@ export function useAcaoDoGuia({ aoConfirmar, aoMudarDeConversa = () => {} }) {
         });
         return;
       }
-      // #4212 — o que vale agora é o cartão novo: é para ele que a pessoa vai.
-      if (corpo?.acao_estado === 'corrigida') {
-        const nova = corpo.conversa_id || null;
-        const naTela =
-          accountId.value === conta &&
-          store.marcarCorrigida(item.id, nova, corpo.tela);
-        if (!naTela) useAlert(corpo.error);
-        else if (nova && nova !== store.conversaAtual())
-          aoMudarDeConversa(nova);
-        return;
-      }
-      // Em outra aba a pessoa disse "Não" antes de este "Sim" chegar: fica o "Não".
+      // Em outra aba a pessoa disse "Não" antes de este "Sim" chegar, ou já teve a resposta
+      // na conversa (#4085): nada foi feito.
       if (corpo?.acao_estado === 'cancelada') {
         entregarDesfecho({
           conta,
@@ -266,9 +254,15 @@ export function useAcaoDoGuia({ aoConfirmar, aoMudarDeConversa = () => {} }) {
       desfecho.semResposta = aindaNaoSeSabe(erro, item.acaoConferindo);
     }
     if (parou()) return;
-    const { acao_estado: estado, mensagem, tela, semResposta } = desfecho;
+    const {
+      acao_estado: estado,
+      mensagem,
+      tela,
+      execucao,
+      semResposta,
+    } = desfecho;
     if (estado === 'feita') {
-      store.marcarAcao(item.id, estado, mensagem);
+      store.marcarAcao(item.id, estado, mensagem, null, execucao);
       avisarContaMudou([item.acao.nome]);
       aoConfirmar(item.acao.nome);
       return;

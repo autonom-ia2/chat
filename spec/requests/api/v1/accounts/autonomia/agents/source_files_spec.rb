@@ -158,6 +158,6 @@ RSpec.describe 'Agent source original files', type: :request do
     action = 'GET autonomia/agents/:agent_id/sources/:source_id/file'
 
     expect(Autonomia::Guide::Acoes.fora_do_catalogo?(action)).to be(true)
-    expect(Autonomia::Guide::Acoes.so_na_tela(action)).to eq(I18n.t('autonomia.guide.only_on_screen.agent_source_file'))
+    expect(Autonomia::Guide::Acoes.so_na_tela(action)).to eq(I18n.t('autonomia.guide.by_hand.agent_source_file'))
   end
 end

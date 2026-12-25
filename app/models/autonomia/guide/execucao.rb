@@ -76,9 +76,10 @@ class Autonomia::Guide::Execucao < ApplicationRecord
   # #4083 — o passo entra antes de a ação rodar, com `ok` vazio, e recebe o desfecho depois. Se o processo cair no
   # meio, a retomada sabe que aquele passo pode ou não ter acontecido. `marca`: a ação e os dados dela, resumidos.
   # `alvo`: o cliente em que ela toca (`AlvoDoPasso`), ou nil. `item`: o da tarefa longa.
-  def comecar_passo(acao:, frase:, marca: nil, alvo: nil, item: nil)
+  # `sem_volta`: o desfazer não alcança.
+  def comecar_passo(acao:, frase:, marca: nil, alvo: nil, item: nil, sem_volta: false) # rubocop:disable Metrics/ParameterLists
     self.passos = passos + [{ 'acao' => acao.to_s, 'frase' => frase.to_s, 'ok' => nil, 'registro' => nil,
-                              'marca' => marca, 'alvo' => alvo, 'item' => item }]
+                              'marca' => marca, 'alvo' => alvo, 'item' => item, **(sem_volta ? { 'sem_volta' => true } : {}) }]
     save!
     passos.size - 1
   end
@@ -87,6 +88,16 @@ class Autonomia::Guide::Execucao < ApplicationRecord
     self.passos = passos.each_with_index.map { |passo, i| i == indice ? passo.merge('ok' => feito, 'registro' => registro) : passo }
     save!
   end
+
+  def anotar_no_passo(indice, dados)
+    update!(passos: passos.each_with_index.map { |passo, i| i == indice ? passo.merge(dados) : passo })
+  end
+
+  # A campanha que o passo deixou marcada, como ela está na conta; nil nos outros.
+  def campanha_do_passo(indice) = ::Autonomia::Guide::CartaoDaCampanha::DoPasso.da_execucao(self, indice)
+
+  # O que foi feito e o desfazer não alcança.
+  def sem_volta? = passos.any? { |passo| passo['ok'] && passo['sem_volta'] }
 
   def passos_terminados = passos.reject { |passo| passo['ok'].nil? }
 
@@ -116,11 +127,11 @@ class Autonomia::Guide::Execucao < ApplicationRecord
   end
 
   # A lista "Feito pelo Guia": cada turno numa linha, e os lotes de uma tarefa longa (#936) juntos
-  # numa linha só, com os totais da tarefa, no lugar do lote mais recente dela.
+  # numa linha só, com os totais da tarefa, no lugar do lote mais recente dela. A que não tem passo terminado não aparece.
   def self.resumos(lista)
     vistas = Set.new
     lista.filter_map do |execucao|
-      next execucao.resumo if execucao.task_id.nil?
+      next execucao.resumo_do_feito if execucao.task_id.nil?
       next unless vistas.add?(execucao.task_id)
 
       execucao.tarefa&.resumo_feito
@@ -138,10 +149,42 @@ class Autonomia::Guide::Execucao < ApplicationRecord
 
   # O que a tela mostra embaixo da resposta e na lista "Feito pelo Guia".
   def resumo
-    { 'id' => id, 'passos' => passos_terminados.map { |passo| passo.slice('acao', 'frase', 'ok', 'registro') },
+    { 'id' => id, 'passos' => passos_para_tela,
       'pendencias' => pendencias, 'desfazivel' => desfazivel?,
       'desfeita_em' => desfeita_em&.iso8601, 'expira_em' => expira_em.iso8601,
       'criada_em' => created_at.iso8601,
       'relatorio' => relatorio_desfazer.presence && ::Autonomia::Guide::PausadasPeloBloco.atualizar(relatorio_desfazer) }
   end
+
+  private
+
+  # Depois do desfazer, cada passo que não voltou diz isso nele mesmo, e não numa conta embaixo da lista (#4085).
+  def passos_para_tela
+    ficaram = passos_que_ficaram
+    passos.each_with_index.filter_map do |passo, indice|
+      next if passo['ok'].nil?
+
+      passo.slice('acao', 'frase', 'ok', 'registro', 'sem_volta').merge(ficaram[indice].to_h, campanha_do_passo(indice)&.para_tela.to_h)
+    end
+  end
+
+  # -> { passo => { 'ficou' => 'tudo' ou 'parte', 'porque' => a frase do servidor, quando há } }. O passo que deixou uma
+  # automação pausada traz só 'pausou': a automação tem a linha dela, com o botão de ligar.
+  def passos_que_ficaram
+    pausadas, outros = conflitos_com_passo.partition { |conflito| conflito['motivo'] == ::Autonomia::Guide::PausadasPeloBloco::MOTIVO }
+    pausou = pausadas.to_h { |conflito| [conflito['passo'], { 'pausou' => true }] }
+    pausou.merge(o_que_ficou(outros.group_by { |conflito| conflito['passo'] }))
+  end
+
+  def o_que_ficou(por_passo)
+    return {} if por_passo.empty?
+
+    mudou = mudancas.reorder(nil).group(:passo).count
+    por_passo.to_h do |passo, dele|
+      [passo, { 'ficou' => dele.size < mudou[passo].to_i ? 'parte' : 'tudo', 'porque' => dele.pluck('texto').compact.first }.compact]
+    end
+  end
+
+  # O desfazer antigo não guardou o passo.
+  def conflitos_com_passo = Array(relatorio_desfazer.to_h['conflitos']).select { |conflito| conflito['passo'] }
 end

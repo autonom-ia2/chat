@@ -41,6 +41,15 @@ RSpec.describe 'Guia: a parte fixa do pedido' do
     corpos.drop(ja_enviados).last
   end
 
+  it 'toda ferramenta do Guia pede a frase para quem espera, e a busca na internet segue como é', :aggregate_failures do
+    ferramentas = perguntar(iracema, 'oi', hora: '2026-12-24 09:00')['tools'].group_by { |ferramenta| ferramenta['type'] }
+
+    expect(ferramentas['function'].pluck('name')).to include('ler_da_conta', 'executar_acao', 'mostrar_tela')
+    expect(ferramentas['function'].map { |ferramenta| ferramenta['parameters'].values_at('required', 'properties').map(&:to_a) })
+      .to all(satisfy { |exigidos, campos| exigidos.first == 'fala' && campos.first.first == 'fala' })
+    expect(ferramentas.except('function').values.flatten).to all(satisfy { |ferramenta| ferramenta['parameters'].nil? })
+  end
+
   # O corpo sem a conversa, e a instrução com a lista de leituras: tudo o que vem antes da primeira marca de cache.
   def parte_fixa(corpo)
     instrucao, dados = corpo['input']
@@ -99,16 +108,28 @@ RSpec.describe 'Guia: a parte fixa do pedido' do
     end
   end
 
-  it 'as anotações vêm depois da lista, na parte delas, e só essa parte muda com quem pergunta', :aggregate_failures do
+  # Três marcas nossas e a automática: o teto da OpenAI é de quatro por pedido.
+  it 'as anotações vêm por último, na parte delas, e cada parte tem a sua marca', :aggregate_failures do
     anotar('Cliente grande é VIP', nil)
     da_iracema, do_ubiratan = duas_pessoas_perguntam
     partes = [da_iracema, do_ubiratan].map { |corpo| corpo['input'].second['content'] }
 
-    expect(partes.map { |parte| parte.pluck('prompt_cache_breakpoint') }).to all(eq([{ 'mode' => 'explicit' }] * 2))
-    expect(partes.first.second['text']).to include('Cliente grande é VIP', 'Fala curto comigo')
-    expect(partes.second.second['text']).to include('Cliente grande é VIP')
-    expect(partes.second.second['text']).not_to include('Fala curto comigo')
-    expect(corpos.to_json.scan('prompt_cache_breakpoint').size).to eq(4)
+    expect(partes.map { |parte| parte.pluck('prompt_cache_breakpoint') }).to all(eq([{ 'mode' => 'explicit' }] * 3))
+    expect(partes.first.third['text']).to include('Cliente grande é VIP', 'Fala curto comigo')
+    expect(partes.second.third['text']).to include('Cliente grande é VIP')
+    expect(partes.second.third['text']).not_to include('Fala curto comigo')
+    expect(corpos.to_json.scan('prompt_cache_breakpoint').size).to eq(6)
+  end
+
+  # A lista muda com a permissão e os recursos da conta, e por isso tem a própria parte, depois do catálogo.
+  it 'a lista de explicações é a mesma entre pessoas da mesma permissão e não traz dado de ninguém', :aggregate_failures do
+    outra_admin = create(:user, account: conta, role: :administrator, name: 'Jussara')
+    das_admins = [iracema, outra_admin].map { |pessoa| perguntar(pessoa, 'oi', hora: '2026-12-24 09:00') }
+    listas = das_admins.map { |corpo| corpo['input'].second['content'].second['text'] }
+
+    expect(listas.first).to start_with('[TODAS AS EXPLICAÇÕES DA PLATAFORMA')
+    expect(listas.uniq.size).to eq(1)
+    expect(listas.first).not_to include('Iracema', 'Oficina do Zé')
   end
 end
 # rubocop:enable RSpec/DescribeClass

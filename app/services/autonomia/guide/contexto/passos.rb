@@ -20,16 +20,29 @@ module Autonomia::Guide::Contexto::Passos
   private
 
   def fazer(acao, dados, marca:, alvo:)
-    @execucao ||= abrir_execucao
-    passo = @execucao.comecar_passo(acao: acao, frase: dados[:descricao], marca: marca, alvo: alvo)
-    resultado = gravar(passo, alvo) { acoes.executar(acao, dados) }
-    na_duvida?(resultado, alvo) ? pelo_dado(passo) : resultado
+    passo = nil
+    com_volta = acoes.desfazivel?(acao)
+    resultado, respondidos = ::Autonomia::Guide::CartoesAbertos.new(turno_de_agora, acao: acao, dados: dados, lembrados: @tocados).respondidos do
+      @execucao ||= abrir_execucao
+      passo = @execucao.comecar_passo(acao: acao, frase: dados[:descricao], marca: marca, alvo: alvo, sem_volta: !com_volta)
+      gravar(passo, alvo, com_volta: com_volta) { acoes.executar(acao, dados) }
+    end
+    @cartoes_respondidos |= respondidos
+    (na_duvida?(resultado, alvo) ? pelo_dado(passo) : resultado).tap do
+      ::Autonomia::Guide::CartaoDaCampanha::DoPasso.anotar(@execucao, passo, acao, dados)
+      ao_vivo&.feitos(frases_do_feito)
+    end
   end
 
+  # O que já deu certo neste pedido, nas palavras do próprio Guia.
+  def frases_do_feito = (@execucao&.passos || []).select { |passo| passo['ok'] }.pluck('frase').compact_blank
+
+  def turno_de_agora = @turno_de_agora ||= (::Autonomia::Guide::Turno.find_by(id: @turno_id) if @turno_id)
+
   # O desfecho do passo e o que dá para desfazer dele são gravados juntos. O que ficou na dúvida não ganha desfecho.
-  def gravar(passo, alvo, &)
+  def gravar(passo, alvo, com_volta:, &)
     concluir = ->(feito) { @execucao.terminar_passo(passo, feito: feito.ok, registro: feito.registro) unless na_duvida?(feito, alvo) }
-    ::Autonomia::Guide::Diario.gravando(@execucao, passo, ao_persistir: concluir, &)
+    ::Autonomia::Guide::Diario.gravando(@execucao, passo, ao_persistir: concluir, com_volta: com_volta, &)
   rescue ActiveRecord::ActiveRecordError
     # A ação rodou, e a anotação dela falhou.
     raise if alvo.nil?
@@ -63,11 +76,12 @@ module Autonomia::Guide::Contexto::Passos
   end
 
   # Com o acesso de quem pediu: se o turno cair, quem perder o acesso não ouve de novo o que ele fez ou planejou.
-  def marcar_no_turno(**dados)
+  def marcar_no_turno(na_conversa: nil, **dados)
     turno = ::Autonomia::Guide::Turno.find_by(id: @turno_id) if @turno_id
     return if turno.nil?
 
     acesso = ::Autonomia::Guide::AcessoDoTurno.new(@account_user).marca
-    turno.update!(**dados, diagnostico: turno.diagnostico.to_h.merge(::Autonomia::Guide::AcessoDoTurno::CHAVE => acesso))
+    turno.update!(**dados, diagnostico: turno.diagnostico.to_h.merge(::Autonomia::Guide::AcessoDoTurno::CHAVE => acesso)
+                                             .merge(::Autonomia::Guide::NaConversa.para_guardar(na_conversa).to_h))
   end
 end

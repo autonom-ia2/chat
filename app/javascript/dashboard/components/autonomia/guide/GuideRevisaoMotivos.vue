@@ -13,6 +13,11 @@ const props = defineProps({
     type: Object,
     required: true,
   },
+  // A resposta do Guia já apresentou os motivos.
+  semTitulo: {
+    type: Boolean,
+    default: false,
+  },
 });
 
 const { t } = useI18n();
@@ -60,9 +65,16 @@ const verMais = () => {
   vistas.value += A_MAIS;
 };
 
+// A lista curta está inteira na tela, e tocar no motivo já a fecha.
+const listaLonga = categoria => categoria.conversas.length > PRIMEIRAS;
 const aMostrar = categoria => categoria.conversas.slice(0, vistas.value);
 const faltamVer = categoria =>
   Math.min(A_MAIS, categoria.conversas.length - vistas.value);
+
+// Pelo nome a pessoa sabe de quem se trata; o número só quando não há nome.
+const quemE = conversa =>
+  conversa.cliente ||
+  t('AUTONOMIA_GUIDE.REVISAO.MOTIVOS.CONVERSA', { numero: conversa.numero });
 
 const linkDaConversa = numero =>
   frontendURL(conversationUrl({ accountId: accountId.value, id: numero }));
@@ -73,18 +85,18 @@ const linkDaConversa = numero =>
     class="flex flex-col gap-2 border-t border-n-weak pt-3"
     :aria-label="t('AUTONOMIA_GUIDE.REVISAO.MOTIVOS.TITULO')"
   >
-    <p class="mb-0 text-sm font-medium text-n-slate-12">
+    <p v-if="!semTitulo" class="mb-0 text-sm font-medium text-n-slate-12">
       {{ t('AUTONOMIA_GUIDE.REVISAO.MOTIVOS.TITULO') }}
     </p>
     <p class="mb-0 text-xs text-n-slate-11">
       {{ t('AUTONOMIA_GUIDE.REVISAO.MOTIVOS.TOQUE') }}
     </p>
-    <ul class="flex flex-col m-0 p-0 list-none">
+    <ul class="reset-base flex flex-col m-0 -mb-2 p-0 list-none">
       <li v-for="(categoria, indice) in categorias" :key="indice">
         <button
           :ref="el => (botoes[chave(categoria)] = el)"
           type="button"
-          class="w-full min-h-11 px-0 py-2 flex flex-col gap-1 text-left rounded-lg hover:bg-n-alpha-1"
+          class="w-[calc(100%+1rem)] min-h-11 -mx-2 px-2 py-2 flex flex-col gap-1 text-left rounded-lg hover:bg-n-alpha-1"
           :aria-expanded="aberto === chave(categoria) ? 'true' : 'false'"
           :aria-controls="`revisao-${revisao.id}-motivo-${indice}`"
           @click="alternar(categoria)"
@@ -125,21 +137,17 @@ const linkDaConversa = numero =>
           >
             <router-link
               :to="linkDaConversa(conversa.numero)"
-              class="flex flex-col gap-0.5 min-h-11 rounded-lg -mx-2 px-2 py-2 hover:bg-n-alpha-2"
+              class="flex flex-col gap-0.5 min-h-11 rounded-lg -mx-2 px-2 py-2 hover:bg-n-alpha-1"
             >
-              <span class="text-sm text-n-blue-11 tabular-nums">
-                {{
-                  t('AUTONOMIA_GUIDE.REVISAO.MOTIVOS.CONVERSA', {
-                    numero: conversa.numero,
-                  })
-                }}
+              <span class="min-w-0 text-sm text-n-blue-11 break-words">
+                {{ quemE(conversa) }}
               </span>
               <span class="min-w-0 text-n-slate-11 break-words">
                 {{ conversa.motivo }}
               </span>
             </router-link>
           </li>
-          <li class="flex flex-col gap-2 pt-1">
+          <li v-if="listaLonga(categoria)" class="flex flex-col gap-2 pt-1">
             <p class="mb-0 text-xs text-n-slate-11 tabular-nums">
               {{
                 t(

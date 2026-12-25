@@ -45,7 +45,6 @@ RSpec.describe Autonomia::Guide::Chat do
 
   it 'Guia fora do ar não tem gráfico' do
     allow(Autonomia::Guide::Seed).to receive(:ready_agent_for).and_return(nil)
-    allow(Autonomia::Guide::Seed).to receive(:ensure_async_for).and_return(false)
 
     expect(described_class.new(account: conta, user: admin, message: 'oi').perform.graficos).to be_nil
   end
@@ -76,7 +75,7 @@ RSpec.describe Autonomia::Guide::Chat do
 
     expect(responder('A Ana resolveu mais.', registro: registro)).to eq(responder('A Ana resolveu mais.'))
     expect(registro.diagnostico['tempos'].keys).to contain_exactly(
-      'agente_ms', 'diagnostico_ms', 'tela_ms', 'catalogo_ms', 'reescrita_ms', 'anexos_ms', 'resposta_ms'
+      'agente_ms', 'tela_ms', 'catalogo_ms', 'explicacoes_ms', 'reescrita_ms', 'anexos_ms', 'resposta_ms'
     )
   end
 

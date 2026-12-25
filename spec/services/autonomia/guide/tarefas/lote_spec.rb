@@ -67,6 +67,16 @@ RSpec.describe Autonomia::Guide::Tarefas::Lote do
     end
   end
 
+  # #4085: desfazer só uma parte do que não volta enganaria a pessoa.
+  it 'faz em lote a ação sem desfazer, e não anota mudança nenhuma', :aggregate_failures do
+    apagar = comecar!(planejar!(conta, admin, receita_de_nomes('acao' => 'DELETE contacts/:id', 'corpo' => {})))
+    rodar_lote!(apagar)
+
+    expect(Contact.where(id: contatos.map(&:id)).count).to eq(35)
+    expect(Autonomia::Guide::Mudanca.joins(:execucao).where(autonomia_guide_executions: { task_id: apagar.id })).to be_empty
+    expect(apagar.reload.para_tela).to include('desfazivel' => false, 'desfazer_ate' => nil)
+  end
+
   # AC-TL3 — a receita mudou depois do OK: o próximo lote não roda.
   it 'falha com o motivo quando a receita muda depois do OK', :aggregate_failures do
     tarefa.update!(receita: tarefa.receita.merge('corpo' => { 'name' => 'TROCADO' }))

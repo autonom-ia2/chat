@@ -9,6 +9,7 @@ import useAutonomiaGuideStore, {
   motivoUtilizavel,
 } from 'dashboard/store/modules/autonomiaGuide';
 import Button from 'dashboard/components-next/button/Button.vue';
+import BotoesDaCampanha from './BotoesDaCampanha.vue';
 
 // O que o Guia FEZ num turno (#855), com o botão de desfazer. O Guia age sem
 // pedir confirmação; o que protege a conta é poder voltar atrás por 5 dias.
@@ -22,6 +23,11 @@ const props = defineProps({
   mostrarData: {
     type: Boolean,
     default: false,
+  },
+  // Do cartão que a pessoa confirmou: como parar o que ela ligou. Só no que o Desfazer não alcança.
+  aviso: {
+    type: String,
+    default: '',
   },
 });
 
@@ -42,6 +48,17 @@ const quando = iso =>
 
 const PAUSADA = 'ficou_pausada';
 
+// Até quando dá para desfazer: o dia basta, e a hora só importa no último.
+const prazo = iso => {
+  const ate = new Date(iso);
+  const hoje = ate.toDateString() === new Date().toDateString();
+  return new Intl.DateTimeFormat(locale.value.replaceAll('_', '-'), {
+    day: 'numeric',
+    month: 'long',
+    ...(hoje ? { hour: '2-digit', minute: '2-digit' } : {}),
+  }).format(ate);
+};
+
 // Cópia local: o desfazer devolve a execução atualizada e o cartão passa a
 // mostrar o desfecho sem depender de quem o desenhou.
 const atual = ref({ ...props.execucao });
@@ -53,11 +70,24 @@ watch(
   }
 );
 const desfazendo = ref(false);
+// A campanha que está sendo cancelada agora.
+const cancelando = ref(null);
+const ocupado = computed(() => desfazendo.value || Boolean(cancelando.value));
 const erro = ref('');
+// Do cancelamento de um passo, o erro fica no passo.
+const passoDoErro = ref(null);
 const desfechoRef = ref(null);
+const passosRef = ref(null);
 
 const passos = computed(() => atual.value.passos || []);
 const conflitos = computed(() => atual.value.relatorio?.conflitos || []);
+// #4085: cada passo que não voltou diz isso nele mesmo; aí a conta embaixo da lista sobra. O desfazer antigo e a tarefa
+// longa não trazem o passo, e seguem com ela.
+const noPasso = computed(
+  () =>
+    passos.value.some(passo => passo.ficou) &&
+    conflitos.value.every(c => c.motivo === PAUSADA || 'passo' in c)
+);
 // O servidor explica alguns conflitos em frase (#2889); os sem frase ficam na
 // contagem genérica de "alguém mexeu depois".
 const textosDosConflitos = computed(() => [
@@ -73,6 +103,18 @@ const textosDosConflitos = computed(() => [
 const pausadas = computed(() =>
   conflitos.value.filter(c => c.motivo === PAUSADA)
 );
+// #4085: a campanha que ficou marcada, como ela está na conta. No lugar do Desfazer, o cancelar. A do cartão é a única
+// dele; a que a pessoa pediu direto (#4082) vem no passo, e pode haver mais de uma.
+const campanhaDe = passo => passo.campanha || atual.value.campanha;
+const naoVai = passo =>
+  ['cancelada', 'apagada'].includes(campanhaDe(passo)?.situacao);
+const parou = passo =>
+  ['pausada', 'falhou', 'sem_data'].includes(campanhaDe(passo)?.situacao);
+// #4085: a mensagem que já saiu, o que foi apagado de vez. A pessoa pediu, e o
+// Desfazer não alcança: a tela diz no próprio passo.
+const semVolta = computed(() =>
+  passos.value.filter(passo => passo.ok && passo.sem_volta && !naoVai(passo))
+);
 const temPendencias = computed(() => (atual.value.pendencias || []).length > 0);
 // Só faltou religar: o ajuste voltou inteiro, e o título diz o que falta.
 const aLigar = computed(() => pausadas.value.filter(c => !c.ligada).length);
@@ -81,6 +123,7 @@ const soPausadas = computed(
     pausadas.value.length > 0 &&
     pausadas.value.length === conflitos.value.length &&
     !temPendencias.value &&
+    !semVolta.value.length &&
     atual.value.relatorio.desfeitas > 0
 );
 const conflitosSemTexto = computed(
@@ -89,14 +132,55 @@ const conflitosSemTexto = computed(
 // #3140: "tudo voltou" só quando nada ficou. Com conflito, a frase de cima diz
 // se voltou uma parte ou nada; antes ela dizia "tudo voltou" em verde logo
 // acima do aviso de que algo ficou.
-const tudoVoltou = computed(() => !conflitos.value.length);
+const tudoVoltou = computed(
+  () => !conflitos.value.length && !semVolta.value.length
+);
 const tudoCerto = computed(
   () => tudoVoltou.value || (soPausadas.value && !aLigar.value)
 );
 const voltouParte = computed(() => atual.value.relatorio?.desfeitas > 0);
-const podeDesfazer = computed(
-  () => atual.value.desfazivel && !desfazendo.value
-);
+// O passo que voltou deixa de parecer feito. Com conflito que não diz de qual
+// passo é, nenhum muda.
+const voltou = passo =>
+  passo.ok &&
+  !passo.sem_volta &&
+  Boolean(atual.value.desfeita_em) &&
+  voltouParte.value &&
+  !passo.ficou &&
+  (noPasso.value ? !passo.pausou : !conflitos.value.length) &&
+  !temPendencias.value;
+const corDo = passo => {
+  if (!passo.ok) return 'text-n-ruby-11';
+  return voltou(passo) ? 'text-n-slate-11' : 'text-n-slate-12';
+};
+const iconeDo = passo => {
+  if (!passo.ok) return 'i-lucide-x';
+  if (passo.ficou || parou(passo)) return 'i-lucide-info text-n-amber-11';
+  if (naoVai(passo)) return 'i-lucide-undo-2 text-n-slate-11';
+  return voltou(passo) ? 'i-lucide-undo-2' : 'i-lucide-check text-n-teal-11';
+};
+// Só quando algum fica: aí ela precisa saber qual ficou e qual voltou.
+const situacaoDe = passo => {
+  if (passo.detalhe) return passo.detalhe;
+  // A frase da campanha já diz como ela está.
+  if (passo.campanha) return '';
+  if (!passo.ok || !(semVolta.value.length || noPasso.value)) return '';
+  if (passo.ficou && noPasso.value)
+    return (
+      passo.porque ||
+      t(
+        passo.ficou === 'parte'
+          ? 'AUTONOMIA_GUIDE.DONE.STEP_KEPT_PART'
+          : 'AUTONOMIA_GUIDE.DONE.STEP_KEPT'
+      )
+    );
+  if (passo.sem_volta)
+    return atual.value.desfazivel || atual.value.desfeita_em
+      ? t('AUTONOMIA_GUIDE.DONE.STAYS')
+      : '';
+  return voltou(passo) ? t('AUTONOMIA_GUIDE.DONE.STEP_UNDONE') : '';
+};
+const podeDesfazer = computed(() => atual.value.desfazivel && !ocupado.value);
 
 const verELigar = id =>
   router.push({
@@ -105,10 +189,44 @@ const verELigar = id =>
     query: { ligar: '1' },
   });
 
+// Um toque cancela. O servidor devolve a campanha como ela ficou: se não deu, o botão continua.
+const cancelarCampanha = async campanha => {
+  if (ocupado.value) return;
+  cancelando.value = campanha;
+  erro.value = '';
+  const { passo } = campanha;
+  passoDoErro.value = passo ?? null;
+  try {
+    const { data } = await (passo === undefined
+      ? AutonomiaGuideAPI.cancelarCampanha(atual.value.id)
+      : AutonomiaGuideAPI.cancelarCampanhaDoPasso(atual.value.id, passo));
+    atual.value = data.execucao;
+    guia.atualizarExecucao(data.execucao);
+    avisarContaMudou(acoesFeitas(data.execucao));
+    const ficou = passos.value
+      .map(campanhaDe)
+      .find(item => item?.passo === passo);
+    if (ficou?.cancela) {
+      erro.value = t('AUTONOMIA_GUIDE.DONE.CANCEL_CAMPAIGN_FAILED');
+      return;
+    }
+    if (['saindo', 'saiu'].includes(ficou?.situacao))
+      erro.value = t('AUTONOMIA_GUIDE.DONE.CANCEL_CAMPAIGN_TOO_LATE');
+    // O botão sai da tela: o foco vai para como a campanha ficou.
+    await nextTick();
+    passosRef.value?.focus();
+  } catch {
+    erro.value = t('AUTONOMIA_GUIDE.DONE.CANCEL_CAMPAIGN_FAILED');
+  } finally {
+    cancelando.value = null;
+  }
+};
+
 const desfazer = async () => {
   if (!podeDesfazer.value) return;
   desfazendo.value = true;
   erro.value = '';
+  passoDoErro.value = null;
   try {
     const { data } = await AutonomiaGuideAPI.desfazer(atual.value.id);
     atual.value = data.execucao;
@@ -140,30 +258,67 @@ const desfazer = async () => {
           : $t('AUTONOMIA_GUIDE.DONE.TITLE')
       }}
     </p>
-    <ul class="flex flex-col gap-1 mb-0 list-none p-0">
+    <ul
+      ref="passosRef"
+      tabindex="-1"
+      class="flex flex-col gap-3 mb-0 list-none p-0 focus:outline-none"
+    >
       <li
         v-for="(passo, indice) in passos"
         :key="indice"
         class="flex items-start gap-2 text-sm break-words"
-        :class="passo.ok ? 'text-n-slate-12' : 'text-n-ruby-11'"
+        :class="corDo(passo)"
       >
         <span
-          class="size-4 shrink-0 mt-1"
-          :class="passo.ok ? 'i-lucide-check text-n-teal-11' : 'i-lucide-x'"
+          class="size-4 shrink-0 mt-0.5"
+          :class="iconeDo(passo)"
           aria-hidden="true"
         />
-        <span>
-          <span class="sr-only">
+        <div class="min-w-0">
+          <span v-if="!voltou(passo) && !campanhaDe(passo)" class="sr-only">
             {{
               passo.ok
                 ? $t('AUTONOMIA_GUIDE.DONE.STEP_OK')
                 : $t('AUTONOMIA_GUIDE.DONE.STEP_FAILED')
             }}
           </span>
-          {{ passo.frase }}
-        </span>
+          <span :id="`guia-feito-${atual.id}-${indice}`">{{
+            passo.frase
+          }}</span>
+          <span
+            v-if="situacaoDe(passo)"
+            data-test="situacao"
+            class="block text-n-slate-11"
+          >
+            {{ situacaoDe(passo) }}
+          </span>
+          <BotoesDaCampanha
+            v-if="passo.campanha"
+            :campanha="passo.campanha"
+            :cancelando="cancelando === passo.campanha"
+            :ocupado="ocupado"
+            :descrita="`guia-feito-${atual.id}-${indice}`"
+            @cancelar="cancelarCampanha(passo.campanha)"
+          />
+          <p
+            v-if="
+              erro && passo.campanha && passoDoErro === passo.campanha.passo
+            "
+            role="alert"
+            class="mt-1 mb-0 text-sm text-n-ruby-11"
+          >
+            {{ erro }}
+          </p>
+        </div>
       </li>
     </ul>
+    <p
+      v-if="aviso && semVolta.length"
+      data-test="aviso"
+      class="mb-0 text-sm text-n-slate-12"
+    >
+      {{ aviso }}
+    </p>
     <p
       v-if="temPendencias && !atual.desfeita_em"
       class="mb-0 text-sm text-n-amber-11"
@@ -176,7 +331,10 @@ const desfazer = async () => {
         tabindex="-1"
         data-test="desfecho"
         class="mt-2 mb-0 text-sm font-medium"
-        :class="tudoCerto ? 'text-n-teal-11' : 'text-n-slate-12'"
+        :class="[
+          tudoCerto ? 'text-n-teal-11' : 'text-n-slate-12',
+          { 'sr-only': noPasso },
+        ]"
       >
         <template v-if="tudoVoltou">
           {{ $t('AUTONOMIA_GUIDE.DONE.UNDONE') }}
@@ -194,7 +352,7 @@ const desfazer = async () => {
         <template v-else>{{ $t('AUTONOMIA_GUIDE.DONE.UNDONE_NONE') }}</template>
       </p>
       <ul
-        v-if="textosDosConflitos.length"
+        v-if="textosDosConflitos.length && !noPasso"
         class="flex flex-col gap-1 mb-0 list-none p-0 text-sm text-n-amber-11"
       >
         <li v-for="texto in textosDosConflitos" :key="texto">{{ texto }}</li>
@@ -229,32 +387,51 @@ const desfazer = async () => {
           />
         </div>
       </div>
-      <p v-if="conflitosSemTexto" class="mb-0 text-sm text-n-amber-11">
+      <p
+        v-if="conflitosSemTexto && !noPasso"
+        class="mb-0 text-sm text-n-amber-11"
+      >
         {{ $t('AUTONOMIA_GUIDE.DONE.CONFLICTS', { count: conflitosSemTexto }) }}
       </p>
     </template>
-    <p v-if="erro" role="alert" class="mb-0 text-sm text-n-ruby-11">
+    <p
+      v-if="erro && passoDoErro === null"
+      role="alert"
+      class="mt-2 mb-0 text-sm text-n-ruby-11"
+    >
       {{ erro }}
     </p>
-    <div v-if="atual.desfazivel" class="flex flex-wrap items-center gap-2">
+    <BotoesDaCampanha
+      v-if="atual.campanha"
+      :campanha="atual.campanha"
+      :cancelando="cancelando === atual.campanha"
+      :ocupado="ocupado"
+      @cancelar="cancelarCampanha(atual.campanha)"
+    />
+    <div v-if="atual.desfazivel" class="flex flex-wrap items-center gap-2 mt-4">
       <Button
         :label="
           desfazendo
             ? $t('AUTONOMIA_GUIDE.DONE.UNDOING')
             : $t('AUTONOMIA_GUIDE.DONE.UNDO')
         "
-        :disabled="desfazendo"
+        :is-loading="desfazendo"
+        :aria-disabled="desfazendo"
         icon="i-lucide-undo-2"
         class="min-h-11"
         slate
         faded
         @click="desfazer"
       />
-      <span class="text-xs text-n-slate-11">
+      <span v-if="!desfazendo" class="text-sm text-balance text-n-slate-11">
         {{
-          $t('AUTONOMIA_GUIDE.DONE.UNTIL', {
-            quando: quando(atual.expira_em),
-          })
+          semVolta.length
+            ? $t('AUTONOMIA_GUIDE.DONE.REST_UNTIL', {
+                quando: prazo(atual.expira_em),
+              })
+            : $t('AUTONOMIA_GUIDE.DONE.UNTIL', {
+                quando: prazo(atual.expira_em),
+              })
         }}
       </span>
     </div>

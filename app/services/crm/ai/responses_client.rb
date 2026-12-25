@@ -51,9 +51,9 @@ module Crm
                         Errno::ECONNRESET, Errno::ECONNREFUSED, Errno::ETIMEDOUT, SocketError].freeze
 
       # Teto duro de rodadas COM ferramenta, acima do que qualquer chamador pede.
-      # Dez, por decisão do Rodrigo em 21/09/2026 — número que ele já operava em
-      # produção no n8n com resultado bom.
-      MAX_RODADAS_DE_FERRAMENTA = 10
+      # Trinta: o Guia da Plataforma arruma uma conta inteira num pedido (#4082).
+      # Os demais pedem seis ou menos, e nada muda para eles.
+      MAX_RODADAS_DE_FERRAMENTA = 30
 
       # Orçamento de TEMPO do laço, e ele não é redundante com o de rodadas: os
       # dois protegem coisas diferentes. O teto de rodadas impede laço infinito;
@@ -140,6 +140,9 @@ module Crm
       #
       # `ouvinte:` (#4083) recebe a resposta enquanto o modelo escreve (`AoVivo`). Sem ele, a ida é a de sempre.
       #
+      # `no_limite:` (#4082) é o que o modelo lê quando as rodadas ou o tempo acabam com ele ainda querendo chamar: sem isto
+      # ele não sabe por que ficou sem ferramenta. Ausente, a última ida é a de sempre.
+      #
       # `primeira_ferramenta:` (#4148) é o nome da função que o modelo chama na primeira ida; nas outras ele escolhe. Sem ela, o
       # corpo é o de sempre.
       def create_with_tool_executor(leitura: nil, **, &)
@@ -196,7 +199,7 @@ module Crm
       # O laço de sempre (sem a leitura do meio do turno).
       def laco_de_ferramentas(model:, instructions:, input:, schema:, reasoning_effort: 'low', tools: nil,
                               timeout: REQUEST_TIMEOUT, max_rodadas: 1, max_segundos: MAX_SEGUNDOS_DE_FERRAMENTA, ouvinte: nil,
-                              primeira_ferramenta: nil)
+                              primeira_ferramenta: nil, no_limite: nil)
         unless block_given? && tools.present?
           return create(model: model, instructions: instructions, input: input, schema: schema,
                         reasoning_effort: reasoning_effort, tools: tools, timeout: timeout)
@@ -223,6 +226,7 @@ module Crm
         # Acabaram as rodadas (ou o tempo) e ele ainda queria chamar. A última
         # ida vai SEM ferramenta: ou ele responde com o que já leu, ou diz que
         # não conseguiu — nunca fica girando.
+        conversa += [{ role: 'developer', content: [{ type: 'input_text', text: no_limite }] }] if no_limite
         fechamento(model, instructions, conversa, schema, reasoning_effort, tools, timeout, usadas, ouvinte)
       end
 
@@ -576,10 +580,11 @@ module Crm
         nil
       end
 
+      # O que o modelo disse enquanto trabalhava (`commentary`) não é a resposta: junto com ela, o JSON não se lê.
       def extract_output_text(payload)
-        Array(payload['output']).flat_map do |item|
-          next [] unless item['type'] == 'message'
-
+        mensagens = Array(payload['output']).select { |item| item['type'] == 'message' }
+        finais = mensagens.reject { |item| item['phase'] == 'commentary' }
+        (finais.presence || mensagens).flat_map do |item|
           Array(item['content']).filter_map do |part|
             part['text'] if part['type'] == 'output_text'
           end

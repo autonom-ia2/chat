@@ -39,6 +39,8 @@ module Autonomia::Agents::Tools::Registry
     # agente do Guia, que o `Seed` semeia — nenhum agente de conta as enxerga
     # (`permitidas_para`, que a API e o catálogo do turno consultam).
     Autonomia::Agents::Tools::Native::GuiaLeitura,
+    # #4082 — o Guia abre a explicação que escolheu na lista de todas.
+    Autonomia::Agents::Tools::Native::GuiaExplicacao,
     Autonomia::Agents::Tools::Native::GuiaAcao,
     # #855 — o Guia executa o que tem desfazer, passo a passo, no mesmo turno.
     Autonomia::Agents::Tools::Native::GuiaExecucao,
@@ -62,8 +64,10 @@ module Autonomia::Agents::Tools::Registry
     Autonomia::Agents::Tools::Native::GuiaTarefa,
     # #3158 — os números da tela Relatórios, com gráfico quando a pessoa pede.
     Autonomia::Agents::Tools::Native::GuiaRelatorioAtendimento,
-    # #3158 (B8b) — lê até 300 conversas com IA e agrupa os motivos.
-    Autonomia::Agents::Tools::Native::GuiaRevisarConversas
+    # #3158 (B8b) — lê conversas inteiras com IA, quantas forem, e agrupa os motivos.
+    Autonomia::Agents::Tools::Native::GuiaRevisarConversas,
+    # #4253 — "meu WhatsApp caiu": olha o estado e põe o QR Code na conversa.
+    Autonomia::Agents::Tools::Native::GuiaReconectarWhatsapp
   ].freeze
 
   DO_CONTRATADO = [

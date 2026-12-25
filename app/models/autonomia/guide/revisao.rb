@@ -10,10 +10,10 @@
 class Autonomia::Guide::Revisao < ApplicationRecord
   self.table_name = 'autonomia_guide_reviews'
 
-  # Por vez, como o Copilot (`copilot_run.rb`); "ler as que faltam" soma mais 300.
-  POR_VEZ = 300
-  # As conversas que entram na escolha. Acima disso, o Guia pede para estreitar o filtro.
+  # As conversas que entram numa revisão. Acima disso ela começa pelas mais novas, e o Guia diz quantas ficaram.
   MAX_IDS = 5_000
+  # Lê todas as escolhidas, sem parar no meio para perguntar (#4082). Eram 300 por vez.
+  POR_VEZ = MAX_IDS
   # Quanto tempo a revisão fica guardada: traz motivos tirados das conversas. O `LimparRevisoesJob` apaga depois.
   VALIDADE = 30.days
   # Categorias mostradas; o resto vira "Outros motivos".
@@ -28,6 +28,9 @@ class Autonomia::Guide::Revisao < ApplicationRecord
   ANDANDO = [NA_FILA, RODANDO].freeze
   AVANCO = 'posicao = posicao + 1, lidas = lidas + ?, falhas = falhas + ?, resultados = resultados || ?::jsonb, ' \
            'custo = custo + ?, falhas_seguidas = ?, batimento_em = ?, updated_at = ?'.freeze
+
+  # O que o cartão e o Guia recebem de cada conversa lida.
+  DA_CONVERSA = %w[numero cliente motivo trecho mensagem disse].freeze
 
   belongs_to :account
   belongs_to :user
@@ -70,7 +73,7 @@ class Autonomia::Guide::Revisao < ApplicationRecord
     mudar!(ANDANDO, PARADA)
   end
 
-  # "Ler as que faltam": mais 300, a partir de onde parou. Só depois do fim da vez anterior, e só se a pessoa não
+  # "Ler as que faltam", a partir de onde parou. Só depois do fim da vez anterior, e só se a pessoa não
   # tiver outra revisão andando (índice único parcial).
   # A revisão que falhou (IA fora, chave desligada) continua a mesma vez, de onde parou, sem ler de novo nem cobrar
   # de novo o que já leu: é o "Continuar de onde parei" do cartão.
@@ -109,29 +112,68 @@ class Autonomia::Guide::Revisao < ApplicationRecord
     "#{lidas} de #{ate} lidas (#{total} escolhidas)#{" e #{falhas} não abriram" if falhas.positive?}"
   end
 
-  # `visiveis`: as conversas que a dona ainda abre (o controller confere a permissão na hora). O motivo e o link de
-  # uma conversa que ela deixou de ver depois da leitura não aparecem. nil: todas.
+  # `visiveis`: as conversas que a dona ainda abre, com o nome do cliente (`Revisoes::Visiveis`; o controller confere a
+  # permissão na hora). O motivo e o link de uma conversa que ela deixou de ver depois da leitura não aparecem. nil: todas.
   # Os motivos vão também enquanto lê: quem tocou em "ler as que faltam" não perde os das 300 que já leu.
   # `ocultas`: só quantas lidas ficaram de fora por permissão, sem conteúdo, para a conta do cartão fechar.
   def para_tela(visiveis: nil)
     { 'id' => id, 'status' => status, 'titulo' => titulo, 'de' => selecao['de'], 'ate' => selecao['ate'],
       'total' => total, 'limite' => ate, 'lidas' => lidas, 'falhas' => falhas, 'faltam' => total - posicao,
-      'motivo' => motivo, 'categorias' => categorias(visiveis), 'ocultas' => resultados.size - lidos(visiveis).size }
+      'motivo' => motivo, 'categorias' => categorias(visiveis), 'ocultas' => resultados.size - lidos(visiveis).size,
+      **(turno_id && status == CONCLUIDA ? ::Autonomia::Guide::Revisoes::Conclusao.new(self).para_tela : {}) }
   end
 
   # Os motivos agrupados, do mais comum ao menos; acima de `CATEGORIAS`, o resto junto em "outros" (o rótulo é
   # da tela). Cada categoria leva as conversas dela, para a pessoa abrir.
   def categorias(visiveis = nil)
-    grupos = lidos(visiveis).group_by { |resultado| resultado['categoria'] }
-                            .map { |nome, itens| { 'nome' => nome, 'conversas' => itens.map { |item| item.slice('numero', 'motivo') } } }
-                            .sort_by { |grupo| [-grupo['conversas'].size, grupo['nome'].to_s] }
+    grupos = self.grupos(visiveis)
     return grupos if grupos.size <= CATEGORIAS + 1
 
     grupos.first(CATEGORIAS) + [{ 'nome' => nil, 'outros' => true, 'conversas' => grupos.drop(CATEGORIAS).flat_map { |grupo| grupo['conversas'] } }]
   end
 
+  # Todos os motivos, um grupo para cada categoria.
+  def grupos(visiveis = nil)
+    lidos(visiveis).group_by { |resultado| resultado['categoria'] }
+                   .map { |nome, itens| { 'nome' => nome, 'conversas' => itens.map { |item| item.slice(*DA_CONVERSA) } } }
+                   .sort_by { |grupo| [-grupo['conversas'].size, grupo['nome'].to_s] }
+  end
+
+  # O que o Guia lê para responder com os motivos. O cliente já vem com o link da conversa, pronto para citar.
+  # `conversation_id` é o número da tela, como em toda leitura dele.
+  def para_o_guia(visiveis)
+    motivos = grupos(visiveis)
+    { 'revisao' => id, 'titulo' => titulo, 'pedido' => pedido, 'situacao' => status, 'andamento' => resumo, 'selecao' => selecao,
+      'motivos' => motivos.map { |grupo| { 'motivo' => grupo['nome'], 'quantas' => grupo['conversas'].size } },
+      'conversas' => uma_de_cada(motivos) }
+  end
+
+  # Um motivo de cada vez, do mais comum ao menos: quem lê só a primeira parte vê exemplos de todos.
+  def uma_de_cada(motivos)
+    filas = motivos.map { |grupo| grupo['conversas'].map { |lida| linha_do_guia(grupo['nome'], lida) } }
+    maior = filas.map(&:size).max.to_i
+    (0...maior).flat_map { |vez| filas.filter_map { |fila| fila[vez] } }
+  end
+
+  def linha_do_guia(nome, lida)
+    mensagem = "?messageId=#{lida['mensagem']}" if lida['mensagem']
+    { 'cliente' => "[#{quem_e(lida)}](/app/accounts/#{account_id}/conversations/#{lida['numero']}#{mensagem})",
+      'motivo' => nome, 'por_que' => lida['motivo'], 'trecho' => lida['trecho'], 'quem_disse' => lida['disse'],
+      'conversation_id' => lida['numero'] }.compact
+  end
+
+  # Colchete e barra invertida no nome quebrariam o link.
+  def quem_e(lida)
+    lida['cliente'].to_s.tr('[]', '()').delete('\\\\').presence || "Conversa #{lida['numero']}"
+  end
+
   def lidos(visiveis)
-    visiveis ? resultados.select { |resultado| visiveis.include?(resultado['conversa_id']) } : resultados
+    return resultados if visiveis.nil?
+
+    resultados.filter_map do |resultado|
+      id = resultado['conversa_id']
+      resultado.merge('cliente' => visiveis[id]).compact if visiveis.key?(id)
+    end
   end
 
   # As categorias que a IA já deu nesta revisão, da mais comum, para ela repetir o mesmo nome e a contagem valer.

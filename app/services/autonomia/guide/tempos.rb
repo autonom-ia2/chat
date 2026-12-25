@@ -4,13 +4,14 @@
 # ferramentas. O `Registro` acumula em memória e grava uma vez, no fim do turno.
 #
 # - `fila_ms`: do pedido entrar na fila até o job começar;
-# - `agente_ms`, `diagnostico_ms`, `tela_ms`, `catalogo_ms`, `reescrita_ms`, `anexos_ms`: as partes do preparo.
+# - `agente_ms`, `tela_ms`, `catalogo_ms`, `explicacoes_ms`, `reescrita_ms`, `anexos_ms`: as partes do preparo.
 #   `reescrita_ms` é só o que se esperou por ela no fim: ela corre junto com as outras (`ReescritaAdiantada`);
 # - `busca_ms`: a busca na base e a montagem do pedido, até a primeira ida sair;
 # - `preparo_ms`: do começo do job até a primeira ida sair (relógio, não a soma das partes);
 # - `modelo_ms`: a soma das idas; `ferramentas_ms`: o relógio entre uma ida e a seguinte (inclui gravar o consumo);
 # - `resposta_ms`: a busca, as idas e as ferramentas juntas;
-# - `primeira_etapa_ms`, `primeira_palavra_ms`: do começo do job até cada uma sair para a tela (`AoVivo`, #4083);
+# - `primeira_fala_ms`, `primeira_etapa_ms`, `primeira_palavra_ms`: do começo do job até cada uma sair para a tela
+#   (`AoVivo`, #4083). A fala é o que ele diz antes de consultar ("Vou olhar…"); a palavra é a da resposta;
 # - `idas`: cada ida ao modelo que respondeu, com começo, duração e tokens. As ferramentas que ela pediu levam o
 #   número dela em `chamadas[]['ida']`. A ida que falhou não grava consumo e aparece só dentro de `resposta_ms`.
 #

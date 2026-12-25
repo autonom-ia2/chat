@@ -62,6 +62,7 @@ class Crm::Ai::ResponsesClient::LeituraAoVivo
   def evento(evento)
     case evento['type']
     when 'response.output_text.delta' then @ouvinte.texto(evento['delta'].to_s)
+    when 'response.function_call_arguments.delta' then @ouvinte.argumentos(evento['delta'].to_s)
     when 'response.output_item.added' then item(evento['item'].to_h)
     when 'response.completed', 'response.incomplete' then @final = [200, evento['response']]
     when 'response.failed' then falhou(evento.dig('response', 'error').to_h)

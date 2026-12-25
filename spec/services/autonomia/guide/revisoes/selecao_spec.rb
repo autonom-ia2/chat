@@ -62,10 +62,12 @@ RSpec.describe Autonomia::Guide::Revisoes::Selecao do
     expect { ids({ 'de' => '2026-11-23', 'ate' => '2026-11-17' }) }.to raise_error(described_class::Recusado)
   end
 
-  it 'pede filtro a mais acima do teto' do
+  it 'acima do teto, fica com as mais novas e diz quantas são ao todo', :aggregate_failures do
     stub_const('Autonomia::Guide::Revisao::MAX_IDS', 1)
-    2.times { conversa('2026-11-20 10:00') }
+    _antiga, nova = Array.new(2) { conversa('2026-11-20 10:00') }
+    selecao = described_class.new(account: account, user: admin, params: semana)
 
-    expect { ids(semana) }.to raise_error(described_class::Recusado, /período menor/)
+    expect(selecao.ids).to eq([nova.id])
+    expect(selecao.total).to eq(2)
   end
 end
