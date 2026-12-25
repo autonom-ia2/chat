@@ -3,9 +3,9 @@ module Autonomia::Guide::LugarDaAcao
   extend ActiveSupport::Concern
 
   TRAVA_DA_PESSOA = 'autonomia_guide_cartoes'.freeze
-  # Cada confirmação entra no fim da lista.
-  GUARDAR_A_HORA = 'diagnostico = jsonb_set(diagnostico, ARRAY[:chave], COALESCE(diagnostico -> :chave, CAST(\'[]\' AS jsonb)) || ' \
-                   'CAST(:hora AS jsonb))'.freeze
+  # Cada confirmação entra no fim da lista: quando, e o nome da campanha, que pode ser outro no cartão novo.
+  GUARDAR = 'diagnostico = jsonb_set(diagnostico, ARRAY[:chave], COALESCE(diagnostico -> :chave, CAST(\'[]\' AS jsonb)) || ' \
+            'CAST(:valor AS jsonb))'.freeze
 
   class_methods do
     # Uma troca de cartões por vez para cada pessoa, em qualquer conversa dela. Sem isto, duas respostas no mesmo instante
@@ -69,8 +69,8 @@ module Autonomia::Guide::LugarDaAcao
       novos = que_deram_lugar_a(novos).where.not(pedido_id: vistos).pluck(:pedido_id)
     end
     antigos = self.class.where(pedido_id: vistos.without(pedido_id))
-    antigos.update_all([GUARDAR_A_HORA, { chave: ::Autonomia::Guide::TrocaNaFila::CONFIRMADA_NO_NOVO, # rubocop:disable Rails/SkipsModelValidations
-                                          hora: [confirmada_em.iso8601(6)].to_json }])
+    confirmacao = { 'em' => confirmada_em.iso8601(6), 'nome' => ::Autonomia::Guide::OutrasConversas.campos(acao)['title'] }
+    antigos.update_all([GUARDAR, { chave: ::Autonomia::Guide::TrocaNaFila::CONFIRMADA_NO_NOVO, valor: [confirmacao].to_json }]) # rubocop:disable Rails/SkipsModelValidations
   end
 
   # A conversa do cartão novo foi apagada, mas a pessoa já tinha confirmado nele: a campanha está na conta. Sem olhar para
@@ -80,8 +80,9 @@ module Autonomia::Guide::LugarDaAcao
   def campanha_que_ficou
     return if acao.dig('dados', 'caminho', 'id').present? || !corrigida? || conversa_do_novo
 
-    Array(deu_lugar_a(::Autonomia::Guide::TrocaNaFila::CONFIRMADA_NO_NOVO)).reverse_each do |hora|
-      lugar = ::Autonomia::Guide::CartaoDaCampanha::OndeEsta.new(conversa.account, acao, desde: Time.zone.parse(hora))
+    Array(deu_lugar_a(::Autonomia::Guide::TrocaNaFila::CONFIRMADA_NO_NOVO)).reverse_each do |confirmacao|
+      desde = Time.zone.parse(confirmacao['em'])
+      lugar = ::Autonomia::Guide::CartaoDaCampanha::OndeEsta.new(conversa.account, acao, desde: desde, nome: confirmacao['nome'])
       return lugar if lugar.de_campanha? && lugar.campanha.present?
     end
     nil

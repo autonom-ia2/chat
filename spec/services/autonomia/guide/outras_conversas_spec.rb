@@ -78,6 +78,43 @@ RSpec.describe Autonomia::Guide::OutrasConversas do
     expect(saidas).to eq(['Natal dia 25'])
   end
 
+  # A pessoa não deu nome: em cada conversa o Guia inventou um.
+  describe 'a mesma campanha com outro nome' do
+    let(:amanha) { 1.day.from_now.change(usec: 0) }
+
+    def sem_nome(titulo, hora: amanha, mensagem: 'Sua renovação está chegando.', publico: 1)
+      { nome: 'POST campaigns', descricao: { frase: titulo },
+        dados: { caminho: {}, corpo: { title: titulo, inbox_id: caixa.id, message: mensagem, scheduled_at: hora.iso8601,
+                                       audience: [{ type: 'Label', id: publico }] } } }
+    end
+
+    it 'a mesma mensagem, para as mesmas pessoas, na mesma hora: vale o cartão novo, e sai uma vez', :aggregate_failures do
+      antiga = propor(sem_nome('Renovação'))
+      nova = propor(sem_nome('Renovação por SMS', hora: amanha.utc, publico: '1'))
+      expect(antiga.reload).to be_corrigida
+      [antiga, nova].each { |turno| tocar(turno) }
+      expect(saidas.size).to eq(1)
+    end
+
+    it 'já confirmada, chega parada, também com a conversa apagada', :aggregate_failures do
+      antiga = propor(sem_nome('Renovação'))
+      nova = propor(sem_nome('Renovação por SMS'))
+      tocar(nova)
+      expect(propor(sem_nome('Aviso de renovação')).acao).to include('ja_foi' => true)
+      nova.conversa.destroy!
+      expect(propor(sem_nome('Aviso de renovação'), onde: antiga.conversa).acao).to include('ja_foi' => true)
+    end
+
+    it 'com outra hora, outra mensagem ou outro público, é outra campanha', :aggregate_failures do
+      antiga = propor(sem_nome('Renovação'))
+      propor(sem_nome('Lembrete', hora: amanha + 7.days))
+      propor(sem_nome('Aniversário', mensagem: 'Parabéns!'))
+      propor(sem_nome('Clientes novos', publico: 2))
+      expect(antiga.reload).not_to be_corrigida
+      expect(antiga.acao_estado).to be_nil
+    end
+  end
+
   it 'as duas já confirmadas: a fala conta das duas' do
     tocar(propor(campanha))
     tocar(propor(campanha('Páscoa')))

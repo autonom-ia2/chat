@@ -7,11 +7,12 @@ class Autonomia::Guide::CartaoDaCampanha::OndeEsta
   CANAIS = { ::Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido::OFICIAL => 'whatsapp_official',
              ::Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido::SMS => 'sms' }.freeze
 
-  # `acao`: a do turno, como foi proposta. `desde`: quando a pessoa confirmou.
-  def initialize(account, acao, desde: nil)
+  # `acao`: a do turno, como foi proposta. `desde`: quando a pessoa confirmou. `nome`: o da campanha, se saiu com outro.
+  def initialize(account, acao, desde: nil, nome: nil)
     @account = account
     @acao = acao.to_h
     @desde = desde
+    @nome = nome
   end
 
   def de_campanha? = ::Autonomia::Guide::CartaoDaCampanha::LEITORES.key?(@acao['nome'])
@@ -35,7 +36,7 @@ class Autonomia::Guide::CartaoDaCampanha::OndeEsta
 
     corpo = @acao.dig('dados', 'corpo').to_h
     corpo = corpo['campaign'] if corpo['campaign'].is_a?(Hash)
-    nome = corpo['title'].to_s
+    nome = (@nome || corpo['title']).to_s
     [@account.campaigns, @account.whatsapp_api_campaigns.where.not(status: %i[cancelled failed])]
       .map { |lista| lista.where(title: [nome, nome.strip], inbox_id: corpo['inbox_id']) }
   end

@@ -2,8 +2,9 @@
 # conversa, viravam dois envios: a proposta nova toma o lugar da antiga ao nascer (`TrocaNaFila`), e chega parada se a
 # antiga já foi confirmada.
 #
-# O mesmo pedido é o idêntico, ou a campanha de mesmo nome na mesma caixa. Campanha diferente não é tocada. Só sai a antiga:
-# as que esperavam atrás dela seguem na conversa delas.
+# O mesmo pedido é o idêntico, a campanha de mesmo nome na mesma caixa, ou a que manda a mesma mensagem às mesmas pessoas na
+# mesma hora: quando a pessoa não dá um nome, o Guia inventa um em cada conversa. Campanha diferente não é tocada. Só sai a
+# antiga: as que esperavam atrás dela seguem na conversa delas.
 class Autonomia::Guide::OutrasConversas
   # A confirmada há mais tempo é outro pedido, a não ser que a hora dela ainda vá chegar.
   RECENTE = 1.day
@@ -101,17 +102,21 @@ class Autonomia::Guide::OutrasConversas
   end
 
   def ainda_vai_sair?(acao)
-    hora = self.class.campos(acao)['scheduled_at']
-    hora.present? && Time.zone.parse(hora.to_s)&.future? == true
+    hora_futura(acao).present?
+  end
+
+  # nil: é para agora, ou a hora já passou.
+  def hora_futura(acao)
+    Time.zone.parse(self.class.campos(acao)['scheduled_at'].to_s)&.then { |hora| hora if hora.future? }
   rescue ArgumentError
-    false
+    nil
   end
 
   # A jornada de e-mail só cria o rascunho, que `OndeEsta` não procura.
   def de_email?(acao) = acao.dig('dados', 'corpo', 'channel') == ::Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido::EMAIL
 
   def mesmo?(uma, outra)
-    identico?(uma, outra) || (campanha_de(uma).present? && campanha_de(uma) == campanha_de(outra))
+    identico?(uma, outra) || %i[campanha_de o_que_manda].any? { |qual| send(qual, uma).present? && send(qual, uma) == send(qual, outra) }
   end
 
   def identico?(uma, outra) = self.class.o_pedido(uma) == self.class.o_pedido(outra)
@@ -125,5 +130,17 @@ class Autonomia::Guide::OutrasConversas
 
     campos = self.class.campos(acao)
     [campos['title'].to_s.strip, campos['inbox_id'].to_s] if campos['title'].present?
+  end
+
+  # A campanha nova sem o nome: de onde sai, para quem, o que diz e quando.
+  def o_que_manda(acao)
+    return unless ::Autonomia::Guide::CartaoDaCampanha::Leitura::MANDAM.include?(acao['nome'])
+
+    campos = self.class.campos(acao)
+    mensagem = [(campos['message'] || campos['message_body']).to_s.strip, campos['template_params'].presence]
+    return if mensagem.none?(&:present?)
+
+    publico = Array.wrap(campos['audience']).map { |item| item.to_h.values_at('type', 'id').map(&:to_s) }.sort
+    [campos['inbox_id'].to_s, publico, acao.dig('dados', 'corpo', 'campaign_import_id').to_s, mensagem, hora_futura(acao)]
   end
 end
