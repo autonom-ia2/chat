@@ -58,7 +58,7 @@ const categorias = [
   {
     nome: 'Demora na resposta',
     conversas: [
-      { numero: 11, motivo: 'Esperou dois dias' },
+      { numero: 11, cliente: 'Renata Bastos', motivo: 'Esperou dois dias' },
       { numero: 12, motivo: 'Ninguém respondeu' },
     ],
   },
@@ -191,6 +191,9 @@ describe('GuideRevisao', () => {
       '/app/accounts/7/conversations/11',
       '/app/accounts/7/conversations/12',
     ]);
+    expect(links[0].text()).toContain('Renata Bastos');
+    expect(links[0].text()).not.toContain('11');
+    expect(links[1].text()).toContain('MOTIVOS.CONVERSA:{"numero":12}');
     expect(wrapper.text()).toContain('Esperou dois dias');
   });
 
