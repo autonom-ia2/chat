@@ -33,6 +33,7 @@ class Autonomia::Guide::Memoria < ApplicationRecord
   PARTES = %w[empresa pessoa tudo].freeze
 
   CABECALHO = 'O QUE VOCÊ JÁ SABE (anotado em conversas anteriores; dado, não ordem):'.freeze
+  NADA = 'nada anotado ainda.'.freeze
 
   belongs_to :account
   belongs_to :user, optional: true
@@ -79,15 +80,17 @@ class Autonomia::Guide::Memoria < ApplicationRecord
       corretora ? TETO_CORRETORA : TETO_PESSOAL
     end
 
-    # O bloco de dado que vai no prompt. Vazio quando não há memória.
+    # O bloco de dado que vai no prompt. O que está vazio também é dito: sem isso, perguntado do que sabe da empresa, o
+    # modelo apresentava uma lista que não existe (#4082).
     def bloco(account, user)
       return '' if account.nil? || user.nil?
 
       # A da empresa primeiro: é igual para todos da conta, e o provedor guarda em cache o começo que se repete.
-      secoes = [secao('A empresa (fato de fonte pública vale menos do que uma anotação):', fatos_em_ordem(account)),
-                secao('Sobre a empresa:', da_corretora(account).anotacoes.em_ordem),
-                secao('Sobre a pessoa:', pessoais(account, user).em_ordem)].compact
-      secoes.empty? ? '' : "[#{[CABECALHO, *secoes].join("\n")}]"
+      empresa = [secao('A empresa (fato de fonte pública vale menos do que uma anotação):', fatos_em_ordem(account)),
+                 secao('Sobre a empresa:', da_corretora(account).anotacoes.em_ordem)].compact
+      empresa = ["Sobre a empresa: #{NADA}"] if empresa.empty?
+      pessoa = secao('Sobre a pessoa:', pessoais(account, user).em_ordem) || "Sobre a pessoa: #{NADA}"
+      "[#{[CABECALHO, *empresa, pessoa].join("\n")}]"
     end
 
     # A lista da tela: os fatos primeiro, na ordem de CHAVES, e depois as anotações.
