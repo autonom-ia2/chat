@@ -172,9 +172,10 @@ class Carteira::Coberturas::Ler
     (documento ? ancora.documento(documento) : ancora.escrito(segurado.name)).present?
   end
 
-  def de_outro_seguro?(lidas)
-    aviso = Carteira::Coberturas::Diferenca.new(@apolice, lidas.slice('numero', 'fim_vigencia')).call
-    aviso.to_h['caso'] == Carteira::Coberturas::Diferenca::NUMERO
+  # O número que foi lido já é de outro seguro da conta. -> o aviso, ou nil.
+  def aviso_do_numero(lidas)
+    aviso = Carteira::Coberturas::Diferenca.new(@apolice, lidas.to_h.slice('numero', 'fim_vigencia')).call
+    aviso if aviso.to_h['caso'] == Carteira::Coberturas::Diferenca::NUMERO
   end
 
   # O PDF conferido pode ter outro documento: com o do seguro, a IA ignoraria as páginas dele.
@@ -195,7 +196,7 @@ class Carteira::Coberturas::Ler
 
   def mesma_apolice?(lidas, paginas)
     return true if vale_mesmo_diferente?
-    return !de_outro_seguro?(lidas) if e_a_apolice_do_dono?
+    return aviso_do_numero(lidas).nil? if e_a_apolice_do_dono?
 
     mesmo_fim?(lidas) && (mesmo_numero?(lidas) || (lidas['numero'].blank? && Carteira::Leitor::Ancora.new(paginas).codigo(@apolice.numero).present?))
   end
@@ -232,7 +233,7 @@ class Carteira::Coberturas::Ler
     pago = lido.motivo == :modelo_falhou || motivo == 'outra_apolice'
     raise (pago ? Carteira::Coberturas::Pergunta::FalhouPago : Carteira::Leitor::Campos::Falhou), 'diferenca' if FALHAS.include?(lido.motivo)
 
-    aviso = aviso_de(lido)
+    aviso = aviso_de(lido, lidas)
     return vazia(motivo).merge({ 'diferente' => aviso }.compact) unless Carteira::Coberturas::Diferenca.da_mesma_pessoa?(aviso)
 
     return do_mesmo_carro(aviso, lidas) if mesmo_carro?
@@ -240,9 +241,12 @@ class Carteira::Coberturas::Ler
     vazia(motivo).merge(paginas.ocr_falhou? ? { 'diferente' => aviso } : de_outro_carro(aviso))
   end
 
-  def aviso_de(lido)
+  # Com a palavra da pessoa, o "não é uma apólice" da IA cai, e o número de outro seguro, já lido nas coberturas, continua avisado.
+  def aviso_de(lido, lidas)
     aviso = Carteira::Coberturas::Diferenca.do_resultado(@apolice, lido)
-    aviso unless aviso.to_h['caso'] == Carteira::Coberturas::Diferenca::NAO_E_APOLICE && e_apolice?
+    return aviso unless aviso.to_h['caso'] == Carteira::Coberturas::Diferenca::NAO_E_APOLICE && e_apolice?
+
+    aviso_do_numero(lidas) if Carteira::Coberturas::EApolice.dita?(@apolice)
   end
 
   # Alguém disse que é, ou o papel traz o número, as datas e o segurado deste seguro (#4222).

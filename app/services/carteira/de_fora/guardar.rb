@@ -39,6 +39,7 @@ class Carteira::DeFora::Guardar
     @pessoa = pessoa
     @account = pessoa.account
     @user = user
+    @e_apolice = e_apolice
     @estados = e_apolice ? [*PODE_GUARDAR, 'recusado'] : PODE_GUARDAR
   end
 
@@ -158,7 +159,7 @@ class Carteira::DeFora::Guardar
                                                                          lembrete_aceito_em: (Time.current if quer_lembrete)))
     apolice.eventos.create!(tipo: CHEGOU, quando: Time.current, user: @user, valores: { lembrete: quer_lembrete, leitura: item.leitura_id })
     passar_o_pdf(item, apolice)
-    Carteira::Coberturas::EApolice.marcar(apolice) if item.estado == 'recusado'
+    Carteira::Coberturas::EApolice.marcar(apolice) if @e_apolice
     item.leitura.destroy!
     apolice
   end

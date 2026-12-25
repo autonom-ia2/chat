@@ -165,6 +165,16 @@ RSpec.describe 'Carteira de seguros: seguro de outra corretora', type: :request 
                                         coberturas_do_pdf: seguro.pdf.blob_id)
     end
 
+    it 'a palavra dela vale também quando a leitura saiu e a nova aceitou o PDF' do
+      leitura_id = ler_e_responder
+      campos = { tipo: 'auto', seguradora: 'Seguradora Escrita', termina: '2027-03-10', corretora: '' }
+      post caminho, params: { leituraId: leitura_id, querLembrete: true, campos: campos, eApolice: true }, headers: admin.create_new_auth_token,
+                    as: :json
+
+      expect(response).to have_http_status(:created)
+      expect(pessoa.apolices.sole.coberturas).to eq('e_apolice' => {})
+    end
+
     it 'guarda com o lembrete: de fora, da pessoa da tela, com a corretora, o PDF e a história; a leitura sai' do
       leitura_id = ler_e_responder(campos: lido.merge('segurado_documento' => '10020030088'))
 
