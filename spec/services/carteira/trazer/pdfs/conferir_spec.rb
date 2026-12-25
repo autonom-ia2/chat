@@ -70,7 +70,8 @@ RSpec.describe Carteira::Trazer::Pdfs::Conferir do
       expect { described_class.new(em_duvida).call('campos' => { 'tipo' => 'auto' }) }.to raise_error(CustomExceptions::CarteiraRecusa)
 
       described_class.new(em_duvida).call('eApolice' => true)
-      expect(conferir[:itens].sole).to include(estado: 'lido', faltam: contain_exactly('tipo', 'seguradora', 'termina', 'nome'))
+      vista = Carteira::Trazer::Pdfs::Conferir.new(leitura.reload).call
+      expect(vista[:itens].sole).to include(estado: 'lido', faltam: contain_exactly('tipo', 'seguradora', 'termina', 'nome'))
 
       described_class.new(em_duvida).call('campos' => { 'tipo' => 'auto', 'seguradora' => 'Seguradora Exemplo', 'termina' => '2027-05-01',
                                                         'nome' => 'Pessoa Escrita Exemplo' })

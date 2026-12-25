@@ -4,8 +4,9 @@
 #   AUTONOMIA_EVAL_PAGO=1 CARTEIRA_LEITOR_BATERIA=1 OPENAI_API_KEY=<chave de DESENVOLVIMENTO> \
 #     bundle exec rake carteira:leitor:bateria
 #
-# Cada caso é uma chamada paga: FORA DO CI de propósito, e só roda com orçamento aprovado pelo dono. Sem as duas
-# variáveis e a chave, a tarefa para antes de qualquer chamada. A chave nunca é impressa e nunca é a de produção.
+# Cada caso é uma chamada paga, ou duas quando a IA diz que não é uma apólice (#4222): FORA DO CI de propósito, e só roda
+# com orçamento aprovado pelo dono. Sem as duas variáveis e a chave, a tarefa para antes de qualquer chamada. A chave
+# nunca é impressa e nunca é a de produção.
 # Em produção (`Rails.env.production?`) e na CI (variável `CI`) a tarefa para sempre, mesmo com tudo ligado: lá a
 # chave seria a de produção, e na CI ninguém aprovou o gasto.
 #
@@ -35,6 +36,8 @@ class CarteiraLeitorBateria
   TOKENS_FIXOS = 2_500
   TOKENS_POR_PAGINA = 2_000
   POR_MILHAO = 1_000_000.0
+  # O leitor pergunta de novo quando a IA diz que não é uma apólice.
+  LEITURAS_POR_CASO = 2
   GABARITO = 'spec/fixtures/carteira/gabarito.json'.freeze
   CONTEM = 'contem'.freeze
 
@@ -55,11 +58,11 @@ class CarteiraLeitorBateria
     COMO_LIGAR unless ligada?
   end
 
-  # O pior caso de uma pergunta, em dólar, na tarifa do modelo do leitor.
+  # O pior caso de um PDF, em dólar, na tarifa do modelo do leitor.
   def self.teto_por_caso
     tarifa = Crm::Ai::Pricing.rate(Carteira::Leitor::Campos::MODEL)
     entrada = TOKENS_FIXOS + (Carteira::Leitor::Paginas::MAXIMO * TOKENS_POR_PAGINA)
-    ((entrada * tarifa[:input]) + (Carteira::Leitor::Campos::MAX_OUTPUT_TOKENS * tarifa[:output])) / POR_MILHAO
+    LEITURAS_POR_CASO * ((entrada * tarifa[:input]) + (Carteira::Leitor::Campos::MAX_OUTPUT_TOKENS * tarifa[:output])) / POR_MILHAO
   end
 
   # Compara um resultado com o caso do gabarito. Devolve { errados: [nomes], nao_achou: [nomes] }; só nomes de campo.
@@ -132,7 +135,7 @@ class CarteiraLeitorBateria
     raise ArgumentError, self.class.por_que_nao_roda unless self.class.ligada?
 
     credencial = { api_key: ENV.fetch(CHAVE), api_base: ENV.fetch('OPENAI_API_BASE', nil).presence, source: :bateria }
-    # Sem nova tentativa: o teto de gasto conta uma chamada por caso.
+    # Sem nova tentativa: o teto de gasto conta só as leituras de cada caso.
     Crm::Ai::ResponsesClient.new(credential: credencial, max_retries: 0)
   end
 

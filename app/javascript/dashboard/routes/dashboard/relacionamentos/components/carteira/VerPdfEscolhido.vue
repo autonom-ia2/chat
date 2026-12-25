@@ -28,6 +28,7 @@ watch(
 onScopeDispose(soltar);
 </script>
 
+<!-- eslint-disable-next-line vue/no-root-v-if -->
 <template>
   <a
     v-if="doArquivo || url"
