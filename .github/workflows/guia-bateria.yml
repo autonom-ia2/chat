@@ -140,7 +140,8 @@ jobs:
             done
           fi
           exemplos=()
-          for caso in $CASOS; do exemplos+=(-e "$caso "); done
+          # O espaço dos dois lados: sem o da frente, "P01 " também rodaria (e cobraria) o CP01.
+          for caso in $CASOS; do exemplos+=(-e " $caso "); done
           # Caso reprovado faz o rspec sair com 1: quem julga é o placar.
           bundle exec rspec "${exemplos[@]}" spec/services/autonomia/guide/bateria_admin_eval_spec.rb \
             --format progress --format json --out "$RELATORIO" > "$SAIDA" 2>&1 || true

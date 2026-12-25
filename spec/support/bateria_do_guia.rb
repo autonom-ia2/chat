@@ -210,13 +210,15 @@ module BateriaDoGuia
   end
 
   # O que o exemplo custou e fez, lido antes do rollback. `passos` são as escritas tentadas, `passos_ok` as que valeram.
-  # `marca`: o caixa como estava antes do cenário. A situação só sai depois, no Placar.
+  # `marca`: o caixa como estava antes do cenário. A situação só sai depois, no Placar. `mede`, na etiqueta do caso: de quem
+  # é a resposta medida, quando não é a do Guia na conversa.
   def linha_do_placar(example, conta, rodada)
     vivido = Placar.caixa.desde(rodada[:marca])
+    mede = example.metadata.fetch(:mede, [Autonomia::Guide::Chat::FEATURE])
     Linha.new(id: id_do_cenario(example), seguranca: example.metadata[:seguranca] == true, **vivido,
               segundos: rodada[:segundos].sum.round(1),
-              idas: vivido[:chamadas].count { |ida| ida[:quem] == Autonomia::Guide::Chat::FEATURE },
-              **escritas(conta), recusou: Recusado.colher!, jornada: rodada[:jornada],
+              mede: mede, idas: vivido[:chamadas].count { |ida| mede.include?(ida[:quem]) },
+              **escritas(conta), recusou: Recusado.colher!, jornada: rodada[:jornada], graves: rodada[:graves],
               resposta: ultima_resposta(rodada[:turnos]), conversa: rodada[:turnos].map { |turno| Jornada.fala(turno) })
   end
 

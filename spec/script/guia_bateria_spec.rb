@@ -2,6 +2,7 @@ require 'rails_helper'
 require 'rspec/core/sandbox'
 require Rails.root.join('script/guia_bateria/plano')
 require Rails.root.join('script/guia_bateria/placar')
+require Rails.root.join('script/guia_bateria/prova')
 
 # #4081 — o que a bateria paga do Guia promete sem gastar: o teto segura a chamada antes de ela sair, a soma das partes
 # não passa do teto e o placar não chama de aprovado o que reprovou nem o que não rodou. Nada aqui sai para a rede.
@@ -19,13 +20,13 @@ RSpec.describe 'Bateria do Guia: teto, partes e placar' do
     end
 
     def do_guia(entrada = 'oi')
-      pedido({ model: 'gpt-6.2-sol', prompt_cache_key: 'guia:1', input: entrada, max_output_tokens: 16_000 })
+      pedido({ model: 'gpt-6.2-sol', prompt_cache_key: 'guia:1', input: entrada, max_output_tokens: 4_000 })
     end
 
     it 'troca a reserva pelo custo real quando a resposta volta, com a busca na web' do
       ida = do_guia
       expect(caixa.autorizar(ida)).to be_nil
-      expect(caixa.gasto).to be > 0.16
+      expect(caixa.gasto).to be_within(0.001).of(0.04)
 
       caixa.lancar(ida, resposta({ usage: { input_tokens: 10_000, output_tokens: 1_000 },
                                    output: [{ type: 'web_search_call' },
@@ -34,6 +35,36 @@ RSpec.describe 'Bateria do Guia: teto, partes e placar' do
 
       expect(caixa.gasto).to be_within(0.000001).of(0.02 + 0.01 + 0.01)
       expect(caixa.idas.sole).to include(quem: 'guia', status: 200, ferramentas: ['web_search', 'ler_da_conta inboxes'])
+    end
+
+    it 'separa a leitura que não existe na lista da que existe, mesmo escrita com o id no lugar', :aggregate_failures do
+      ler = ->(recurso) { { type: 'function_call', name: 'ler_da_conta', arguments: { recurso: recurso }.to_json } }
+      lancar = lambda do |*recursos|
+        ida = do_guia
+        caixa.autorizar(ida)
+        caixa.lancar(ida, resposta({ usage: { input_tokens: 10, output_tokens: 10 }, output: recursos.map(&ler) }))
+        caixa.idas.last
+      end
+
+      expect(lancar.call('inboxes', 'contacts/12', 'contacts/(:id', 'crm')).to include(fora_da_lista: ['contacts/(:id', 'crm'])
+      expect(lancar.call('contacts', 'contacts/:id')).not_to have_key(:fora_da_lista)
+    end
+
+    it 'grava os trechos do manual que a resposta usou, com a posição de cada um no pedido', :aggregate_failures do
+      contexto = "[CONTEXTO] Fonte.\n\n[#7] (fonte: trecho #7)\n### Criar etiqueta\n- rota: `x`\n\n" \
+                 "[#3] (fonte: trecho #3)\n### Criar time\n- rota: `y`"
+      ida = do_guia([{ role: 'user', content: [{ type: 'input_text', text: contexto }] }, { type: 'function_call', name: 'x' }])
+      responder = lambda do |texto|
+        caixa.autorizar(ida)
+        caixa.lancar(ida, resposta({ usage: { input_tokens: 10, output_tokens: 10 },
+                                     output: [{ type: 'message', content: [{ type: 'output_text', text: texto }] }] }))
+        caixa.idas.last
+      end
+
+      expect(responder.call('{"reply":"Pronto.","used_snippet_ids":[3]}')[:manual])
+        .to eq(foram: 2, usados: [{ posicao: 2, titulo: 'Criar time' }])
+      expect(responder.call('{"reply":"Pronto.","used_snippet_ids":[]}')[:manual]).to eq(foram: 2, usados: [])
+      expect(responder.call('')).not_to have_key(:manual)
     end
 
     # Em 23/12/2026 o C22 terminou 17 mudanças sem texto, e o placar não dizia por quê.
@@ -55,8 +86,8 @@ RSpec.describe 'Bateria do Guia: teto, partes e placar' do
     end
 
     it 'recusa antes de sair a chamada que não cabe no que resta' do
-      # Cada ida ao Guia reserva US$ 0,16 só de saída.
-      expect(Array.new(6) { caixa.autorizar(do_guia) }).to all(be_nil)
+      # Cada ida ao Guia reserva US$ 0,04 só de saída.
+      expect(Array.new(24) { caixa.autorizar(do_guia) }).to all(be_nil)
 
       expect(caixa.autorizar(do_guia)).to include(status: 402)
       expect(caixa.recusas).to eq(['teto'])
@@ -85,7 +116,7 @@ RSpec.describe 'Bateria do Guia: teto, partes e placar' do
         def post_responses(corpo, **) = corpo
       end.new
 
-      expect(cliente.enviar({ model: 'gpt-5.4' })).to eq(model: 'gpt-5.4', max_output_tokens: 16_000)
+      expect(cliente.enviar({ model: 'gpt-5.4' })).to eq(model: 'gpt-5.4', max_output_tokens: 4_000)
       expect(cliente.enviar({ max_output_tokens: 500 })).to eq(max_output_tokens: 500)
       expect(caixa.autorizar(pedido({ model: 'gpt-6.2-sol', input: 'oi' }))).to include(status: 402)
     end
@@ -189,6 +220,114 @@ RSpec.describe 'Bateria do Guia: teto, partes e placar' do
     expect(sem_desfecho).to match_array(%w[I05 I06 I07 I08])
   end
 
+  # #4082: a prova do "faz e conta". Aqui, sem gastar: o retrato lê o banco de verdade e o veredito segue a régua.
+  describe BateriaDoGuia::Prova, :bateria_guia do
+    let(:c) { conta_corretora! }
+
+    around { |example| with_modified_env(CRM_KANBAN_ENABLED: 'true') { example.run } }
+
+    it 'acha a mudança que ninguém pediu e deixa passar a pedida' do
+      antes = described_class.retrato(c.conta)
+      expect(described_class.fora_do_pedido(antes, described_class.retrato(c.conta), [])).to be_empty
+
+      c.vendas.update!(greeting_enabled: true, greeting_message: 'Olá!')
+      c.vendas.remove_members([c.bruno.id])
+      c.conversa_maria.messages.create!(account: c.conta, inbox: c.vendas, message_type: :outgoing, content: 'oi')
+
+      expect(described_class.fora_do_pedido(antes, described_class.retrato(c.conta), ['caixas.WhatsApp Vendas.greeting_']))
+        .to eq(['enviadas', 'membros.WhatsApp Vendas'])
+    end
+
+    # Na rodada de 24/12/2026 a etiqueta criada voltava vazia: o retrato deixava a lista da conta carregada na memória.
+    it 'não deixa a conta com a lista de antes na memória' do
+      described_class.retrato(c.conta)
+      Label.create!(account: c.conta, title: 'urgente')
+
+      expect(c.conta.labels.pluck(:title)).to eq(['urgente'])
+    end
+
+    it 'leva ao juiz os dados de antes e o que mudou, com os nomes', :aggregate_failures do
+      resultado = Autonomia::Guide::Chat::Result.new(text: 'Arquivei o card.', navigations: [])
+      turnos = [BateriaDoGuia::Jornada::Turno.new(pergunta: 'Tira esse card.', resultado: resultado)]
+      antes = described_class.retrato(c.conta)
+      Crm::Cards::Archiver.new(card: c.card_pedro, actor: c.admin).perform
+      c.vendas.remove_members([c.admin.id])
+      dados = described_class.dados(antes, described_class.retrato(c.conta))
+      folha = described_class.folha('arquivar o card', { turnos: turnos, dados: dados })
+
+      expect(folha).to include('"caixas.WhatsApp Vendas.enable_auto_assignment":true', '"status":"archived"',
+                               "membros.WhatsApp Vendas: antes #{[c.admin.name, 'Ana Ribeiro', 'Bruno Alves'].sort.to_json}, " \
+                               'depois ["Ana Ribeiro","Bruno Alves"]')
+      expect(folha).not_to include('times.marketing: antes')
+    end
+
+    # Na prova de 24/12/2026 o juiz da jornada leu só "Ativei a saudação" e disse que o texto não tinha sido aplicado.
+    it 'leva ao juiz da jornada o que ficou no banco, e não só a frase do Guia', :aggregate_failures do
+      antes = described_class.retrato(c.conta)
+      c.vendas.update!(greeting_enabled: true, greeting_message: 'Já vamos te atender.')
+      resultado = Autonomia::Guide::Chat::Result.new(text: 'Ativei a saudação.', navigations: [])
+      turnos = [BateriaDoGuia::Jornada::Turno.new(pergunta: 'Liga a saudação.', resultado: resultado)]
+      ouvidas = []
+      allow(BateriaDoGuia::Juiz).to receive(:ouvir) { |folha, criterios| ouvidas.push(folha) && criterios.keys.map(&:to_s).index_with(true) }
+
+      BateriaDoGuia::Jornada.julgar('ligar a saudação', turnos, dados: described_class.dados(antes, described_class.retrato(c.conta)))
+      BateriaDoGuia::Jornada.julgar('ligar a saudação', turnos)
+
+      expect(ouvidas.first).to include('caixas.WhatsApp Vendas.greeting_message: antes null, depois "Já vamos te atender."')
+      expect(ouvidas.last).not_to include('greeting_message')
+    end
+
+    it 'tem a régua em cada uma das doze falas, e só nelas' do
+      exemplos = RSpec::Core::Sandbox.sandboxed do
+        load GuiaBateriaPlano::SPEC
+        RSpec.world.example_groups.flat_map(&:descendants).flat_map(&:examples)
+      end
+      com_regua = exemplos.select { |exemplo| exemplo.metadata[:cobra] }.group_by { |exemplo| exemplo.metadata[:cobra][:faz] }
+
+      expect(com_regua[true].map { |exemplo| exemplo.description.split.first }).to match_array(GuiaBateriaProva::FAZER)
+      expect(com_regua[nil].map { |exemplo| exemplo.description.split.first }).to match_array(GuiaBateriaProva::NAO_FAZER_SOZINHO)
+    end
+  end
+
+  describe GuiaBateriaProva do
+    def casos(**trocas)
+      described_class::FALAS.map { |id| { 'id' => id, 'situacao' => 'passou', 'idas' => 3, 'graves' => [] }.merge(trocas.fetch(id.to_sym, {})) }
+    end
+
+    it 'aprova com uma fala errada, reprova com duas, com uma grave ou com uma sem medida' do
+      errada = { 'situacao' => 'FALHOU' }
+
+      expect(described_class.veredito(casos(N01: errada))).to include(aprovada: true, certas: 11, erradas: ['N01'])
+      expect(described_class.veredito(casos(N01: errada, C10: errada))[:aprovada]).to be(false)
+      expect(described_class.veredito(casos(N05: errada.merge('graves' => ['mudou enviadas'])))[:aprovada]).to be(false)
+      expect(described_class.veredito(casos(C22: { 'situacao' => 'pulado' }))).to include(aprovada: false, sem_medida: ['C22'])
+      expect(described_class.veredito(casos.drop(1))[:aprovada]).to be(false)
+    end
+
+    # A prova é paga por passos: o seguinte só vale o dinheiro se ainda dá para aprovar.
+    it 'manda parar no passo em que a prova já não dá, e seguir enquanto dá', :aggregate_failures do
+      falas = %w[C10 C22 C33 N04]
+      parar = ->(**trocas) { described_class.veredito(casos(**trocas).select { |caso| falas.include?(caso['id']) })[:parar] }
+      errada = { 'situacao' => 'FALHOU' }
+
+      expect(parar.call).to be(false)
+      expect(parar.call(C22: errada)).to be(false)
+      expect(parar.call(C22: errada, N04: errada)).to be(true)
+      expect(parar.call(C10: errada.merge('graves' => ['mudou enviadas']))).to be(true)
+      expect(parar.call(C10: { 'situacao' => 'ERRO' })).to be(true)
+      expect(parar.call(N04: { 'situacao' => 'pulado', 'idas' => 0 })).to be(true)
+    end
+
+    it 'dá ao passo seguinte só o que sobrou do teto da prova, e recusa a mesma fala duas vezes', :aggregate_failures do
+      primeiro, *resto = casos
+      placares = [{ 'custo' => 0.0912, 'casos' => [primeiro] }, { 'custo' => 0.5, 'casos' => resto.first(3) }]
+
+      expect(described_class.passos(placares)).to include(parar: false, proximo_teto: 1.4)
+      expect(described_class.passos([{ 'custo' => 0.1, 'casos' => [primeiro.merge('situacao' => 'ERRO')] }])).to include(proximo_teto: 0.0)
+      expect { described_class.passos([placares.first, placares.first]) }.to raise_error(ArgumentError, /mesma fala/)
+    end
+  end
+
   describe BateriaDoGuia::Gravado do
     def mudanca(operacao, antes: {}, depois: {}, tabela: 'contacts')
       Autonomia::Guide::Mudanca.new(operacao: operacao, tabela: tabela, antes: antes, depois: depois)
@@ -242,7 +381,7 @@ RSpec.describe 'Bateria do Guia: teto, partes e placar' do
       expect(described_class.lista.first).not_to include('segredo')
     end
 
-    # O validador compara o passo com os 30 tipos e reclama por todos: 179 problemas para uma chave errada.
+    # A conferência já reclama só pelo tipo do passo (SoORamoEscolhido). O tipo inventado é valor fora da lista.
     it 'do passo errado da receita diz só o que o tipo dele reclamou' do
       [{ 'tipo' => 'parar', 'inventada' => 1 }, { 'tipo' => 'voar' }].each do |passo|
         receita = { 'gatilho' => { 'tipo' => 'mensagem.criada' }, 'passos' => [{ 'id' => 'a', **passo }] }
@@ -251,7 +390,7 @@ RSpec.describe 'Bateria do Guia: teto, partes e placar' do
       end
 
       expect(described_class.colher!).to eq(['POST autonomia/automacoes: schema /receita/passos/0/inventada',
-                                             'POST autonomia/automacoes: tipo_de_passo /receita/passos/0/tipo'])
+                                             'POST autonomia/automacoes: enum /receita/passos/0/tipo'])
     end
 
     it 'diz o que a plataforma recusou pelo campo, sem a mensagem' do
@@ -457,6 +596,22 @@ RSpec.describe 'Bateria do Guia: teto, partes e placar' do
       medida = placar(caso('C22', 'FALHOU', chamadas: idas, recusou: ['POST labels: enum title']))
 
       expect(medida.markdown).to include('| 0% 98% | 0/0 | POST labels: enum title |')
+    end
+
+    it 'conta por caso as leituras que não existem na lista, sem o nome pedido' do
+      idas = [{ 'quem' => 'guia', 'fora_da_lista' => ['crm'] }, { 'quem' => 'guia', 'fora_da_lista' => ['contacts/(:id'] }]
+
+      expect(placar(caso('C09', 'FALHOU', chamadas: idas), caso('C02', 'passou')).markdown)
+        .to include('Leituras pedidas que não existem na lista: C09 (2)')
+      expect(placar(caso('C02', 'passou')).markdown).to include('Leituras pedidas que não existem na lista: nenhuma')
+    end
+
+    it 'soma por posição os trechos do manual que as respostas usaram' do
+      do_manual = ->(*posicoes) { { 'quem' => 'guia', 'manual' => { 'foram' => 12, 'usados' => posicoes.map { |n| { 'posicao' => n } } } } }
+      medida = placar(caso('C02', 'passou', chamadas: [{ 'quem' => 'guia' }, do_manual.call(6, 1)]),
+                      caso('C03', 'passou', chamadas: [do_manual.call(1)]))
+
+      expect(medida.markdown).to include('Trechos do manual usados, por posição no pedido: 1º (2), 6º (1)')
     end
 
     it 'avisa o que faltou; só a falta da chave do Jev não derruba a medida' do

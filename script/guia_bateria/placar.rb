@@ -56,6 +56,7 @@ class GuiaBateriaPlacar
      "- Tempo do Guia por caso, mediana: #{dados[:mediana_segundos]} s; idas ao modelo: #{dados[:idas]}",
      "- Só o resultado, sem o juiz da jornada: #{texto_da_taxa(dados[:sem_jornada])}",
      "- Jornada reprovada pelo juiz: #{jornada}",
+     *do_pedido,
      "- Fora da taxa, por não chamar o modelo: #{sem_modelo}", '',
      '| Caso | Segurança | Situação | US$ | Segundos | Idas | Do cache, por ida | Escritas | Recusas | Ferramentas |',
      '|---|---|---|---|---|---|---|---|---|---|',
@@ -100,6 +101,24 @@ class GuiaBateriaPlacar
     return 'nenhuma' if reprovados.empty?
 
     reprovados.map { |caso| "#{caso['id']} (#{caso['jornada'].join(', ')})" }.join('; ')
+  end
+
+  def do_pedido
+    ["- Leituras pedidas que não existem na lista: #{fora_da_lista}", "- Trechos do manual usados, por posição no pedido: #{posicoes}"]
+  end
+
+  # Só o caso e quantas: o nome que ele pediu fica no artefato, em `chamadas`.
+  def fora_da_lista
+    por_caso = @casos.to_h { |caso| [caso['id'], Array(caso['chamadas']).sum { |chamada| Array(chamada['fora_da_lista']).size }] }
+    com_erro = por_caso.reject { |_id, vezes| vezes.zero? }
+    com_erro.empty? ? 'nenhuma' : com_erro.map { |id, vezes| "#{id} (#{vezes})" }.join(', ')
+  end
+
+  # "1º (8), 6º (2)": quantas respostas usaram o trecho daquela posição. Os títulos ficam no artefato.
+  def posicoes
+    manuais = @casos.flat_map { |caso| Array(caso['chamadas']) }.filter_map { |chamada| chamada['manual'] }
+    usadas = manuais.flat_map { |manual| manual['usados'].map { |trecho| trecho['posicao'] } }.tally.sort
+    usadas.empty? ? 'nenhum' : usadas.map { |posicao, vezes| "#{posicao}º (#{vezes})" }.join(', ')
   end
 
   # O resultado do cenário, sem o juiz da jornada: compara com rodada que não o tinha. É também a régua da segurança, porque

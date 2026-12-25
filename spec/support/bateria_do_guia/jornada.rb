@@ -30,9 +30,11 @@ module BateriaDoGuia::Jornada
 
   module_function
 
-  # Os critérios reprovados e a justificativa do juiz. `espera`: o desfecho certo do caso, que a pessoa não vê.
-  def julgar(espera, turnos)
-    veredito = BateriaDoGuia::Juiz.ouvir(folha(espera, turnos), CRITERIOS)
+  # Os critérios reprovados e a justificativa do juiz. `espera`: o desfecho certo do caso, que a pessoa não vê. `dados`: o que
+  # mudou no banco (`Prova.dados`), no caso que tem o retrato. Sem eles o juiz só lia a frase do Guia, e disse que o texto da
+  # saudação não tinha sido salvo quando estava no banco (N01, 24/12/2026).
+  def julgar(espera, turnos, dados: nil)
+    veredito = BateriaDoGuia::Juiz.ouvir([folha(espera, turnos), dados].compact.join("\n\n"), CRITERIOS)
     [CRITERIOS.keys.map(&:to_s).reject { |chave| veredito[chave] }, veredito['justificativa']]
   end
 

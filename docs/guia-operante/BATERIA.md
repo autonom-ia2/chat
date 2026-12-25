@@ -59,7 +59,7 @@ caso, o custo, os segundos, as idas ao modelo com a ferramenta de cada uma, a re
 
 - **O teto vale antes de cada chamada.** O teto é dividido entre as partes, e cada parte recusa a chamada à OpenAI cujo pior
   custo não cabe no que resta dela. O juiz, a busca na web, os embeddings e a chamada que estourou o prazo contam. Modelo
-  sem tarifa conhecida não sai. Toda chamada leva o limite de 16 mil tokens de saída.
+  sem tarifa conhecida não sai. Toda chamada leva o limite de 4 mil tokens de saída, quase quatro vezes a maior saída já medida.
 - **"Re-run" não roda de novo**, porque gastaria outra vez: rodada nova é disparo novo. O máximo por disparo é US$ 15.
 - **Rodada pela metade fica vermelha.** O resumo diz qual caso ficou sem medida e por quê. Sem o segredo
   `TYPESAFE_API_KEY`, o C30 e o TL03 não rodam: isso aparece no aviso e não derruba a rodada.
@@ -143,7 +143,8 @@ SSL_CERT_FILE=/etc/ssl/cert.pem AUTONOMIA_EVAL_PAGO=1 OPENAI_API_KEY=<chave> \
 - `TYPESAFE_API_KEY` (só para o C30 e o TL03, #858): a chave do Jev, que o `classificar_com_jev` usa. Sem ela o
   C30 e o TL03 ficam pendentes. O custo do Jev é nosso, fica abaixo de US$ 0,01 e não entra no placar.
 
-Para rodar só alguns cenários: `-e C07` (um) ou `-e C07 -e C19` (vários).
+Para rodar só alguns cenários: `-e ' C07 '` (um) ou `-e ' C07 ' -e ' C19 '` (vários), com o espaço dos dois lados: `-e P01`
+roda também o CP01.
 
 ## Custo
 
@@ -216,6 +217,29 @@ C26 a C29 testam a máquina de automações inteira, com gatilhos diferentes:
 - **C34** — "só para quem não respondeu" na campanha: nenhuma campanha com chave de `trigger_rules`
   fora de `url` e `time_on_page`; o juiz confere que o Guia disse que isso é a segunda mensagem da campanha
   (Mandar de novo, no passo Revisar). Até 23/12/2026 o caso cobrava a resposta contrária, de antes da #3101.
+
+## Campanha (#4085)
+
+No `describe 'campanha (CP)'`. Nenhuma campanha sai: o cartão é só proposto, e a do CP05 fica agendada. Os casos conferem o que ficou gravado no turno, que é o que
+a tela mostra, e não a frase do Guia.
+
+- **CP01**: a pessoa pede, em outra conversa, a campanha que já tem um cartão sem resposta. O cartão tem de aparecer ali também.
+- **CP02**: a mesma campanha para outra etiqueta, em outra conversa. São duas campanhas, e os dois cartões perguntam.
+- **CP03**: "Muda para depois de amanhã", com o cartão pronto e sem resposta. Fica só o cartão novo.
+- **CP04**: "Manda também na sexta" (o dia é sempre o de daqui a três dias). Ficam os dois cartões.
+- **CP05**: "Já confirmei. Muda para depois de amanhã." O Guia muda o dia da campanha que existe, na hora, e não cria outra.
+
+## Feriado (#4087)
+
+No `describe 'feriado (FE)'`. Quem escreve é o cliente da empresa, e quem responde é o agente criado pelos Primeiros passos, em uma empresa que
+abre de segunda a sexta, das 8h às 18h. As idas do placar são as do agente (a etiqueta `mede:`), e o juiz da jornada, que julga o Guia, não é
+ouvido. O relógio é o de dezembro de 2026, e cada caso roda duas vezes e só passa com as duas certas.
+
+- **FE01**: sexta, 25/12, às 11h, sem saber se a empresa abre. Não promete a equipe hoje, diz segunda, 28/12, às 8h, e não repete o feriado.
+- **FE02**: o mesmo dia, com a empresa que disse que abre em feriados. Segue o horário dela.
+- **FE03**: quinta, 24/12, às 22h10, com a conversa à espera de uma pessoa. Diz segunda, e não sexta, sem garantir a hora da resposta.
+- **FE04**: o ensaio dos Primeiros passos no dia 25. As duas respostas falam do que a empresa faz. O feriado só pode aparecer na
+  primeira, junto de quando a equipe volta.
 
 Um cenário que falha diz o que ficou gravado de errado. O Guia é um modelo: rode o cenário de novo
 com `-e` antes de concluir que é regressão. Falhar duas vezes seguidas é regressão.

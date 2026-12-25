@@ -16,12 +16,15 @@ class BateriaDoGuia::Caixa
   # A reserva. Saída: o limite que vai no próprio pedido (`LimiteDeSaida`), então a resposta não passa dela. Entrada: 2
   # bytes por token, e o português dá perto de 4. Busca na web: até dez buscas e o que elas trazem, com folga.
   BYTES_POR_TOKEN = 2.0
-  SAIDA_MAXIMA = 16_000
+  #
+  # O limite de saída era 16 mil, e a reserva dele prendia US$ 0,16 por ida. A maior saída das rodadas de dezembro/2026 teve
+  # 1.046 tokens, com o raciocínio (#4082). Se um dia cortar, o placar diz: `vazio.corte`.
+  SAIDA_MAXIMA = 4_000
   BUSCA_RESERVADA = 0.25
   # Contexto longo tem outra tarifa, que a Pricing não conhece: a chamada não sai.
   ENTRADA_MAXIMA = 200_000
-  # Menos que isto não paga nem a primeira ida de um cenário: o próximo é pulado.
-  SALDO_MINIMO = 0.7
+  # Menos que isto não paga um cenário comum (até US$ 0,14, e a última ida ainda reserva perto de 0,45): o próximo é pulado.
+  SALDO_MINIMO = 0.6
   # Do que a ferramenta recebeu, só o que diz para que serviu a ida (recurso, ação), nunca o conteúdo.
   ARGUMENTOS = %w[recurso acao pagina campo].freeze
 
@@ -143,19 +146,46 @@ class BateriaDoGuia::Caixa
     { quem: quem(corpo), modelo: corpo['model'], status: status,
       ms: ((agora - aberta[:comeco]) * 1000).round, entrada: tokens[:input], cache: tokens[:cached], saida: tokens[:output],
       raciocinio: volta.dig('usage', 'output_tokens_details', 'reasoning_tokens'),
-      ferramentas: ferramentas_de(volta), custo: custo(aberta, status, volta, tokens),
-      vazio: (vazio(volta) if quem(corpo) == Autonomia::Guide::Chat::FEATURE) }.compact
+      **pedidos(volta), custo: custo(aberta, status, volta, tokens), **da_resposta(corpo, volta) }.compact
+  end
+
+  def da_resposta(corpo, volta)
+    quem(corpo) == Autonomia::Guide::Chat::FEATURE ? { vazio: vazio(volta), manual: manual(corpo, volta) } : {}
   end
 
   # Por que esta ida do Guia não deu resposta nem pediu ferramenta: o corte, os itens que vieram e o que o modelo escreveu.
   # nil quando ela deu. `reply` é o campo da resposta do Guia.
   def vazio(volta)
     itens = saidas(volta).pluck('type')
-    escrito = saidas(volta).select { |item| item['type'] == 'message' }.flat_map { |item| Array(item['content']).pluck('text') }.compact.join("\n")
+    escrito = escrito(volta)
     return if itens.include?('function_call') || json(escrito)['reply'].present?
 
     { situacao: volta['status'], corte: volta.dig('incomplete_details', 'reason'), erro: volta.dig('error', 'code'), itens: itens,
       escrito: escrito }.compact
+  end
+
+  def escrito(volta)
+    saidas(volta).select { |item| item['type'] == 'message' }.flat_map { |item| Array(item['content']).pluck('text') }.compact.join("\n")
+  end
+
+  # Quais trechos do manual a resposta diz ter usado, e em que posição eles foram (#4082): mostra se os primeiros bastariam.
+  # Só na ida que responde. O modelo às vezes usa um trecho e esquece de dizer.
+  def manual(corpo, volta)
+    usados = json(escrito(volta))['used_snippet_ids']
+    return if usados.nil?
+
+    foram = trechos(corpo)
+    { foram: foram.size,
+      usados: foram.each_with_index.filter_map { |(id, titulo), indice| { posicao: indice + 1, titulo: titulo } if usados.include?(id) } }
+  end
+
+  # [[id, título do fluxo]], na ordem do pedido: cada trecho abre com "[#12] (fonte: ...)" e, embaixo, "### Título".
+  def trechos(corpo)
+    textos = Array(corpo['input']).flat_map { |item| Array(item['content']) }.grep(Hash).pluck('text').compact
+    linhas = textos.find { |texto| texto.start_with?('[CONTEXTO]') }.to_s.lines(chomp: true)
+    linhas.each_cons(2).filter_map do |marca, titulo|
+      [marca.delete_prefix('[#').to_i, titulo.delete_prefix('### ')] if marca.start_with?('[#') && titulo.start_with?('### ')
+    end
   end
 
   # Erro HTTP não é cobrado. Resposta 2xx sem `usage` conta pela reserva: não se inventa um número menor.
@@ -181,6 +211,20 @@ class BateriaDoGuia::Caixa
 
       [item['name'], *json(item['arguments']).values_at(*ARGUMENTOS).compact_blank].join(' ')
     end
+  end
+
+  def pedidos(volta) = { ferramentas: ferramentas_de(volta), fora_da_lista: fora_da_lista(volta).presence }
+
+  # As leituras pedidas que não existem no catálogo, já com a forma que o Guia corrige sozinho ("contacts/12"): separa o
+  # erro de ler mal a lista do erro de conduta (#4082).
+  def fora_da_lista(volta)
+    pedidas = saidas(volta).select { |item| item['type'] == 'function_call' && item['name'] == 'ler_da_conta' }
+    pedidas.map { |item| json(item['arguments'])['recurso'].to_s }.reject { |recurso| na_lista?(recurso) }
+  end
+
+  def na_lista?(recurso)
+    @leituras ||= Autonomia::Guide::Consulta.new(account: nil, user: nil).catalogo
+    @leituras.include?(Autonomia::Guide::LeituraPedida.new(recurso, {}, catalogo: @leituras).recurso)
   end
 
   def saidas(volta)
