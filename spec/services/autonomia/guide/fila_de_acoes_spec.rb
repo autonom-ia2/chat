@@ -434,6 +434,41 @@ RSpec.describe Autonomia::Guide::FilaDeAcoes do
       expect(esperava.reload.acao_estado).to be_nil
     end
 
+    describe 'com duas de mesmo nome, uma em cada caixa, e as duas pedindo algo' do
+      let(:falta) { { 'falta' => 'Falta o público.', 'pedido' => 'Quais?' } }
+      let(:esperava) { turno_de('Apagar a caixa') }
+
+      before do
+        { antiga => 8, esperava => 9 }.each do |turno, caixa|
+          dela = { 'nome' => 'POST campaigns', 'dados' => { 'caminho' => {}, 'corpo' => { 'title' => 'Natal', 'inbox_id' => caixa } },
+                   'descricao' => { 'frase' => "Natal da #{caixa}", 'conserto' => falta } }
+          turno.update!(acao: turno.acao.merge(dela))
+        end
+      end
+
+      def completa(caixa)
+        contexto_de_agora.propor(nome: 'POST campaigns', dados: { caminho: {}, corpo: { 'title' => 'Natal', 'inbox_id' => caixa } },
+                                 descricao: { frase: "Natal da #{caixa}, completa" })
+      end
+
+      it 'as duas completas são um cartão para cada campanha', :aggregate_failures do
+        [9, 8].each { |caixa| completa(caixa) }
+        _nova, acao = responder_de_novo
+
+        expect(frases(acao)).to eq(['Natal da 9, completa', 'Natal da 8, completa'])
+        expect(acao['no_lugar_de']).to eq([antiga.pedido_id])
+        expect(esperava.reload).to be_trocada
+      end
+
+      it 'só a que esperava voltou: a que está à vista continua', :aggregate_failures do
+        completa(9)
+        _nova, acao = responder_de_novo
+
+        expect(acao).not_to have_key('no_lugar_de')
+        expect(antiga.reload.acao_estado).to be_nil
+      end
+    end
+
     it 'sem outra atrás, a antiga também dá lugar', :aggregate_failures do
       turno_de('Apagar a caixa').update!(acao_estado: 'cancelada')
       passar_a_hora(antiga)

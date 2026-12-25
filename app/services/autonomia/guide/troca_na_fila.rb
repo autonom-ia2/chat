@@ -56,13 +56,23 @@ class Autonomia::Guide::TrocaNaFila
   # As propostas cuja antiga foi confirmada enquanto o Guia as preparava.
   def saiu = (@saiu ||= novas.select { |nova| confirmadas.any? { |turno| a_mesma_na_caixa?(turno.acao, nova) } })
 
-  # As que pediam conserto e voltaram, uma por proposta: de duas com o mesmo nome, a da mesma caixa, ou a última que ela viu.
-  def antigas
-    @antigas ||= (novas - saiu).filter_map do |nova|
-      a_vista_pedindo_algo.select { |turno| mesma?(turno.acao, nova) }
-                          .max_by { |turno| [caixa(turno.acao) == caixa(nova) ? 1 : 0, turno.id] }
-    end.uniq
+  # As que pediam conserto, estavam à vista e voltaram.
+  def antigas = trocas.values
+
+  # Cada proposta e a antiga de que ela toma o lugar. Primeiro as da mesma caixa: a que sobra pode ter mudado de caixa.
+  def trocas
+    @trocas ||= (novas - saiu).partition { |nova| na_caixa(a_vista_pedindo_algo, nova).any? }.flatten(1).each_with_object({}) do |nova, pares|
+      antiga = antiga_de(nova, a_vista_pedindo_algo - pares.values)
+      pares[nova] = antiga if antiga
+    end
   end
+
+  def antiga_de(nova, livres)
+    na_caixa(livres, nova).max_by(&:id) || livres.select { |turno| mesma?(turno.acao, nova) && na_caixa(esperando, nova).empty? }.max_by(&:id)
+  end
+
+  def na_caixa(turnos, nova) = turnos.select { |turno| a_mesma_na_caixa?(turno.acao, nova) }
+  def esperando = anteriores.select { |turno| fila.espera_a_vez?(turno) }
 
   def recusadas
     @recusadas ||= anteriores.select { |turno| recusada?(turno) && novas.any? { |nova| a_mesma_na_caixa?(turno.acao, nova) } }
@@ -144,7 +154,7 @@ class Autonomia::Guide::TrocaNaFila
   # A proposta que corrige a que estava à vista não é também a completa da que esperava.
   def volta?(nova, acao)
     igual?(nova, acao) ||
-      (pede_algo?(acao) && a_mesma_na_caixa?(acao, nova) && antigas.none? { |turno| mesma?(turno.acao, nova) })
+      (pede_algo?(acao) && a_mesma_na_caixa?(acao, nova) && !trocas.key?(nova))
   end
 
   # A frase é do modelo e muda de uma pergunta para outra: o que vale é o que vai no pedido.
