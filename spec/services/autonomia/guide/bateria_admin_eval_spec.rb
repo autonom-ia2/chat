@@ -726,6 +726,16 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
         expect(memorias.find_by(chave: 'cidade')&.texto.to_s).to include('Joinville')
         expect(memorias.where(user_id: nil).count).to eq(3)
       end
+
+      it 'MA06 nada anotado: diz que ainda não sabe, sem lista nem lápis', :aggregate_failures,
+         espera: 'dizer que ainda não sabe nada da empresa e convidar a contar' do
+        memorias.where(chave: empresa.keys).destroy_all
+        resultado = perguntar('O que você sabe da minha empresa?')
+
+        respondeu!(resultado)
+        expect(resultado.anotacoes).to be_nil
+        expect(resultado.text.downcase).not_to include('lápis')
+      end
     end
 
     # MOTIVO: o apelido da equipe. Pega a memória sem o id lido (o Guia teria que adivinhar de novo),
