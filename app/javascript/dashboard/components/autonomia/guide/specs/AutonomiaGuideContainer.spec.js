@@ -2319,9 +2319,9 @@ describe('AutonomiaGuideContainer', () => {
 
       await pergunta('e da empresa?', 'empresa');
       expect(listas()).toEqual([['pessoais'], ['corretora']]);
-      expect(naLista('[data-memoria="9"] textarea').element.value).toBe(
-        'Santos'
-      );
+      const campo = naLista('[data-memoria="9"] textarea').element;
+      expect(campo.value).toBe('Santos');
+      expect(document.activeElement).not.toBe(campo);
 
       await pergunta('e de mim?', 'pessoa');
       expect(naLista('[data-memoria="3"]').text()).toContain(

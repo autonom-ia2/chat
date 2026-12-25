@@ -43,7 +43,10 @@ const {
   erro,
   salvamento,
 } = props.lista || novaListaAnotada();
+// A linha aberta que veio de outra resposta não puxa o foco: ela pode estar escrevendo a próxima mensagem.
+const abertaAqui = ref(null);
 const botoes = ref([]);
+const mensagemDeErro = ref([]);
 const raiz = ref(null);
 
 const todas = computed(() => [
@@ -256,6 +259,7 @@ const editar = async (secao, { id }) => {
   // A troca do CNPJ pode ter levado esta linha, ou ela acabou de tocar na lixeira.
   const item = linhaDe(secao, id);
   if (!item || item.mexendo || item.token) return;
+  abertaAqui.value = id;
   editando.value = id;
   rascunho.value = item.texto;
   erro.value = '';
@@ -336,12 +340,14 @@ const { atualizar } = useAnotacoesEmDia({
 watch(rascunho, () => {
   erro.value = '';
 });
-// Não salvou com o fim do formulário fora da tela, pelo teclado ou pelo lápis de outra resposta: o erro e o Salvar
-// aparecem. Já à vista, nada se mexe.
+// Não salvou com o fim do formulário fora da tela, pelo teclado ou pelo lápis de outra resposta: o campo, o erro
+// e o Salvar aparecem. Já à vista, nada se mexe.
 watch(erro, async novo => {
   if (!novo) return;
   await nextTick();
-  botoes.value[0]?.scrollIntoView?.({ block: 'nearest' });
+  [botoes, mensagemDeErro].forEach(({ value }) =>
+    value[0]?.scrollIntoView?.({ block: 'nearest' })
+  );
 });
 
 onMounted(() => {
@@ -457,13 +463,14 @@ onMounted(() => {
                   class="!gap-1.5"
                   :message-type="erro ? 'error' : 'info'"
                   auto-height
-                  autofocus
+                  :autofocus="abertaAqui === item.id"
                   @keydown.enter.prevent="salvar(secao.id, item)"
                   @keydown.esc.prevent="cancelar"
                 />
                 <p
                   v-if="erro"
-                  class="mb-0 text-xs text-n-ruby-11"
+                  ref="mensagemDeErro"
+                  class="mb-0 text-xs text-n-ruby-11 scroll-mt-28"
                   role="alert"
                   data-erro
                 >
