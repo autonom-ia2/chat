@@ -436,7 +436,10 @@
         "VER_O_QUE_FAZER": "See what to do",
         "BLOQUEADO_SEM_PRAZO": "WhatsApp didn't say until when.",
         "VER_QR": "See the QR code",
-        "UM_VOLTOU": "{nome} is receiving messages again."
+        "UM_VOLTOU": "{nome} is receiving messages again.",
+        "SEM_CODIGO": "The code didn't come",
+        "PARA_O_NOVO": "For the new number",
+        "AINDA_FORA": "{numero} · disconnected"
       }
     }
   }

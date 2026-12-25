@@ -138,6 +138,7 @@ describe('o QR Code do WhatsApp na conversa do Guia (#4253)', () => {
 
     expect(cena()).toBe('qr');
     expect(botao(`${J}.VOLTAR_AO_CODIGO`)).toBeUndefined();
+    expect(wrapper.text()).toContain(`${W}.PARA_O_NOVO`);
   });
 
   it('dois caíram: a pessoa toca em qual, e só ele é pedido', async () => {

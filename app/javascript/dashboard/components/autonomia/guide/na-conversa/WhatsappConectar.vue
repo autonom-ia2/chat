@@ -43,7 +43,7 @@ const { conexao, tela, comum, semCodigo, insistiu, tentarCodigo, terminando } =
     props,
     computed(() => modo.value !== 'qr')
   );
-const { pairingCode: codigo, qrDataUrl, canUseCode } = conexao;
+const { pairingCode: codigo, qrDataUrl, canUseCode, otherNumber } = conexao;
 
 watch(
   tela,
@@ -51,7 +51,7 @@ watch(
     if (agora === 'conectou') emit('conectou');
     if (
       agora === 'qr-demorando' &&
-      temNumero &&
+      canUseCode.value &&
       !semCodigo.value &&
       modo.value === 'qr'
     )
@@ -300,7 +300,7 @@ const CODIGO =
 
     <template v-else-if="cena === 'sem-codigo'">
       <h3 class="mb-0 text-base font-semibold text-n-slate-12">
-        {{ daJornada('SEM_CODIGO.TITULO') }}
+        {{ texto('SEM_CODIGO') }}
       </h3>
       <Button
         lg
@@ -354,7 +354,7 @@ const CODIGO =
         <template v-else>{{ texto('DIGITE_TITULO') }}</template>
       </h3>
       <p class="mb-0 mt-2 text-base text-n-slate-11">
-        {{ daJornada('PARA', { numero }) }}
+        {{ otherNumber ? texto('PARA_O_NOVO') : daJornada('PARA', { numero }) }}
       </p>
 
       <template v-if="cena === 'qr'">

@@ -127,7 +127,11 @@ watch(passo, () => emit('mudou'), { flush: 'post' });
           <span class="min-w-0 flex-1 break-words">
             {{ opcao.name }}
             <span class="block text-sm text-n-slate-11">
-              {{ numeroDe(opcao) }}
+              {{
+                passo === 'conectou'
+                  ? texto('AINDA_FORA', { numero: numeroDe(opcao) })
+                  : numeroDe(opcao)
+              }}
             </span>
           </span>
           <Icon icon="i-lucide-chevron-right" class="size-5 shrink-0" />

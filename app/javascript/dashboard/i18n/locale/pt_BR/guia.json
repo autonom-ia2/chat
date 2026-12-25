@@ -436,7 +436,10 @@
         "VER_O_QUE_FAZER": "Ver o que fazer",
         "BLOQUEADO_SEM_PRAZO": "O WhatsApp não disse até quando.",
         "VER_QR": "Ver o QR Code",
-        "UM_VOLTOU": "{nome} voltou a receber mensagens."
+        "UM_VOLTOU": "{nome} voltou a receber mensagens.",
+        "SEM_CODIGO": "O código não veio",
+        "PARA_O_NOVO": "Para o número novo",
+        "AINDA_FORA": "{numero} · desconectado"
       }
     }
   }
