@@ -21,10 +21,17 @@ class Autonomia::Guide::CartaoDaCampanha::DoPasso < Autonomia::Guide::CartaoDaCa
     new(execucao, indice) if execucao.account.account_users.find_by(user_id: execucao.user_id)&.permission_granted?(PODE_VER)
   end
 
+  # Alguma campanha do pedido ainda vai sair, está saindo ou está parada?
+  def self.em_aberto?(execucao)
+    execucao.passos.each_index.any? { |indice| execucao.passos[indice][NO_PASSO].present? && new(execucao, indice).em_aberto? }
+  end
+
   def initialize(execucao, indice) # rubocop:disable Lint/MissingSuper
     @execucao = execucao
     @indice = indice
   end
+
+  def em_aberto? = %w[marcada saindo pausada].include?(situacao)
 
   # O que muda no passo que a tela mostra.
   def para_tela

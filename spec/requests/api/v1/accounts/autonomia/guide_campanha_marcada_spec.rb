@@ -195,6 +195,25 @@ RSpec.describe 'Guia da Plataforma — campanha marcada pelo cartão', type: :re
       expect(ficou['passos'].last['campanha']).to include('situacao' => 'marcada', 'cancela' => true)
     end
 
+    it 'passados os 5 dias, a conversa ainda mostra como ela está e cancela', :aggregate_failures do
+      travel_to(dez_horas - 10.days)
+      pedir('Natal')
+      turno = Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: SecureRandom.uuid, pergunta: 'manda', tela: 'home')
+      turno.update!(status: 'done', execution_id: contexto.execucao.id, passos: cartao['passos'])
+      na_conversa = -> { I18n.with_locale(:pt_BR) { Autonomia::Guide::Turno.find(turno.id).para_tela['execucao'] } }
+      travel_to(dez_horas - 2.days)
+      Autonomia::Guide::LimparExecucoesJob.perform_now
+
+      expect(na_conversa.call['passos'].sole['campanha']).to include('situacao' => 'marcada', 'cancela' => true)
+      cancelar_o_passo(0)
+      expect(conta.campaigns.count).to eq(0)
+
+      Autonomia::Guide::LimparExecucoesJob.perform_now
+      expect(Autonomia::Guide::Execucao.exists?(contexto.execucao.id)).to be(false)
+      expect(na_conversa.call['passos'].sole).to include('frase' => 'A campanha "Natal" foi cancelada. Ninguém recebeu.')
+      expect(na_conversa.call['passos'].sole['campanha']).to include('cancela' => false)
+    end
+
     it 'quem não vê mais as Campanhas não lê como ela está nem a cancela', :aggregate_failures do
       pedir('Natal')
       conta.account_users.find_by(user: admin).update!(role: :agent)

@@ -311,6 +311,32 @@ describe('GuideExecucao', () => {
       expect(wrapper.find('[role="alert"]').exists()).toBe(false);
     });
 
+    it('pedida direto, não deu para cancelar: o erro fica na campanha tocada', async () => {
+      const passo = (nome, indice) => ({
+        acao: 'POST campaigns',
+        frase: `${nome}.`,
+        ok: true,
+        campanha: { passo: indice, nome, situacao: 'marcada', cancela: true },
+      });
+      AutonomiaGuideAPI.cancelarCampanhaDoPasso.mockRejectedValue(
+        new Error('rede')
+      );
+      const wrapper = montar({
+        execucao: execucao({ passos: [passo('Natal', 0), passo('Ano', 1)] }),
+      });
+
+      await botao(wrapper).trigger('click');
+      await flushPromises();
+
+      expect(wrapper.findAll('[role="alert"]')).toHaveLength(1);
+      expect(wrapper.findAll('li')[0].find('[role="alert"]').text()).toBe(
+        'AUTONOMIA_GUIDE.DONE.CANCEL_CAMPAIGN_FAILED'
+      );
+      expect(
+        wrapper.get(`#${botao(wrapper).attributes('aria-describedby')}`).text()
+      ).toBe('Natal.');
+    });
+
     it('não deu tempo: diz, e o botão sai', async () => {
       AutonomiaGuideAPI.cancelarCampanha.mockResolvedValue({
         data: { execucao: marcada('saindo', false, 'Já começou a sair.') },

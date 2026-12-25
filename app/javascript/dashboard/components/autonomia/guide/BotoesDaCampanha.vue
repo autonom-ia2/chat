@@ -8,6 +8,8 @@ defineProps({
   campanha: { type: Object, required: true },
   cancelando: { type: Boolean, default: false },
   ocupado: { type: Boolean, default: false },
+  // O id da frase que diz qual é a campanha, para o leitor de tela.
+  descrita: { type: String, default: undefined },
 });
 defineEmits(['cancelar']);
 
@@ -30,6 +32,7 @@ const accountId = useMapGetter('getCurrentAccountId');
       "
       :is-loading="cancelando"
       :aria-disabled="ocupado"
+      :aria-describedby="descrita"
       icon="i-lucide-undo-2"
       class="min-h-11"
       slate

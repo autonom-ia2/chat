@@ -74,6 +74,8 @@ const desfazendo = ref(false);
 const cancelando = ref(null);
 const ocupado = computed(() => desfazendo.value || Boolean(cancelando.value));
 const erro = ref('');
+// Do cancelamento de um passo, o erro fica no passo.
+const passoDoErro = ref(null);
 const desfechoRef = ref(null);
 const passosRef = ref(null);
 
@@ -193,6 +195,7 @@ const cancelarCampanha = async campanha => {
   cancelando.value = campanha;
   erro.value = '';
   const { passo } = campanha;
+  passoDoErro.value = passo ?? null;
   try {
     const { data } = await (passo === undefined
       ? AutonomiaGuideAPI.cancelarCampanha(atual.value.id)
@@ -223,6 +226,7 @@ const desfazer = async () => {
   if (!podeDesfazer.value) return;
   desfazendo.value = true;
   erro.value = '';
+  passoDoErro.value = null;
   try {
     const { data } = await AutonomiaGuideAPI.desfazer(atual.value.id);
     atual.value = data.execucao;
@@ -278,7 +282,9 @@ const desfazer = async () => {
                 : $t('AUTONOMIA_GUIDE.DONE.STEP_FAILED')
             }}
           </span>
-          {{ passo.frase }}
+          <span :id="`guia-feito-${atual.id}-${indice}`">{{
+            passo.frase
+          }}</span>
           <span
             v-if="situacaoDe(passo)"
             data-test="situacao"
@@ -291,8 +297,18 @@ const desfazer = async () => {
             :campanha="passo.campanha"
             :cancelando="cancelando === passo.campanha"
             :ocupado="ocupado"
+            :descrita="`guia-feito-${atual.id}-${indice}`"
             @cancelar="cancelarCampanha(passo.campanha)"
           />
+          <p
+            v-if="
+              erro && passo.campanha && passoDoErro === passo.campanha.passo
+            "
+            role="alert"
+            class="mt-1 mb-0 text-sm text-n-ruby-11"
+          >
+            {{ erro }}
+          </p>
         </div>
       </li>
     </ul>
@@ -378,7 +394,11 @@ const desfazer = async () => {
         {{ $t('AUTONOMIA_GUIDE.DONE.CONFLICTS', { count: conflitosSemTexto }) }}
       </p>
     </template>
-    <p v-if="erro" role="alert" class="mt-2 mb-0 text-sm text-n-ruby-11">
+    <p
+      v-if="erro && passoDoErro === null"
+      role="alert"
+      class="mt-2 mb-0 text-sm text-n-ruby-11"
+    >
       {{ erro }}
     </p>
     <BotoesDaCampanha
@@ -388,7 +408,7 @@ const desfazer = async () => {
       :ocupado="ocupado"
       @cancelar="cancelarCampanha(atual.campanha)"
     />
-    <div v-if="atual.desfazivel" class="flex flex-wrap items-center gap-2 mt-2">
+    <div v-if="atual.desfazivel" class="flex flex-wrap items-center gap-2 mt-4">
       <Button
         :label="
           desfazendo
