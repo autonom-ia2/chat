@@ -74,9 +74,12 @@ const pausadas = computed(() =>
   conflitos.value.filter(c => c.motivo === PAUSADA)
 );
 // #4085: a mensagem que já saiu, o que foi apagado de vez. A pessoa pediu, e o
-// Desfazer não alcança: a tela diz quais são.
+// Desfazer não alcança: a tela diz no próprio passo.
 const semVolta = computed(() =>
   passos.value.filter(passo => passo.ok && passo.sem_volta)
+);
+const mostraSemVolta = computed(
+  () => atual.value.desfazivel || Boolean(atual.value.desfeita_em)
 );
 const temPendencias = computed(() => (atual.value.pendencias || []).length > 0);
 // Só faltou religar: o ajuste voltou inteiro, e o título diz o que falta.
@@ -169,6 +172,13 @@ const desfazer = async () => {
             }}
           </span>
           {{ passo.frase }}
+          <span
+            v-if="mostraSemVolta && semVolta.includes(passo)"
+            data-test="sem-volta"
+            class="block text-n-slate-11"
+          >
+            {{ $t('AUTONOMIA_GUIDE.DONE.STAYS') }}
+          </span>
         </span>
       </li>
     </ul>
@@ -177,17 +187,6 @@ const desfazer = async () => {
       class="mb-0 text-sm text-n-amber-11"
     >
       {{ $t('AUTONOMIA_GUIDE.DONE.PARTIAL') }}
-    </p>
-    <p
-      v-if="semVolta.length && (atual.desfazivel || atual.desfeita_em)"
-      data-test="sem-volta"
-      class="mb-0 text-sm break-words text-n-slate-11"
-    >
-      {{
-        $t('AUTONOMIA_GUIDE.DONE.STAYS', {
-          lista: semVolta.map(passo => passo.frase).join(' · '),
-        })
-      }}
     </p>
     <template v-if="atual.desfeita_em">
       <p

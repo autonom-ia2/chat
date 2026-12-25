@@ -174,7 +174,7 @@
       "IS_ON": "The automation \"{name}\" is on.",
       "UNTIL": "You can undo until {quando}",
       "CONFLICTS": "{count} change was kept because someone edited it afterwards. | {count} changes were kept because someone edited them afterwards.",
-      "STAYS": "Undo does not change this: {lista}",
+      "STAYS": "This cannot be undone",
       "PARTIAL": "Part of this was deleted without a copy and cannot come back.",
       "UNDO_FAILED": "I could not undo this right now. Try again in a moment.",
       "LIST_TITLE": "Done by the Guide",

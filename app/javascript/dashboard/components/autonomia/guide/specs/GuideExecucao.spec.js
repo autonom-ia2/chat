@@ -61,10 +61,12 @@ describe('GuideExecucao', () => {
       { frase: 'Mandei a mensagem para a Ana.', ok: true, sem_volta: true },
       { frase: 'Mandei a mensagem para o Beto.', ok: false, sem_volta: true },
     ];
-    const fica =
-      'AUTONOMIA_GUIDE.DONE.STAYS:{"lista":"Mandei a mensagem para a Ana."}';
     const antes = montar({ execucao: execucao({ passos }) });
-    expect(antes.find('[data-test="sem-volta"]').text()).toBe(fica);
+    const marcados = wrapper =>
+      wrapper
+        .findAll('li')
+        .map(li => li.find('[data-test="sem-volta"]').exists());
+    expect(marcados(antes)).toEqual([false, true, false]);
 
     const depois = montar({
       execucao: execucao({
@@ -77,7 +79,7 @@ describe('GuideExecucao', () => {
     expect(depois.find('[data-test="desfecho"]').text()).toBe(
       'AUTONOMIA_GUIDE.DONE.UNDONE_PARTIAL'
     );
-    expect(depois.find('[data-test="sem-volta"]').text()).toBe(fica);
+    expect(marcados(depois)).toEqual([false, true, false]);
   });
 
   it('sem nada para desfazer, não fala do Desfazer', () => {
