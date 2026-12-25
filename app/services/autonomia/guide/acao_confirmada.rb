@@ -6,9 +6,10 @@
 #
 # A trava impede que dois cliques ao mesmo tempo passem.
 class Autonomia::Guide::AcaoConfirmada
-  # `tela`: onde a pessoa vê se foi feito, quando nem o dado responde.
+  # `tela`: onde a pessoa vê se foi feito, quando nem o dado responde, ou o que já foi, quando o cartão novo foi apagado.
   # `descricao`: o que o cartão passa a mostrar, quando a hora marcada passou.
-  Desfecho = Struct.new(:estado, :mensagem, :tela, :na_hora, :descricao, keyword_init: true)
+  # `conversa_id`: onde está o cartão que vale, quando a ação voltou corrigida.
+  Desfecho = Struct.new(:estado, :mensagem, :tela, :na_hora, :descricao, :conversa_id, keyword_init: true)
 
   # O que só a tela lê; no turno ficam `comecou`, `feita` e `falhou`.
   EXECUTANDO = 'executando'.freeze
@@ -110,7 +111,7 @@ class Autonomia::Guide::AcaoConfirmada
 
   # -> o desfecho de quem não vai executar; nil quando a ação pode começar.
   def o_que_impede
-    return Desfecho.new(estado: CORRIGIDA, mensagem: traduzir('corrigida')) if turno.corrigida?
+    return corrigida if turno.corrigida?
     return guardado if turno.trocada?
     # A recusa já foi dada e só a resposta se perdeu, ou a pessoa disse "Não" em outra aba antes de o "Sim" chegar aqui: a
     # repetição da tela não executa. Um toque novo da pessoa tenta de novo.
@@ -167,6 +168,10 @@ class Autonomia::Guide::AcaoConfirmada
     when EXECUTANDO then em_curso
     else sem_certeza
     end
+  end
+
+  def corrigida
+    Desfecho.new(estado: CORRIGIDA, mensagem: traduzir('corrigida'), conversa_id: turno.conversa_do_novo, tela: turno.campanha_que_ficou&.tela)
   end
 
   def sem_certeza = Desfecho.new(estado: SEM_CERTEZA, mensagem: traduzir('not_sure'), tela: conferencia.tela)

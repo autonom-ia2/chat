@@ -768,11 +768,17 @@ const marcarAcao = (id, estado, resultado = null, tela = null) => {
 
 // #4212 — o toque chegou depois de a ação voltar corrigida em outro cartão: nada foi
 // feito. Sem o cartão novo nesta tela, quem a mostra busca a conversa (`semACorrigida`).
-const marcarCorrigida = id => {
+// Em outra conversa (#4085), o cartão diz isso e leva até ela.
+const marcarCorrigida = (id, conversaId = null, ondeVer = null) => {
   const registro = state.messages.find(m => m.id === id);
   if (!registro) return false;
   registro.acaoEstado = 'cancelada';
   registro.acaoConferindo = false;
+  if (conversaId !== state.conversaId)
+    registro.acao = {
+      ...registro.acao,
+      mudou: { conversa_id: conversaId, onde_ver: ondeVer },
+    };
   substituir(registro);
   return true;
 };
@@ -781,6 +787,7 @@ const semACorrigida = () =>
   state.messages.some(
     m =>
       m.acaoSubstituida &&
+      !m.acao.mudou &&
       !state.messages.some(outra =>
         outra.acao?.no_lugar_de?.includes(m.pedidoId)
       )
