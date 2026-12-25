@@ -33,7 +33,7 @@ class Autonomia::Agents::Tools::Native::GuiaCentral < Autonomia::Agents::Tools::
     def description
       'Lê a Central de Ajuda, o passo a passo que a própria pessoa lê. Com "termo", devolve a lista do que achou e o texto do ' \
         'primeiro; com "ref", o texto daquele artigo. O link "Ler o artigo" aparece quando o texto foi ' \
-        'lido nesta pergunta e a referência está no campo `artigos` da resposta final; aberto por "ref", aparece sozinho.'
+        'lido nesta pergunta e a referência está no campo `artigos` da resposta final; aberto por "ref", aparece sozinho. São até cinco por resposta.'
     end
 
     # Como começa o texto de um artigo na saída desta ferramenta: é por aqui que se sabe quais foram lidos no turno.
