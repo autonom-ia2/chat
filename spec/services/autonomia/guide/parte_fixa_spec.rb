@@ -41,6 +41,15 @@ RSpec.describe 'Guia: a parte fixa do pedido' do
     corpos.drop(ja_enviados).last
   end
 
+  it 'toda ferramenta do Guia pede a frase para quem espera, e a busca na internet segue como é', :aggregate_failures do
+    ferramentas = perguntar(iracema, 'oi', hora: '2026-12-24 09:00')['tools'].group_by { |ferramenta| ferramenta['type'] }
+
+    expect(ferramentas['function'].pluck('name')).to include('ler_da_conta', 'executar_acao', 'mostrar_tela')
+    expect(ferramentas['function'].map { |ferramenta| ferramenta['parameters'].values_at('required', 'properties').map(&:to_a) })
+      .to all(satisfy { |exigidos, campos| exigidos.first == 'fala' && campos.first.first == 'fala' })
+    expect(ferramentas.except('function').values.flatten).to all(satisfy { |ferramenta| ferramenta['parameters'].nil? })
+  end
+
   # O corpo sem a conversa, e a instrução com a lista de leituras: tudo o que vem antes da primeira marca de cache.
   def parte_fixa(corpo)
     instrucao, dados = corpo['input']

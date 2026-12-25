@@ -74,6 +74,31 @@ RSpec.describe Autonomia::Guide::AoVivo do
     expect(registro.diagnostico['tempos']).not_to have_key('primeira_palavra_ms')
   end
 
+  it 'a frase aparece enquanto o modelo ainda escreve o resto do pedido', :aggregate_failures do
+    ao_vivo.nova_rodada
+    ao_vivo.ferramenta('executar_acao')
+    ao_vivo.argumentos('{"fala":"Vou criar ')
+    expect(dados.pluck('fala').compact).to be_empty
+    ao_vivo.argumentos('a etiqueta \\"VIP\\".","corpo_json":"{')
+    ao_vivo.ferramenta('executar_acao')
+    ao_vivo.argumentos('{"fala":"","corpo_json":""}')
+
+    expect(dados.pluck('fala').compact.uniq).to eq(['Vou criar a etiqueta "VIP".'])
+  end
+
+  it 'a frase que vem com a ferramenta sai na hora, uma por ida ao modelo', :aggregate_failures do
+    ao_vivo.nova_rodada
+    ao_vivo.dizer('Vou olhar as vendas.')
+    ao_vivo.dizer('Vou olhar as conversas.')
+    ao_vivo.dizer(nil)
+    ao_vivo.nova_rodada
+    ao_vivo.dizer('Agora, os motivos.')
+
+    expect(dados.pluck('fala').compact).to eq(['Vou olhar as vendas.', 'Agora, os motivos.'])
+    expect(na_busca['andamento']).to include('fala' => 'Agora, os motivos.')
+    expect(registro.diagnostico['tempos']).to include('primeira_fala_ms')
+  end
+
   it 'depois da fala, a resposta começa do zero' do
     ao_vivo.nova_rodada
     ao_vivo.nova_mensagem(comentario: true)

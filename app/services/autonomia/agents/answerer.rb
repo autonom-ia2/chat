@@ -487,6 +487,8 @@ module Autonomia
         tools.concat(Array(Crm::Ai::WebSearch.tools(sites: Contratados.sites_da_busca(@agent)))) if web_search_permitida?
         tools.concat(enabled_agent_tools.map(&:openai_schema))
         tools.concat(enabled_specialists.map(&:openai_schema))
+        # #4082: cada ferramenta do Guia (`operador`) leva o que ele diz a quem está esperando.
+        tools.map! { |tool| ::Autonomia::Guide::FalaNaFerramenta.em(tool) } if @operador
         tools.presence
       end
 

@@ -5,7 +5,7 @@
 # `RoomChannel.account_user_stream`: qualquer mensagem ali derruba a conexão da pessoa.
 #
 # Evento `guide.pedido.andamento`, com `account_id`, `pedido_id`, `rodada` e:
-# - `fala`: o que ele escreveu para a pessoa antes de usar uma ferramenta ("Vou olhar as vendas perdidas deste mês");
+# - `fala`: o que ele escreveu para a pessoa ao usar uma ferramenta ("Vou olhar as vendas perdidas deste mês");
 #   fica à vista até a próxima fala ou até a resposta (#4082);
 # - `etapa` (e `sobre`, o recurso lido): o que ele COMEÇOU a fazer;
 # - `feitos`: o que já ficou pronto na conta neste pedido, os mais novos primeiro (#4082);
@@ -56,6 +56,7 @@ class Autonomia::Guide::AoVivo
   # estava lendo fica na tela até o texto novo chegar.
   def nova_rodada
     @rodada += 1
+    @falou = false
     recomecar
     return publicar({}) unless @usou_ferramenta
 
@@ -69,7 +70,30 @@ class Autonomia::Guide::AoVivo
     @comentario = comentario
   end
 
-  def ferramenta(nome) = etapa(nome)
+  def ferramenta(nome)
+    @leitor_da_fala = ::Autonomia::Guide::RespostaNoJson.new(::Autonomia::Guide::FalaNaFerramenta::CAMPO)
+    @frase = +''
+    etapa(nome)
+  end
+
+  # Os campos da ferramenta, enquanto o modelo os escreve: a frase é o primeiro, e sai antes de um pedido comprido terminar.
+  def argumentos(pedaco)
+    return if @falou || @leitor_da_fala.nil?
+
+    @frase << @leitor_da_fala.ler(pedaco)
+    dizer(::Autonomia::Guide::FalaNaFerramenta.limpa(@frase)) if @leitor_da_fala.fim?
+  end
+
+  # A frase que veio com a ferramenta (`FalaNaFerramenta`). Uma por ida: as chamadas que saem juntas são o mesmo passo.
+  def dizer(frase)
+    return if frase.blank? || @falou
+
+    @falou = true
+    @fala = frase
+    @registro&.marcar(:primeira_fala)
+    guardar('fala' => @fala)
+    publicar('fala' => @fala)
+  end
 
   # O texto cru do modelo (JSON): daqui sai só o que a pessoa lê.
   def texto(pedaco)
@@ -120,11 +144,9 @@ class Autonomia::Guide::AoVivo
     @espera << @leitor.ler(pedaco)
     return unless @leitor.fim? && @espera.present?
 
-    @fala = @espera
+    frase = @espera
     @espera = +''
-    @registro&.marcar(:primeira_fala)
-    guardar('fala' => @fala)
-    publicar('fala' => @fala)
+    dizer(frase)
   end
 
   def descarregar

@@ -66,7 +66,9 @@ class Autonomia::Guide::Contexto
 
   # O `Answerer` avisa antes de executar cada ferramenta: a pessoa lê o que ele está fazendo, não o que já fez.
   def comecar_chamada(call)
-    ao_vivo&.etapa(call['name'], sobre: recurso_lido(call))
+    argumentos = argumentos_de(call)
+    ao_vivo&.dizer(::Autonomia::Guide::FalaNaFerramenta.de(argumentos))
+    ao_vivo&.etapa(call['name'], sobre: recurso_lido(call, argumentos))
   end
 
   # #3158 — o que as ferramentas devolveram neste turno: é contra isso que a conferência de números
@@ -299,13 +301,17 @@ class Autonomia::Guide::Contexto
     ::Autonomia::Guide::OndeEscreveu.new(contexto: self, onde: onde).bloco('A MENSAGEM A SEGUIR')
   end
 
-  # O nome do recurso é do catálogo ("conversations"), nunca dado da conta. JSON quebrado fica sem ele.
-  def recurso_lido(call)
+  # O nome do recurso é do catálogo ("conversations"), nunca dado da conta.
+  def recurso_lido(call, argumentos)
     return unless call['name'] == ::Autonomia::Agents::Tools::Native::GuiaLeitura.slug
 
+    argumentos['recurso'].to_s.first(::Autonomia::Guide::Pedido::MAX_ETAPA).presence
+  end
+
+  def argumentos_de(call)
     argumentos = JSON.parse(call['arguments'].presence || '{}')
-    argumentos['recurso'].to_s.first(::Autonomia::Guide::Pedido::MAX_ETAPA).presence if argumentos.is_a?(Hash)
+    argumentos.is_a?(Hash) ? argumentos : {}
   rescue JSON::ParserError
-    nil
+    {}
   end
 end
