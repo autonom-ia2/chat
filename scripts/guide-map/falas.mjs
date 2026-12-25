@@ -193,7 +193,9 @@ export const escreverFalas = async ({
     // Só começa a leva que cabe no que resta, contando cada pedido pelo mais caro até aqui.
     if (custo + maior * leva.length > teto) break;
     // eslint-disable-next-line no-await-in-loop
-    await Promise.all(leva.map(escrever));
+    const saidas = await Promise.allSettled(leva.map(escrever));
+    const falha = saidas.find(({ status }) => status === 'rejected');
+    if (falha) throw falha.reason;
   }
 
   return { falas: prontas, custo, faltam: pendentes(humanos, prontas) };
@@ -227,13 +229,19 @@ const executar = async () => {
     process.exit(1);
   }
 
-  const { custo, faltam } = await escreverFalas({
-    humanos,
-    falas,
-    chave,
-    guardar: prontas => fs.writeFileSync(r(FALAS), emTexto(humanos, prontas)),
-  });
-  await construir({ escrever: true });
+  let resultado;
+  try {
+    resultado = await escreverFalas({
+      humanos,
+      falas,
+      chave,
+      guardar: prontas => fs.writeFileSync(r(FALAS), emTexto(humanos, prontas)),
+    });
+  } finally {
+    // Também quando a IA falha no meio: o manual gerado acompanha as falas que já foram guardadas.
+    await construir({ escrever: true });
+  }
+  const { custo, faltam } = resultado;
   console.log(
     `${quantas - faltam.length} de ${quantas} explicações com falas novas, US$ ${custo.toFixed(4)}.`
   );

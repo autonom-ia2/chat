@@ -107,6 +107,24 @@ describe('o pedido à IA', () => {
     expect(buscar).toHaveBeenCalledTimes(1);
   });
 
+  // Quem chama regera o manual depois da falha: nenhum pedido da leva pode guardar falas mais tarde.
+  it('a falha de um pedido só sobe depois que os outros da leva guardaram', async () => {
+    const muitas = Object.fromEntries(
+      Array.from({ length: 18 }, (_v, n) => [`f${n}`, { titulo: `F ${n}` }])
+    );
+    const certa = ia([{ numero: 1, pedidos: ['oi'] }]);
+    const buscar = vi
+      .fn(certa)
+      .mockImplementationOnce(certa)
+      .mockImplementationOnce(async () => new Response('{}', { status: 429 }));
+    const guardar = vi.fn();
+
+    await expect(
+      escreverFalas({ humanos: muitas, falas: {}, chave: 'k', buscar, guardar })
+    ).rejects.toThrow('HTTP 429');
+    expect(guardar).toHaveBeenCalledTimes(2);
+  });
+
   it('para antes de passar do teto, e diz o que ficou para a próxima', async () => {
     const muitas = Object.fromEntries(
       Array.from({ length: 40 }, (_v, n) => [`f${n}`, { titulo: `F ${n}` }])
