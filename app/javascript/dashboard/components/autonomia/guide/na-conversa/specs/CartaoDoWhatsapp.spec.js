@@ -131,6 +131,16 @@ describe('o QR Code do WhatsApp na conversa do Guia (#4253)', () => {
     expect(botao(`${J}.CODIGO.COPIAR_DE_NOVO`)).toBeTruthy();
   });
 
+  it('no celular, ligando com outro número: o QR Code, porque não há código', async () => {
+    noCelular.value = true;
+    estado({ status: 'awaiting_scan', qr: 'abc', other_number: true });
+    await montar();
+
+    expect(cena()).toBe('qr');
+    expect(botao(`${J}.VOLTAR_AO_CODIGO`)).toBeUndefined();
+    expect(wrapper.text()).toContain(`${W}.PARA_O_NOVO`);
+  });
+
   it('dois caíram: a pessoa toca em qual, e só ele é pedido', async () => {
     estado({ status: 'awaiting_scan', qr: 'abc' });
     await montar({ caixas: [CENTRO, NORTE] });
@@ -140,6 +150,19 @@ describe('o QR Code do WhatsApp na conversa do Guia (#4253)', () => {
     await flushPromises();
     expect(WahaInboxAPI.connection.mock.calls.map(([id]) => id)).toEqual([6]);
     expect(cena()).toBe('qr');
+  });
+
+  it('dois caíram: um voltou, e o outro continua à mão', async () => {
+    estado({ status: 'connected', connected: true });
+    await montar({ caixas: [CENTRO, NORTE] });
+    await botao('Loja Norte').trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).toContain(`${W}.UM_VOLTOU`);
+    expect(botao('Loja Norte')).toBeUndefined();
+
+    await botao('Loja Centro').trigger('click');
+    await flushPromises();
+    expect(wrapper.findAll('button')).toHaveLength(0);
   });
 
   it('o celular errado leu: outro código começa do zero', async () => {
@@ -156,7 +179,7 @@ describe('o QR Code do WhatsApp na conversa do Guia (#4253)', () => {
   it('número bloqueado: leva à tela da conexão', async () => {
     estado({ status: 'banned' });
     await montar();
-    await botao(`${W}.ABRIR_CONEXAO`).trigger('click');
+    await botao(`${W}.VER_O_QUE_FAZER`).trigger('click');
 
     expect(push).toHaveBeenCalledWith({
       name: 'settings_inbox_show',
@@ -181,6 +204,23 @@ describe('o QR Code do WhatsApp na conversa do Guia (#4253)', () => {
       await montar({ reaberta: true });
 
       expect(wrapper.text()).toContain(`${W}.CONECTADO`);
+    });
+
+    it('com dois, só o que continua fora aparece', async () => {
+      WahaInboxAPI.connection.mockImplementation(async id => ({
+        data: id === 5 ? { connected: true } : { status: 'disconnected' },
+      }));
+      await montar({ caixas: [CENTRO, NORTE], reaberta: true });
+
+      expect(botao('Loja Centro')).toBeUndefined();
+      expect(botao('Loja Norte')).toBeTruthy();
+    });
+
+    it('o celular errado leu: não diz que voltou', async () => {
+      estado({ status: 'connected', connected: true, wrong_phone: true });
+      await montar({ reaberta: true });
+
+      expect(cena()).toBe('outro');
     });
 
     it('no meio da leitura, segue de onde estava', async () => {

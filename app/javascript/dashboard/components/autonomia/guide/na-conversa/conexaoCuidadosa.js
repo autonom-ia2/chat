@@ -12,9 +12,10 @@ const CAMINHOS = {
 const TEMPO_DE_RELIGAR = 15000;
 
 // #4253 — a conexão pelo Guia nunca derruba quem está conectado: todo pedido de
-// código vai com `onlyIfOut`, que só religa a caixa fora do ar. Se o pedido
-// anterior teve tempo e não trouxe código nem conexão, religar não bastou: o
-// seguinte começa do zero. `doZero`: a pessoa pediu outro código porque o celular errado leu.
+// código vai com `onlyIfOut`, e o servidor não mexe na caixa que está de pé. Se o
+// pedido anterior teve tempo e não trouxe código nem conexão, religar não bastou: o
+// seguinte também começa do zero, se ela ainda estiver fora. `doZero`: a pessoa pediu
+// outro código porque o celular errado leu, e aí a conexão dele sai.
 export const conexaoCuidadosa = via => {
   const api = CAMINHOS[via];
   let esperandoDesde = 0;
@@ -29,8 +30,13 @@ export const conexaoCuidadosa = via => {
     reconnect: async (id, opcoes = {}) => {
       const naoBastou =
         esperandoDesde > 0 && Date.now() - esperandoDesde >= TEMPO_DE_RELIGAR;
-      const onlyIfOut = opcoes.onlyIfOut || !(naoBastou || doZero);
-      await api.reconnect(id, { ...opcoes, onlyIfOut });
+      const onlyIfOut = opcoes.onlyIfOut || !doZero;
+      const startOver = naoBastou && !opcoes.onlyIfOut && onlyIfOut;
+      await api.reconnect(id, {
+        ...opcoes,
+        onlyIfOut,
+        ...(startOver && { startOver }),
+      });
       esperandoDesde = esperandoDesde || Date.now();
       doZero = false;
     },

@@ -16,7 +16,7 @@ Gerado por `bundle exec rails autonomia:guia:formatos` a partir do código (#900
 | | Total |
 |---|---|
 | Campos aninhados com vocabulário | 23 de 272 |
-| Leituras cruas tipadas | 320 de 431 |
+| Leituras cruas tipadas | 322 de 433 |
 
 ## Incompletas por motivo
 

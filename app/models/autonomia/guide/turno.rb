@@ -13,7 +13,8 @@
 # existe e evita uma migration. Eles trazem só o que a resposta do turno já diz
 # (nomes e números do relatório), e é daqui que voltam ao reabrir a conversa.
 class Autonomia::Guide::Turno < ApplicationRecord
-  include Autonomia::Guide::CartaoRespondido
+  include ::Autonomia::Guide::CartaoRespondido
+  include ::Autonomia::Guide::CartoesDoTurno
 
   self.table_name = 'autonomia_guide_turns'
 
@@ -251,28 +252,6 @@ class Autonomia::Guide::Turno < ApplicationRecord
       'graficos' => graficos, 'revisao' => revisao_para_tela, 'na_conversa' => na_conversa_para_tela,
       'criado_em' => created_at.iso8601 }
   end
-
-  # #3158 — os gráficos do turno, para o painel redesenhar ao reabrir a conversa. -> Array ou nil.
-  def graficos
-    diagnostico.is_a?(Hash) ? diagnostico['graficos'].presence : nil
-  end
-
-  # #936 — a tarefa longa planejada neste turno: o cartão volta ao reabrir a conversa e busca o
-  # andamento em `GET tarefas/:id`.
-  def tarefa_para_tela
-    tarefa = ::Autonomia::Guide::Tarefa.where(turno_id: id).order(:id).last
-    tarefa && { 'id' => tarefa.id, 'status' => tarefa.status }
-  end
-
-  # #3158 (B8b) — a revisão de conversas começada neste turno: o cartão volta ao reabrir a conversa e acompanha
-  # em `GET guide/revisoes/:id`.
-  def revisao_para_tela
-    revisao = ::Autonomia::Guide::Revisao.where(turno_id: id).order(:id).last
-    revisao && { 'id' => revisao.id, 'status' => revisao.status }
-  end
-
-  # #4253 — o ponto em que a mão da pessoa é necessária: volta ao reabrir a conversa, com a permissão de agora.
-  def na_conversa_para_tela = ::Autonomia::Guide::NaConversa.para_tela(diagnostico, conversa)
 
   # O desfazer vale 5 dias; a conversa fica guardada sem prazo. Enquanto a
   # execução existe, a tela recebe o resumo ao vivo (com o botão de desfazer).

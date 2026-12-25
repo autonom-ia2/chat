@@ -401,7 +401,7 @@
         "QR_TITULO": "Aponte o celular para este código",
         "PASSO_QR_1": "Abra o {onde} desse número",
         "PASSO_QR_1_ONDE": "WhatsApp",
-        "PASSO_QR_2": "Toque em {menu} (Android) ou {onde} (iPhone) e em {depois}",
+        "PASSO_QR_2": "Toque em {menu} (Android) ou {onde} (iPhone) e em {depois}",
         "PASSO_QR_2_ONDE": "Configurações",
         "PASSO_QR_2_DEPOIS": "Aparelhos conectados",
         "PASSO_QR_3": "Toque em {onde}",
@@ -411,7 +411,7 @@
         "PASSO_CODIGO_1_ONDE": "Toque nele",
         "PASSO_CODIGO_2": "{onde} o código",
         "PASSO_CODIGO_2_ONDE": "Digite",
-        "PASSO_AVISO_1": "No WhatsApp, toque em {menu} (Android) ou {onde} (iPhone)",
+        "PASSO_AVISO_1": "No WhatsApp, toque em {menu} (Android) ou {onde} (iPhone)",
         "PASSO_AVISO_1_ONDE": "Configurações",
         "PASSO_AVISO_2": "Toque em {onde} e em {depois}",
         "PASSO_AVISO_2_ONDE": "Aparelhos conectados",
@@ -427,14 +427,19 @@
         "OUTRO_TEXTO": "Use o celular do número {numero}.",
         "NOSSO_TEXTO": "Não é o seu celular. Quando voltar, o código aparece aqui sozinho.",
         "PRESO_TITULO": "Este número está ligado em outro lugar",
-        "PRESO_TEXTO": "A tela da conexão mostra onde e como soltar.",
-        "ABRIR_CONEXAO": "Abrir a conexão",
-        "SEM_ACESSO": "Você não tem mais acesso a este WhatsApp.",
+        "SEM_ACESSO": "Você não cuida mais deste WhatsApp. Peça a quem cuida da conta para reconectar.",
         "CONECTADO": "WhatsApp conectado",
         "CONECTADO_TEXTO": "As mensagens voltaram a chegar.",
         "CONTINUA_FORA": "O WhatsApp continua desconectado",
         "MOSTRAR_QR": "Mostrar o QR Code",
-        "MOSTRAR_CODIGO": "Mostrar o código"
+        "MOSTRAR_CODIGO": "Mostrar o código",
+        "VER_O_QUE_FAZER": "Ver o que fazer",
+        "BLOQUEADO_SEM_PRAZO": "O WhatsApp não disse até quando.",
+        "VER_QR": "Ver o QR Code",
+        "UM_VOLTOU": "{nome} voltou a receber mensagens.",
+        "SEM_CODIGO": "O código não veio",
+        "PARA_O_NOVO": "Para o número novo",
+        "AINDA_FORA": "{numero} · desconectado"
       }
     }
   }

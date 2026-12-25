@@ -40,7 +40,7 @@ describe('conexaoCuidadosa', () => {
     expect(pedidos()).toEqual([true, true]);
   });
 
-  it('religar teve tempo e não trouxe código: o seguinte começa do zero', async () => {
+  it('religar teve tempo e não trouxe código: o seguinte começa do zero, só se ela ainda estiver fora', async () => {
     WahaInboxAPI.connection.mockResolvedValue({ data: { qr: null } });
     const api = conexaoCuidadosa('gestor');
     await api.reconnect(5);
@@ -49,7 +49,10 @@ describe('conexaoCuidadosa', () => {
     vi.advanceTimersByTime(15000);
     await api.reconnect(5);
 
-    expect(pedidos()).toEqual([true, true, false]);
+    expect(pedidos()).toEqual([true, true, true]);
+    expect(
+      WahaInboxAPI.reconnect.mock.calls.map(([, { startOver }]) => startOver)
+    ).toEqual([undefined, undefined, true]);
   });
 
   it('sem ver o estado da caixa, nunca começa do zero', async () => {
@@ -58,7 +61,9 @@ describe('conexaoCuidadosa', () => {
     vi.advanceTimersByTime(15000);
     await api.reconnect(5, { onlyIfOut: true });
 
-    expect(pedidos()).toEqual([true, true]);
+    expect(WahaInboxAPI.reconnect).toHaveBeenLastCalledWith(5, {
+      onlyIfOut: true,
+    });
   });
 
   it('o celular errado leu: a pessoa pede outro código do zero', async () => {

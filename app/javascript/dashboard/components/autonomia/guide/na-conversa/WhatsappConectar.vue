@@ -43,7 +43,7 @@ const { conexao, tela, comum, semCodigo, insistiu, tentarCodigo, terminando } =
     props,
     computed(() => modo.value !== 'qr')
   );
-const { pairingCode: codigo, qrDataUrl } = conexao;
+const { pairingCode: codigo, qrDataUrl, canUseCode, otherNumber } = conexao;
 
 watch(
   tela,
@@ -51,11 +51,19 @@ watch(
     if (agora === 'conectou') emit('conectou');
     if (
       agora === 'qr-demorando' &&
-      temNumero &&
+      canUseCode.value &&
       !semCodigo.value &&
       modo.value === 'qr'
     )
       modo.value = 'codigo';
+  },
+  { immediate: true }
+);
+// O código só serve para o número da caixa: ligando com outro, o QR Code.
+watch(
+  canUseCode,
+  pode => {
+    if (!pode) modo.value = 'qr';
   },
   { immediate: true }
 );
@@ -214,7 +222,7 @@ const CODIGO =
       </p>
       <PedirAoSuporte
         principal
-        class="mt-4 [&_button]:w-full"
+        class="mt-4 [&_button]:w-full [&_button]:!rounded-lg [&_button]:!font-normal"
         :motivo="DO_NOSSO_LADO[tela]"
         :caixa="inbox"
         :rotulo="daJornada('NOSSO_LADO.SUPORTE')"
@@ -245,16 +253,16 @@ const CODIGO =
             : daJornada('BLOQUEADO.TITULO')
         }}
       </h3>
-      <p class="mb-0 mt-2 text-base text-n-slate-11">
-        <template v-if="cena === 'preso'">{{ texto('PRESO_TEXTO') }}</template>
-        <template v-else>
-          {{ bloqueadoAte }} {{ daJornada('BLOQUEADO.TEXTO') }}
-        </template>
+      <p
+        v-if="cena === 'bloqueado'"
+        class="mb-0 mt-2 text-base text-n-slate-11"
+      >
+        {{ bloqueadoAte || texto('BLOQUEADO_SEM_PRAZO') }}
       </p>
       <Button
         lg
         class="mt-4 w-full"
-        :label="texto('ABRIR_CONEXAO')"
+        :label="texto('VER_O_QUE_FAZER')"
         @click="abrirConexao"
       />
     </template>
@@ -283,6 +291,7 @@ const CODIGO =
       />
       <PedirAoSuporte
         v-if="parou === 'DEMORANDO'"
+        class="-mb-2"
         motivo="NAO_CONECTA"
         :caixa="inbox"
         :rotulo="daJornada('NOSSO_LADO.SUPORTE')"
@@ -291,7 +300,7 @@ const CODIGO =
 
     <template v-else-if="cena === 'sem-codigo'">
       <h3 class="mb-0 text-base font-semibold text-n-slate-12">
-        {{ daJornada('SEM_CODIGO.TITULO') }}
+        {{ texto('SEM_CODIGO') }}
       </h3>
       <Button
         lg
@@ -301,12 +310,14 @@ const CODIGO =
       />
       <PedirAoSuporte
         v-if="insistiu"
+        class="-mb-2"
         motivo="NAO_CONECTA"
         :caixa="inbox"
         :rotulo="daJornada('NOSSO_LADO.SUPORTE')"
       />
       <LinkDaCena
         v-else
+        class="-mb-2"
         :rotulo="texto('EM_OUTRO_CELULAR')"
         @click="modo = 'qr'"
       />
@@ -329,7 +340,7 @@ const CODIGO =
       />
       <LinkDaCena
         class="-mb-2"
-        :rotulo="daJornada(noCelular ? 'VOLTAR_AO_CODIGO' : 'VOLTAR_AO_QR')"
+        :rotulo="noCelular ? daJornada('VOLTAR_AO_CODIGO') : texto('VER_QR')"
         @click="modo = noCelular ? 'codigo' : 'qr'"
       />
     </template>
@@ -343,12 +354,12 @@ const CODIGO =
         <template v-else>{{ texto('DIGITE_TITULO') }}</template>
       </h3>
       <p class="mb-0 mt-2 text-base text-n-slate-11">
-        {{ daJornada('PARA', { numero }) }}
+        {{ otherNumber ? texto('PARA_O_NOVO') : daJornada('PARA', { numero }) }}
       </p>
 
       <template v-if="cena === 'qr'">
         <div
-          class="mx-auto my-3 grid size-[12.75rem] place-items-center rounded-xl border border-n-weak bg-white p-2 md:size-[14.75rem]"
+          class="mx-auto my-3 grid size-[12.75rem] place-items-center rounded-xl border border-n-weak bg-white p-2 md:size-[14.75rem] md:[@media(max-height:700px)]:size-[12.75rem]"
           data-qr
         >
           <img
@@ -361,7 +372,7 @@ const CODIGO =
         </div>
         <PassosDoCartao :passos="passos('PASSO_QR', 3)" />
         <LinkDaCena
-          v-if="temNumero && !semCodigo"
+          v-if="canUseCode && !semCodigo"
           class="-mb-2"
           :rotulo="
             daJornada(noCelular ? 'VOLTAR_AO_CODIGO' : 'QR.NAO_CONSEGUI')
@@ -419,16 +430,13 @@ const CODIGO =
         </template>
         <template v-else>
           <PassosDoCartao class="mt-3" :passos="passos('PASSO_CODIGO', 2)" />
-          <p class="-mb-2 flex flex-wrap gap-x-6">
+          <div class="-mb-2 flex flex-wrap gap-x-6">
             <LinkDaCena
               :rotulo="daJornada('CODIGO.NAO_CHEGOU')"
               @click="modo = 'aviso'"
             />
-            <LinkDaCena
-              :rotulo="daJornada('VOLTAR_AO_QR')"
-              @click="modo = 'qr'"
-            />
-          </p>
+            <LinkDaCena :rotulo="texto('VER_QR')" @click="modo = 'qr'" />
+          </div>
         </template>
       </template>
     </template>

@@ -401,7 +401,7 @@
         "QR_TITULO": "Point the phone at this code",
         "PASSO_QR_1": "Open {onde} on that number",
         "PASSO_QR_1_ONDE": "WhatsApp",
-        "PASSO_QR_2": "Tap {menu} (Android) or {onde} (iPhone), then {depois}",
+        "PASSO_QR_2": "Tap {menu} (Android) or {onde} (iPhone), then {depois}",
         "PASSO_QR_2_ONDE": "Settings",
         "PASSO_QR_2_DEPOIS": "Linked devices",
         "PASSO_QR_3": "Tap {onde}",
@@ -411,7 +411,7 @@
         "PASSO_CODIGO_1_ONDE": "Tap it",
         "PASSO_CODIGO_2": "{onde} the code",
         "PASSO_CODIGO_2_ONDE": "Type",
-        "PASSO_AVISO_1": "In WhatsApp, tap {menu} (Android) or {onde} (iPhone)",
+        "PASSO_AVISO_1": "In WhatsApp, tap {menu} (Android) or {onde} (iPhone)",
         "PASSO_AVISO_1_ONDE": "Settings",
         "PASSO_AVISO_2": "Tap {onde}, then {depois}",
         "PASSO_AVISO_2_ONDE": "Linked devices",
@@ -427,14 +427,19 @@
         "OUTRO_TEXTO": "Use the phone with the number {numero}.",
         "NOSSO_TEXTO": "It's not your phone. When it's back, the code appears here on its own.",
         "PRESO_TITULO": "This number is linked somewhere else",
-        "PRESO_TEXTO": "The connection screen shows where and how to release it.",
-        "ABRIR_CONEXAO": "Open the connection",
-        "SEM_ACESSO": "You no longer have access to this WhatsApp.",
+        "SEM_ACESSO": "You no longer look after this WhatsApp. Ask whoever manages the account to reconnect it.",
         "CONECTADO": "WhatsApp connected",
         "CONECTADO_TEXTO": "Messages are arriving again.",
         "CONTINUA_FORA": "WhatsApp is still disconnected",
         "MOSTRAR_QR": "Show the QR code",
-        "MOSTRAR_CODIGO": "Show the code"
+        "MOSTRAR_CODIGO": "Show the code",
+        "VER_O_QUE_FAZER": "See what to do",
+        "BLOQUEADO_SEM_PRAZO": "WhatsApp didn't say until when.",
+        "VER_QR": "See the QR code",
+        "UM_VOLTOU": "{nome} is receiving messages again.",
+        "SEM_CODIGO": "The code didn't come",
+        "PARA_O_NOVO": "For the new number",
+        "AINDA_FORA": "{numero} · disconnected"
       }
     }
   }
