@@ -801,6 +801,11 @@ fora:
       - crm/booking_profiles
       - crm/booking_stats
   - motivo: >-
+      O nome do contato no WhatsApp (#4260): o chat2you já acerta sozinho o que é seguro; na dúvida, usar o nome do
+      WhatsApp e desfazer são escolha da pessoa, no painel do contato. A automação que muda o nome usa o passo de contato.
+    recursos:
+      - contacts/nome_no_whatsapp
+  - motivo: >-
       Troca a lista inteira de etiquetas e apaga a que outra pessoa pôs no meio-tempo. O passo usa a rota de pôr e
       tirar uma a uma: conversations/alterar_etiquetas (#2202) e contacts/alterar_etiquetas (#2461).
     recursos:
