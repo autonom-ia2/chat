@@ -24,8 +24,8 @@ module Autonomia::Guide::Contexto::Passos
     com_volta = acoes.desfazivel?(acao)
     resultado, respondidos = ::Autonomia::Guide::CartoesAbertos.new(turno_de_agora, acao: acao, dados: dados, lembrados: @tocados).respondidos do
       @execucao ||= abrir_execucao
-      passo = @execucao.comecar_passo(acao: acao, frase: dados[:descricao], marca: marca, caminho: dados[:caminho], alvo: alvo,
-                                       sem_volta: !com_volta)
+      passo = @execucao.comecar_passo(acao: acao, frase: dados[:descricao], marca: marca, caminho: dados[:caminho],
+                                      alvo: alvo, sem_volta: !com_volta)
       gravar(passo, alvo, com_volta: com_volta) { acoes.executar(acao, dados) }
     end
     @cartoes_respondidos |= respondidos
