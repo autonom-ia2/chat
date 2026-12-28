@@ -97,7 +97,8 @@ class Waha::NomeDoContato
   def perform
     return unless sessao && chat_id && a_buscar?
 
-    trocar(Waha::NomeNaAgenda.new(contact: @contact, inbox: @inbox, client: @client).ler { pedir_vez(sessao) })
+    celular = Waha::NomeNaAgenda.new(contact: @contact, inbox: @inbox, client: @client)
+    trocar(celular.ler(de_novo: Waha::NomeAutomatico.automatico?(@contact.name, @contact)) { pedir_vez(sessao) })
   end
 
   # O nome que o contato deve ter agora pela regra do nome automático, perguntando ao motor (Waha::NomesAntigos).
@@ -145,10 +146,9 @@ class Waha::NomeDoContato
     Whatsapp::NomeCerto.new(@contact, leitura: leitura, outras: -> { outras })
   end
 
-  # O que os outros celulares da conta sabem do contato. Celular que não respondeu entra como nil: é dúvida, não erro.
+  # O que os outros celulares da conta sabem do contato. Celular que não respondeu entra como nil.
   def outras
-    (Waha::NomeNaAgenda.caixas(@contact) - [@inbox]).map do |caixa|
-      celular = Waha::NomeNaAgenda.new(contact: @contact, inbox: caixa)
+    Waha::NomeNaAgenda.outras(@contact, @inbox) do |celular|
       celular.ler { pedir_vez(celular.sessao) }
     rescue SemResposta
       nil

@@ -15,11 +15,19 @@ describe Whatsapp::ComparaNomes do
     %w[Ana Mariana] => :outro,
     ['Maria Souza', 'Maria Lima'] => :outro,
     %w[🌸 🌻] => :outro,
+    %w[李雷 王芳] => :outro,
+    ['محمد', 'محمد علي'] => :pedaco,
     %w[Maria 🌸] => :outro
   }.each do |(painel, outro), esperado|
     it "#{painel.inspect} e #{outro.inspect}: #{esperado}" do
       expect(described_class.relacao(painel, outro)).to eq(esperado)
     end
+  end
+
+  it 'nomes diferentes sem letra, ou em alfabeto sem maiúscula, não são o mesmo' do
+    pares = [%w[🌸 🌻], %w[李雷 王芳], %w[🌸 🌸], ['Marina', 'marina 🌸']]
+
+    expect(pares.map { |nome, outro| described_class.mesmo?(nome, outro) }).to eq([false, false, true, true])
   end
 
   it 'reconhece número no nome' do

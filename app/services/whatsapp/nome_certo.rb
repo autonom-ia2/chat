@@ -11,9 +11,9 @@
 # Fica, com sugestão: todo o resto. O nome da agenda vem antes do nome do perfil.
 #
 # `leitura` é o que o celular da conversa sabe (Waha::NomeNaAgenda::Leitura), nil sem celular ou sem resposta. `outras` é um
-# bloco com as leituras dos outros celulares, chamado só quando a troca depende delas; nil na lista é celular sem resposta, e
-# conta como dúvida. `sem_resposta` diz que a conversa tem celular e ele não respondeu: sem saber o que está na agenda, o nome
-# do perfil não completa o do painel.
+# bloco com as leituras dos outros celulares, chamado só quando a troca depende delas e lido até o primeiro conflito; nil ou
+# false na lista é celular sem resposta, e conta como dúvida. `sem_resposta` diz que a conversa tem celular e ele não
+# respondeu: sem saber o que está na agenda, o nome do perfil não completa o do painel.
 class Whatsapp::NomeCerto
   def initialize(contato, leitura: nil, sem_resposta: false, outras: -> { [] })
     @contato = contato
@@ -71,8 +71,9 @@ class Whatsapp::NomeCerto
 
   # O nome que nós mesmos gravamos em outro celular não é opinião de ninguém.
   def sem_conflito?
-    @outras_leituras ||= @outras.call
-    @outras_leituras.all? do |outra|
+    return @sem_conflito if defined?(@sem_conflito)
+
+    @sem_conflito = @outras.call.all? do |outra|
       outra && (outra.agenda.blank? || outra.origem == :nosso || Whatsapp::ComparaNomes.mesmo?(outra.agenda, agenda))
     end
   end

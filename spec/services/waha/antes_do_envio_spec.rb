@@ -38,7 +38,7 @@ describe Waha::AntesDoEnvio do
     stub_request(:put, salvar_url).to_return(status: 200, headers: json, body: { success: true }.to_json)
     stub_request(:post, seen_url).to_return(status: 200, headers: json, body: '{}')
     create(:message, account: account, inbox: caixa, conversation: conversa, message_type: :incoming, content: 'Olá', created_at: 1.minute.ago)
-    Redis::Alfred.delete('waha:agenda:5511888880000:5511991177389@c.us')
+    ['', ':falha'].each { |fim| Redis::Alfred.delete("waha:agenda:5511888880000:5511991177389@c.us#{fim}") }
     Redis::Alfred.scan_each(match: 'conversa_canal:leitura:mensagem:*') { |key| Redis::Alfred.delete(key) }
     Redis::Alfred.delete("conversa_canal:envio_em_ordem:#{conversa.id}")
   end

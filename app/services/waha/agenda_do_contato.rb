@@ -31,7 +31,6 @@ class Waha::AgendaDoContato
   NOSSO = 'g:'.freeze
   ANTIGA = 's:'.freeze
   DO_DONO = 'x:'.freeze
-  FALHOU = 'f:'.freeze
 
   def self.enabled?(account)
     account.present? && account.feature_enabled?(FLAG)
@@ -65,22 +64,22 @@ class Waha::AgendaDoContato
     return false unless aplicavel?
 
     marca = ::Redis::Alfred.get(chave)
-    marca != FALHOU && [NOSSO, DO_DONO, ANTIGA].none? { |dono| marca == dono + resumo(nome) }
+    [NOSSO, DO_DONO, ANTIGA].none? { |dono| marca == dono + resumo(nome) } && !falhou?
   end
 
-  # Quem pôs este nome na agenda: `:nosso`, `:equipe` ou `:duvida` (marca antiga ou motor com falha recente).
+  # Quem pôs este nome na agenda: `:nosso`, `:equipe` ou `:duvida` (marca antiga).
   def origem(na_agenda)
     marca = ::Redis::Alfred.get(chave)
     return :nosso if marca == NOSSO + resumo(na_agenda)
 
-    [FALHOU, ANTIGA + resumo(na_agenda)].include?(marca) ? :duvida : :equipe
+    marca == ANTIGA + resumo(na_agenda) ? :duvida : :equipe
   end
 
   private
 
   def registrar_falha(error)
     Rails.logger.info("[waha][agenda] contato não salvo session=#{@session} contact=#{@contact&.id} #{error.class}")
-    ::Redis::Alfred.setex(chave, FALHOU, FALHA_TTL)
+    ::Redis::Alfred.setex(chave_da_falha, 1, FALHA_TTL)
   rescue StandardError => e
     Rails.logger.info("[waha][agenda] marca de falha não gravada session=#{@session} #{e.class}")
   end
@@ -124,6 +123,15 @@ class Waha::AgendaDoContato
 
   def marcar(dono)
     ::Redis::Alfred.setex(chave, dono + resumo(nome), CACHE_TTL)
+  end
+
+  def falhou?
+    ::Redis::Alfred.get(chave_da_falha).present?
+  end
+
+  # À parte da marca: a falha passa, e quem pôs o nome na agenda continua sabido (#4260).
+  def chave_da_falha
+    "#{chave}:falha"
   end
 
   def chave

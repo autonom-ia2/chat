@@ -4,7 +4,8 @@
 #   painel devolve, por PRAZO, enquanto o nome ainda for o que a troca pôs.
 # - ESCRITO: uma pessoa escreveu o nome no painel. Esse nome nunca mais é trocado sozinho. Guarda o perfil do WhatsApp
 #   daquele momento, para o painel voltar a sugerir só se o nome no WhatsApp mudar.
-# - AGENDA_USADA: o nome da agenda do celular já entrou sozinho uma vez. Acontece uma única vez por contato.
+# - AGENDA_USADA: o nome da agenda do celular não entra mais sozinho: já entrou (acontece uma única vez por contato) ou a
+#   pessoa escolheu o do perfil.
 module Whatsapp::NomeTrocado
   TROCADO = 'nome_trocado_sozinho'.freeze
   ESCRITO = 'nome_escrito_no_painel'.freeze
@@ -44,18 +45,20 @@ module Whatsapp::NomeTrocado
     end
   end
 
-  # "Usar este nome". O do perfil continua acompanhando o WhatsApp (#3677); o da agenda foi escolha da pessoa e fica.
+  # "Usar este nome". O do perfil continua acompanhando o WhatsApp (#3677), e a agenda não entra mais sozinha por cima da
+  # escolha; o da agenda foi escolha da pessoa e fica.
   def usar(contato, nome)
     contato.with_lock do
       next escrever(contato, nome) unless nome == contato.additional_attributes.to_h[Whatsapp::PerfilDoContato::NOME]
 
-      contato.trocar_nome_pelo_whatsapp!(nome, contato.additional_attributes.to_h.except(ESCRITO, TROCADO))
+      atributos = contato.additional_attributes.to_h.except(ESCRITO, TROCADO).merge(AGENDA_USADA => true)
+      contato.update!(name: nome, additional_attributes: atributos)
     end
   end
 
   def escrever(contato, nome)
     atributos = contato.additional_attributes.to_h.except(TROCADO).merge(marca_de_escrito(contato))
-    contato.trocar_nome_pelo_whatsapp!(nome, atributos)
+    contato.update!(name: nome, additional_attributes: atributos)
   end
 
   def marca_de_escrito(contato)

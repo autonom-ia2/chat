@@ -17,6 +17,36 @@ describe Waha::NomeNaAgenda do
     expect(client).to have_received(:contact).once
   end
 
+  it 'quem espera o primeiro nome não lê o vazio guardado' do
+    allow(client).to receive(:contact).and_return({ 'name' => '', 'pushname' => '' }, { 'pushname' => 'Mari' })
+    celular.ler
+
+    expect([celular.ler.perfil, celular.ler(de_novo: true).perfil]).to eq([nil, 'Mari'])
+  end
+
+  describe '.outras' do
+    let(:conversou) { create(:channel_api, account: account, additional_attributes: { 'provider' => 'waha', 'session' => 's2' }).inbox }
+    let(:nunca) { create(:channel_api, account: account, additional_attributes: { 'provider' => 'waha', 'session' => 's0' }).inbox }
+
+    before do
+      [nunca, conversou, create(:channel_api).inbox]
+      create(:contact_inbox, contact: contact, inbox: conversou)
+    end
+
+    it 'são os outros celulares da conta, primeiro o da caixa em que o contato conversou, lidos só até onde precisa' do
+      lidos = []
+      leituras = described_class.outras(contact, channel.inbox) { |outro| lidos.push(outro.sessao).last }
+
+      expect(leituras.first).to eq('s2')
+      expect(lidos).to eq(%w[s2])
+      expect(leituras.to_a).to eq(%w[s2 s0])
+    end
+
+    it 'sem resposta é dúvida só na caixa em que o contato conversou' do
+      expect(described_class.outras(contact, channel.inbox) { nil }.to_a).to eq([nil])
+    end
+  end
+
   it 'o telefone na agenda não é nome' do
     allow(client).to receive(:contact).and_return('name' => '+5511900000001', 'pushname' => '')
 

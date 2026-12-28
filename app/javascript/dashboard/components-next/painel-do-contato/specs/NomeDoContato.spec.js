@@ -48,6 +48,17 @@ beforeEach(() => {
   ContactAPI.nomeNoWhatsapp.mockResolvedValue(resposta('Loja do Tonho'));
 });
 
+it('o contato que volta do servidor é outro objeto: não consulta de novo nem fecha a edição', async () => {
+  const { wrapper } = await montar();
+  await wrapper.find('[data-editar-nome]').trigger('click');
+
+  await wrapper.setProps({ contact: { ...TONHO, email: 'a@example.com' } });
+  await flushPromises();
+
+  expect(ContactAPI.nomeNoWhatsapp).toHaveBeenCalledTimes(1);
+  expect(wrapper.find('input').exists()).toBe(true);
+});
+
 describe('sugestão do WhatsApp', () => {
   beforeEach(() => {
     ContactAPI.nomeNoWhatsapp.mockResolvedValue(

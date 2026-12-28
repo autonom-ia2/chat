@@ -249,6 +249,17 @@ describe Waha::NomeDoContato do
         expect(contact.reload.name).to eq('Loja do Tonho')
       end
 
+      it 'em que o contato nunca conversou também conta, se o conhece por outro nome; parado, não segura' do
+        contact.contact_inboxes.find_by(inbox: outra).destroy!
+        allow(cliente_da_outra).to receive(:contact).and_return('name' => 'Ana')
+        buscar
+        expect(contact.reload.name).to eq('Loja do Tonho')
+
+        limpar_redis
+        allow(cliente_da_outra).to receive(:contact).and_raise(Waha::Client::Error.new('x', status: 422))
+        expect { buscar }.to change { contact.reload.name }.to('Marina Duarte')
+      end
+
       it 'espera a vez da sessão dele' do
         Redis::Alfred.set('waha:nome_do_contato:ritmo:s2', 1)
 

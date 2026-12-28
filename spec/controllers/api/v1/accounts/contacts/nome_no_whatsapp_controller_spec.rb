@@ -69,6 +69,23 @@ RSpec.describe 'Nome do contato no WhatsApp', type: :request do
     expect(contact.reload.additional_attributes[Whatsapp::NomeTrocado::ESCRITO]).to eq('perfil' => 'Marina')
   end
 
+  it 'o nome do perfil que a pessoa escolheu não dá lugar ao da agenda de outro celular' do
+    patch url, params: { name: 'Marina' }, headers: headers, as: :json
+    allow(client).to receive(:contact).and_return('name' => 'Tonho da Loja', 'pushname' => 'Marina')
+    abrir
+
+    expect(corpo).to eq('sugestao' => 'Tonho da Loja', 'anterior' => nil, 'nome' => 'Marina')
+  end
+
+  it 'nome gravado com token (o conector do WhatsApp) não conta como escrito por pessoa; pelo Guia, conta' do
+    contatos = "/api/v1/accounts/#{account.id}/contacts"
+    post contatos, params: { name: 'Mari', phone_number: '+5511900000002' }, headers: { api_access_token: agent.access_token.token }, as: :json
+    expect(Whatsapp::NomeTrocado.escrito?(account.contacts.find_by!(phone_number: '+5511900000002'))).to be(false)
+
+    Autonomia::Guide::ChamadaInterna.new(user: agent).chamar(:patch, "#{contatos}/#{contact.id}", corpo: { name: 'Tonho' })
+    expect([contact.reload.name, Whatsapp::NomeTrocado.escrito?(contact)]).to eq(['Tonho', true])
+  end
+
   it 'conversa de outro contato ou de caixa que a pessoa não vê é recusada' do
     outra = create(:conversation, account: account, inbox: channel.inbox)
     post url, params: { conversation_id: outra.display_id }, headers: headers, as: :json

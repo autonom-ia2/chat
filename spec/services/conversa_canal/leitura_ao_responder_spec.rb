@@ -68,7 +68,7 @@ describe ConversaCanal::LeituraAoResponder do
     WhatsappHybrid::Connection.create!(account: account, inbox: caixa, session_name: 'hybrid-x', status: 'connected',
                                        connected_phone: canal.phone_number.delete('^0-9'), risk_accepted_at: Time.current,
                                        status_checked_at: Time.current)
-    Redis::Alfred.delete('waha:agenda:hybrid-x:5511937016094@c.us')
+    ['', ':falha'].each { |fim| Redis::Alfred.delete("waha:agenda:hybrid-x:5511937016094@c.us#{fim}") }
     message = resposta
     router = instance_double(WhatsappHybrid::Router)
     allow(WhatsappHybrid::Router).to receive(:new).and_return(router)

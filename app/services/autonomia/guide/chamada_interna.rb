@@ -16,6 +16,8 @@
 class Autonomia::Guide::ChamadaInterna
   Resposta = Struct.new(:codigo, :corpo, keyword_init: true)
 
+  # No ambiente do pedido, fora dos cabeçalhos: quem chama de fora não consegue pôr. Diz que quem pediu foi uma pessoa.
+  MARCA = 'autonomia.pedido_do_guia'.freeze
   CAMPOS_DO_CURRENT = %i[user account account_user contact inbox].freeze
 
   def initialize(user:)
@@ -53,7 +55,8 @@ class Autonomia::Guide::ChamadaInterna
       'CONTENT_TYPE' => 'application/json',
       **cabecalhos_rack(cabecalhos),
       'HTTP_API_ACCESS_TOKEN' => @user.access_token.token,
-      'HTTP_ACCEPT' => 'application/json'
+      'HTTP_ACCEPT' => 'application/json',
+      MARCA => true
     )
   end
 

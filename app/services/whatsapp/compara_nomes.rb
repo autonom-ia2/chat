@@ -9,6 +9,8 @@
 #   :outro         nenhum contém o outro
 module Whatsapp::ComparaNomes
   ACENTOS = "\u0300-\u036f".freeze
+  # Do hebraico ao khmer, e o japonês, o chinês e o coreano: letra que não tem maiúscula. Emoji e pontuação ficam fora.
+  ALFABETOS_SEM_MAIUSCULA = [0x0590..0x1FFF, 0x3040..0xD7FF].freeze
   # O nome do WhatsApp diz algo que o painel não diz.
   DIFERENTES = %i[mal_escrito pedaco outro].freeze
 
@@ -30,8 +32,9 @@ module Whatsapp::ComparaNomes
     contem?(novo, atual) ? :pedaco : :outro
   end
 
+  # Dois nomes só de símbolos só são o mesmo se forem iguais.
   def mesmo?(nome, outro)
-    normal(nome) == normal(outro)
+    normal(nome).present? ? normal(nome) == normal(outro) : nome.to_s.squish == outro.to_s.squish
   end
 
   # Número no nome costuma ser código da equipe ou telefone: esse nome é sugerido, nunca posto sozinho.
@@ -68,6 +71,6 @@ module Whatsapp::ComparaNomes
   end
 
   def letra_ou_numero?(letra)
-    letra.upcase != letra.downcase || letra.between?('0', '9')
+    letra.upcase != letra.downcase || letra.between?('0', '9') || ALFABETOS_SEM_MAIUSCULA.any? { |faixa| faixa.cover?(letra.ord) }
   end
 end

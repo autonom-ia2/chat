@@ -95,6 +95,7 @@ class Api::V1::Accounts::ContactsController < Api::V1::Accounts::BaseController
   def create
     ActiveRecord::Base.transaction do
       @contact = Current.account.contacts.new(permitted_params.except(:avatar_url))
+      @contact.nome_escrito_por_pessoa = pedido_de_pessoa?
       @contact.save!
       @contact_inbox = build_contact_inbox
       process_avatar_from_url
@@ -104,6 +105,7 @@ class Api::V1::Accounts::ContactsController < Api::V1::Accounts::BaseController
   def update
     @contact.with_lock do
       @contact.assign_attributes(contact_update_params)
+      @contact.nome_escrito_por_pessoa = pedido_de_pessoa?
       @contact.save!
     end
     process_avatar_from_url

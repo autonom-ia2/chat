@@ -77,7 +77,7 @@ const zerar = () => {
 };
 
 watch(
-  () => [props.contact.id, props.conversationId, props.podeEditar],
+  [() => props.contact.id, () => props.conversationId, () => props.podeEditar],
   () => {
     zerar();
     conferir();

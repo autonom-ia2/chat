@@ -11,11 +11,18 @@ class Waha::NomeNaAgenda
   TIMEOUT = 5
   TIMEOUT_DO_PAINEL = 3
 
-  # As caixas com celular em que o contato já conversou.
-  def self.caixas(contact)
-    contact.inboxes.where(channel_type: ['Channel::Api', 'Channel::Whatsapp']).includes(:channel).distinct.select do |caixa|
-      sessao_de(caixa).present?
-    end
+  # As leituras dos outros celulares da conta, uma a uma e só enquanto quem chama precisa, primeiro as das caixas em que o
+  # contato já conversou. O bloco lê um celular; nil é sem resposta e conta como dúvida, menos na caixa em que ele nunca
+  # conversou: um celular parado não segura os nomes da conta inteira.
+  def self.outras(contact, inbox)
+    conversou = contact.contact_inboxes.pluck(:inbox_id)
+    caixas = (caixas_com_celular(contact.account) - [inbox]).partition { |caixa| conversou.include?(caixa.id) }.flatten
+    leituras = caixas.lazy.map { |caixa| [caixa, yield(new(contact: contact, inbox: caixa))] }
+    leituras.reject { |caixa, leitura| leitura.nil? && conversou.exclude?(caixa.id) }.map(&:last)
+  end
+
+  def self.caixas_com_celular(account)
+    account.inboxes.where(channel_type: ['Channel::Api', 'Channel::Whatsapp']).includes(:channel).select { |caixa| sessao_de(caixa).present? }
   end
 
   def self.sessao_de(inbox)
@@ -37,11 +44,12 @@ class Waha::NomeNaAgenda
     @sessao = self.class.sessao_de(@inbox)
   end
 
-  # O bloco roda só quando há consulta a fazer: quem chama do job pede ali a vez da sessão.
-  def ler(timeout: TIMEOUT)
+  # O bloco roda só quando há consulta a fazer: quem chama do job pede ali a vez da sessão. `de_novo` não usa a resposta
+  # guardada: quem espera o primeiro nome da pessoa não pode ler o vazio de um minuto atrás.
+  def ler(timeout: TIMEOUT, de_novo: false)
     return unless sessao && chat_id
 
-    dados = Rails.cache.fetch(chave, expires_in: CACHE) do
+    dados = Rails.cache.fetch(chave, expires_in: CACHE, force: de_novo) do
       yield if block_given?
       consultar(timeout)
     end

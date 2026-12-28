@@ -123,7 +123,7 @@ module Whatsapp::PerfilDoContato
   def trocar(contato, nome, registro)
     if nome.present? && nome != contato.name
       atributos = contato.additional_attributes.to_h.merge(registro)
-      contato.restore_attributes unless contato.trocar_nome_pelo_whatsapp(nome, atributos)
+      contato.restore_attributes unless contato.update(name: nome, additional_attributes: atributos)
     elsif registro.any? { |chave, valor| contato.additional_attributes.to_h[chave] != valor }
       gravar_atributos(contato, registro)
     end
