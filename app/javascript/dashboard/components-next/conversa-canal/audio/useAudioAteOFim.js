@@ -9,6 +9,8 @@ import { timeStampAppendedURL } from 'dashboard/helper/URLHelper';
 
 // Diferença, em segundos, para dois pontos do áudio contarem como o mesmo.
 const FOLGA = 1;
+// Acabou com mais que isto por tocar: não era o fim.
+const SOBRA = 0.3;
 // Tocando sem sair do lugar por este tempo: empacou.
 const EMPACOU_MS = 3000;
 // Link pedido há menos que isto não venceu: a rede é que está lenta, e recomeçar só atrasaria.
@@ -33,7 +35,7 @@ export const useAudioAteOFim = (player, dataUrl) => {
 
   // Entre pedir o link novo e o áudio carregar: o tempo que o navegador zera não conta.
   let retomando = false;
-  // Onde parou da última vez. Parou de novo ali, sem andar: o problema não é o link.
+  // Onde parou da última vez, até voltar a andar. Parou de novo ali: o problema não é o link.
   let parouEm = null;
   // Medindo a duração de um arquivo gravado no navegador (ver aoCarregar).
   let medindo = false;
@@ -121,8 +123,6 @@ export const useAudioAteOFim = (player, dataUrl) => {
     if (!el) return;
     const retomou = retomando;
     retomando = false;
-    // Quem pausou durante a retomada (fone, tecla de mídia) fica pausado.
-    if (retomou) tocando.value = !el.paused;
     el.playbackRate = velocidade.value;
     if (Number.isFinite(el.duration)) {
       duracao.value = el.duration;
@@ -146,17 +146,21 @@ export const useAudioAteOFim = (player, dataUrl) => {
       return;
     }
     if (el.currentTime === atual.value) return;
+    const andou = el.currentTime > atual.value;
     atual.value = el.currentTime;
+    if (andou && !parouSemAndar()) parouEm = null;
     vigiar();
   };
 
   const aoPausar = () => {
-    // No fim do arquivo quem decide é o aoAcabar: pode ser o link que venceu.
-    if (!retomando && !player.value?.ended) tocando.value = false;
+    const el = player.value;
+    // O aviso da fonte que falhou chega com o play da nova já dado (`paused` falso): não vale. No fim do arquivo quem
+    // decide é o aoAcabar: pode ser o link que venceu.
+    if (el?.paused && !el.ended) tocando.value = false;
   };
 
   const aoAcabar = () => {
-    const faltava = duracao.value - (player.value?.currentTime || 0) > FOLGA;
+    const faltava = duracao.value - (player.value?.currentTime || 0) > SOBRA;
     if (!faltava || parouSemAndar()) {
       terminar();
       return;

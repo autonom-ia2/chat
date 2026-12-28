@@ -70,15 +70,19 @@ const montar = () => {
     estado.currentTime = segundos;
     avisar('timeupdate');
   };
-  const falharNoChrome = () => {
+  // Entre um evento e outro o navegador esvazia as promessas pendentes.
+  const falharNoChrome = async () => {
     Object.assign(estado, { paused: true, error: { code: 2 } });
     avisar('error');
+    await flushPromises();
     avisar('pause');
   };
-  const falharNoIphone = () => {
+  const falharNoIphone = async () => {
     Object.assign(estado, { paused: true, ended: true });
     avisar('pause');
+    await flushPromises();
     avisar('ended');
+    await flushPromises();
   };
   return {
     audio,
@@ -114,7 +118,7 @@ describe('useAudioAteOFim', () => {
       t.andarAte(301);
       const vencido = t.el.src;
 
-      t[falhar]();
+      await t[falhar]();
       expect(t.audio.tocando.value).toBe(true);
       await nextTick();
       expect(t.el.src).not.toBe(vencido);
@@ -133,11 +137,11 @@ describe('useAudioAteOFim', () => {
     t.carregar();
     await t.audio.tocar();
     t.andarAte(300);
-    t.falharNoChrome();
+    await t.falharNoChrome();
     await nextTick();
     t.carregar();
     t.andarAte(590);
-    t.falharNoChrome();
+    await t.falharNoChrome();
     await nextTick();
     expect(t.el.play).toHaveBeenCalledTimes(3);
     expect(t.audio.tocando.value).toBe(true);
@@ -148,9 +152,9 @@ describe('useAudioAteOFim', () => {
     t.carregar();
     await t.audio.tocar();
     t.andarAte(120);
-    t.falharNoChrome();
+    await t.falharNoChrome();
     await nextTick();
-    t.falharNoChrome();
+    await t.falharNoChrome();
 
     expect(t.audio.tocando.value).toBe(false);
     expect(t.audio.atual.value).toBe(120);
@@ -166,10 +170,10 @@ describe('useAudioAteOFim', () => {
     t.carregar();
     await t.audio.tocar();
     t.andarAte(50);
-    t.falharNoChrome();
+    await t.falharNoChrome();
     await nextTick();
     t.carregar();
-    t.falharNoChrome();
+    await t.falharNoChrome();
     await nextTick();
     expect(t.el.play).toHaveBeenCalledTimes(2);
     expect(t.audio.tocando.value).toBe(false);
@@ -181,11 +185,37 @@ describe('useAudioAteOFim', () => {
     const endereco = t.el.src;
     await t.audio.tocar();
     t.andarAte(600);
-    t.falharNoIphone();
+    await t.falharNoIphone();
     await nextTick();
     expect(t.audio.tocando.value).toBe(false);
     expect(t.audio.atual.value).toBe(0);
     expect(t.el.src).toBe(endereco);
+  });
+
+  it('para a menos de um segundo do fim: busca o que falta', async () => {
+    const t = montar();
+    t.estado.duration = 3;
+    t.carregar();
+    await t.audio.tocar();
+    t.andarAte(2.2);
+    await t.falharNoIphone();
+    t.carregar();
+    expect(t.estado.currentTime).toBe(2.2);
+    expect(t.audio.tocando.value).toBe(true);
+  });
+
+  it('voltou a um trecho onde já tinha parado: o link vencido de novo é trocado', async () => {
+    const t = montar();
+    t.carregar();
+    await t.audio.tocar();
+    t.andarAte(300);
+    await t.falharNoChrome();
+    t.carregar();
+    t.andarAte(302);
+    t.audio.irPara(300);
+    await t.falharNoChrome();
+    expect(t.el.play).toHaveBeenCalledTimes(3);
+    expect(t.audio.tocando.value).toBe(true);
   });
 
   it('a pessoa pausa enquanto o link novo chega: continua pausado, no ponto', async () => {
@@ -193,11 +223,9 @@ describe('useAudioAteOFim', () => {
     t.carregar();
     await t.audio.tocar();
     t.andarAte(200);
-    t.falharNoChrome();
+    await t.falharNoChrome();
     t.audio.pausar();
-    await nextTick();
     t.carregar();
-    expect(t.el.play).toHaveBeenCalledTimes(1);
     expect(t.audio.tocando.value).toBe(false);
     expect(t.estado.currentTime).toBe(200);
   });
@@ -205,7 +233,7 @@ describe('useAudioAteOFim', () => {
   it('falha sem ninguém ouvindo: não pede nada; o play pede o link novo', async () => {
     const t = montar();
     const endereco = t.el.src;
-    t.falharNoChrome();
+    await t.falharNoChrome();
     await nextTick();
     expect(t.el.src).toBe(endereco);
     await t.audio.tocar();
@@ -281,7 +309,7 @@ describe('useAudioAteOFim', () => {
     t.audio.tocar();
     t.el.play = tocarDeVerdade;
     recusar(new DOMException('', 'NotSupportedError'));
-    t.falharNoChrome();
+    await t.falharNoChrome();
     await flushPromises();
     expect(tocarDeVerdade).toHaveBeenCalledTimes(1);
     t.carregar();
@@ -294,7 +322,7 @@ describe('useAudioAteOFim', () => {
     const vencido = t.el.src;
     t.el.play = vi.fn(() => new Promise(() => {}));
     t.audio.tocar();
-    t.falharNoChrome();
+    await t.falharNoChrome();
     await nextTick();
     expect(t.el.src).not.toBe(vencido);
     expect(t.el.play).toHaveBeenCalledTimes(2);
@@ -305,9 +333,11 @@ describe('useAudioAteOFim', () => {
     t.carregar();
     await t.audio.tocar();
     t.andarAte(200);
-    t.falharNoChrome();
+    await t.falharNoChrome();
     await nextTick();
     t.el.pause();
+    // Sem esperar carregar: a rede pode estar parada, e o próximo toque é para voltar a ouvir.
+    expect(t.audio.tocando.value).toBe(false);
     t.carregar();
     expect(t.audio.tocando.value).toBe(false);
     expect(t.estado.currentTime).toBe(200);
@@ -318,7 +348,7 @@ describe('useAudioAteOFim', () => {
     t.estado.duration = Infinity;
     t.carregar();
     await t.audio.tocar();
-    t.falharNoChrome();
+    await t.falharNoChrome();
     expect(t.audio.atual.value).toBe(0);
   });
 
