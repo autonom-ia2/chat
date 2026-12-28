@@ -721,21 +721,6 @@ describe('GuideExecucao', () => {
     ]);
   });
 
-  it('falhou e deu certo em seguida: não aparece como falha', () => {
-    const frase = 'Criei a etiqueta.';
-    const wrapper = montar({
-      resolve: true,
-      execucao: execucao({
-        passos: [
-          { frase, ok: false },
-          { frase, ok: true },
-        ],
-      }),
-    });
-    expect(wrapper.findAll('li')).toHaveLength(1);
-    expect(wrapper.find('[data-resolver]').exists()).toBe(false);
-  });
-
   it('nada deu certo: o título não diz que fez', () => {
     const wrapper = montar({
       execucao: execucao({ passos: [{ frase: 'Mudei o time.', ok: false }] }),

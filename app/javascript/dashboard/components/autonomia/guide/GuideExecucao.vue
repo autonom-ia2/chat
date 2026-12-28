@@ -86,14 +86,7 @@ const passoDoErro = ref(null);
 const desfechoRef = ref(null);
 const passosRef = ref(null);
 
-// A tentativa que falhou e deu certo em seguida, no mesmo pedido, não conta como falha.
-const passos = computed(() =>
-  (atual.value.passos || []).filter(
-    (passo, indice, todos) =>
-      passo.ok ||
-      !todos.slice(indice + 1).some(p => p.ok && p.frase === passo.frase)
-  )
-);
+const passos = computed(() => atual.value.passos || []);
 const conflitos = computed(() => atual.value.relatorio?.conflitos || []);
 // #4085: cada passo que não voltou diz isso nele mesmo; aí a conta embaixo da lista sobra. O desfazer antigo e a tarefa
 // longa não trazem o passo, e seguem com ela.
@@ -294,6 +287,12 @@ const rotuloDoDesfazer = computed(() => {
   return feitos.value > 1
     ? t('AUTONOMIA_GUIDE.DONE.UNDO_ALL')
     : t('AUTONOMIA_GUIDE.DONE.UNDO');
+});
+const rotuloDaLista = computed(() => {
+  if (aberta.value) return t('AUTONOMIA_GUIDE.DONE.HIDE');
+  return feitos.value > 1
+    ? t('AUTONOMIA_GUIDE.DONE.SEE_ALL', { count: feitos.value })
+    : t('AUTONOMIA_GUIDE.DONE.SEE_LIST');
 });
 const falhas = computed(() => [
   ...new Set(passos.value.filter(p => !p.ok).map(p => p.frase)),
@@ -560,11 +559,7 @@ const desfazer = async () => {
     <template v-if="temLista">
       <Button
         data-ver-lista
-        :label="
-          aberta
-            ? $t('AUTONOMIA_GUIDE.DONE.HIDE')
-            : $t('AUTONOMIA_GUIDE.DONE.SEE_ALL', { count: passos.length })
-        "
+        :label="rotuloDaLista"
         :aria-expanded="aberta ? 'true' : 'false'"
         :icon="aberta ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
         trailing-icon

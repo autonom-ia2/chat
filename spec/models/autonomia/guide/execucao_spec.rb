@@ -32,5 +32,43 @@ RSpec.describe Autonomia::Guide::Execucao do
 
       expect(execucao.resumo['passos'].first).not_to have_key('texto')
     end
+
+    it 'não mostra o texto da conversa que a pessoa deixou de ver' do
+      agente = create(:user, account: account, role: :agent)
+      create(:inbox_member, user: agente, inbox: conversation.inbox)
+      execucao.update!(user: agente)
+      enviar('Oi, Viviane!')
+      expect(execucao.resumo['passos'].first['texto']).to eq('Oi, Viviane!')
+
+      InboxMember.find_by!(user: agente).destroy!
+      expect(described_class.find(execucao.id).resumo['passos'].first).not_to have_key('texto')
+    end
+
+    def tentar(feito, id:, marca:, sem_volta: false)
+      indice = execucao.comecar_passo(acao: 'PATCH labels/:id', frase: 'Mudei uma etiqueta.', marca: marca, caminho: { 'id' => id },
+                                      sem_volta: sem_volta)
+      execucao.terminar_passo(indice, feito: feito)
+    end
+
+    it 'a falha que o Guia refez no mesmo registro não aparece' do
+      tentar(false, id: '7', marca: 'a')
+      tentar(true, id: '7', marca: 'b')
+
+      expect(execucao.resumo['passos'].pluck('ok')).to eq([true])
+    end
+
+    it 'a falha em outro registro aparece, mesmo com a mesma frase' do
+      tentar(false, id: '7', marca: 'a')
+      tentar(true, id: '8', marca: 'b')
+
+      expect(execucao.resumo['passos'].pluck('ok')).to eq([false, true])
+    end
+
+    it 'no que não tem volta, só os mesmos dados contam como a mesma tentativa' do
+      tentar(false, id: '7', marca: 'a', sem_volta: true)
+      tentar(true, id: '7', marca: 'b', sem_volta: true)
+
+      expect(execucao.resumo['passos'].pluck('ok')).to eq([false, true])
+    end
   end
 end

@@ -203,6 +203,7 @@
       "UNDO_ALL": "Desfazer tudo",
       "UNDO_REST": "Desfazer o resto",
       "SEE_ALL": "Ver as {count} mudanças",
+      "SEE_LIST": "Ver a lista",
       "HIDE": "Esconder",
       "WHOLE_MESSAGE": "Ver a mensagem inteira",
       "MANY_FAILED": "Não consegui fazer {count} coisas",

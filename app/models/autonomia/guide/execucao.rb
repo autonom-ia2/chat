@@ -77,10 +77,11 @@ class Autonomia::Guide::Execucao < ApplicationRecord
   # #4083 — o passo entra antes de a ação rodar, com `ok` vazio, e recebe o desfecho depois. Se o processo cair no
   # meio, a retomada sabe que aquele passo pode ou não ter acontecido. `marca`: a ação e os dados dela, resumidos.
   # `alvo`: o cliente em que ela toca (`AlvoDoPasso`), ou nil. `item`: o da tarefa longa.
-  # `sem_volta`: o desfazer não alcança.
-  def comecar_passo(acao:, frase:, marca: nil, alvo: nil, item: nil, sem_volta: false) # rubocop:disable Metrics/ParameterLists
+  # `sem_volta`: o desfazer não alcança. `caminho`: os ids da rota, que dizem em qual registro a ação mexe.
+  def comecar_passo(acao:, frase:, marca: nil, caminho: nil, alvo: nil, item: nil, sem_volta: false) # rubocop:disable Metrics/ParameterLists
     self.passos = passos + [{ 'acao' => acao.to_s, 'frase' => frase.to_s, 'ok' => nil, 'registro' => nil,
-                              'marca' => marca, 'alvo' => alvo, 'item' => item, **(sem_volta ? { 'sem_volta' => true } : {}) }]
+                              'marca' => marca, 'alvo' => alvo, 'item' => item, **(sem_volta ? { 'sem_volta' => true } : {}),
+                              **(caminho.present? ? { 'caminho' => caminho } : {}) }]
     save!
     passos.size - 1
   end
@@ -164,20 +165,34 @@ class Autonomia::Guide::Execucao < ApplicationRecord
     ficaram = passos_que_ficaram
     textos = textos_enviados
     passos.each_with_index.filter_map do |passo, indice|
-      next if passo['ok'].nil?
+      next if passo['ok'].nil? || resolvido_depois?(passo, indice)
 
       passo.slice('acao', 'frase', 'ok', 'registro', 'sem_volta')
            .merge(ficaram[indice].to_h, campanha_do_passo(indice)&.para_tela.to_h, textos[indice].to_h)
     end
   end
 
+  # A tentativa que falhou e que o Guia refez com sucesso no mesmo pedido: não é falha para a pessoa. É a mesma com os
+  # mesmos dados, ou com a mesma frase no mesmo registro. Só a frase não basta: a falha em outro registro sumiria. E o que
+  # não tem volta (duas mensagens ao mesmo cliente) só casa pelos dados.
+  def resolvido_depois?(passo, indice)
+    return false if passo['ok']
+
+    chaves = passo['sem_volta'] || passo['caminho'].blank? ? %w[acao marca] : %w[acao caminho frase]
+    passos.drop(indice + 1).any? do |outro|
+      outro['ok'] && [%w[acao marca], chaves].any? { |iguais| iguais.all? { |chave| passo[chave].present? && passo[chave] == outro[chave] } }
+    end
+  end
+
   # -> { passo => { 'texto' => o que saiu para o cliente } }. Lido da conversa, e não copiado no passo: a mensagem que foi
-  # apagada não reaparece aqui.
+  # apagada, ou a conversa que a pessoa deixou de ver, não aparece aqui.
   def textos_enviados
     enviados = passos.each_with_index.select { |passo, _| passo['ok'] && passo['acao'] == ENVIAR_MENSAGEM }
     return {} if enviados.empty?
 
-    mensagens = account.messages.where(id: enviados.map { |passo, _| passo['registro'] }).reject(&:deleted).index_by(&:id)
+    legiveis = ::Conversations::PermissionFilterService.new(account.conversations, user, account, for_reading: true).perform
+    mensagens = account.messages.where(id: enviados.map { |passo, _| passo['registro'] }, conversation_id: legiveis.reorder(nil).select(:id))
+                       .reject(&:deleted).index_by(&:id)
     enviados.to_h { |passo, indice| [indice, { 'texto' => mensagens[passo['registro']]&.content }.compact_blank] }
   end
 

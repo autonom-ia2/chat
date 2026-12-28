@@ -128,7 +128,8 @@ class Autonomia::Guide::Desfazer
 
   def como_era?(mudanca, atual)
     colunas = mudanca.antes.keys - CARIMBOS - COPIAS.fetch(mudanca.tabela, [])
-    colunas.any? && colunas.all? { |coluna| atual[coluna] == mudanca.antes[coluna] }
+    antes = valores_de_antes(mudanca, atual)
+    colunas.any? && colunas.all? { |coluna| atual[coluna] == antes[coluna] }
   end
 
   def mexido?(mudanca, coluna, atual)

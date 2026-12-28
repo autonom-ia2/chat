@@ -33,12 +33,18 @@ const { t } = useI18n();
 const pipelines = ref([]);
 const erro = ref(false);
 
+// Só a leitura mais nova vale: a de antes de o Guia arquivar o funil pode chegar depois.
+let leitura = 0;
 const carregar = async () => {
   erro.value = false;
+  leitura += 1;
+  const esta = leitura;
   try {
     const { data } = await CrmKanbanAPI.getPipelines();
+    if (esta !== leitura) return;
     pipelines.value = data?.payload || [];
   } catch {
+    if (esta !== leitura) return;
     // Sem a lista de funis (rede, deploy) o filtro só some: a escolha guardada fica como está e volta na próxima vez.
     // Na lista nova, o erro aparece, com "Tentar de novo".
     erro.value = true;
