@@ -104,7 +104,6 @@ describe('GuideExecucao', () => {
     expect(situacoes(depois)).toEqual([
       'AUTONOMIA_GUIDE.DONE.STEP_UNDONE',
       fica,
-      falhou,
     ]);
     // O que voltou deixa de parecer feito, na tela e no leitor de tela.
     const feitos = wrapper =>
@@ -119,7 +118,7 @@ describe('GuideExecucao', () => {
       [false, false],
     ];
     expect(feitos(antes)).toEqual([sim, sim, nao]);
-    expect(feitos(depois)).toEqual([nao, sim, nao]);
+    expect(feitos(depois)).toEqual([nao, sim]);
   });
 
   it('sem nada para desfazer, não fala do Desfazer', () => {
@@ -188,10 +187,10 @@ describe('GuideExecucao', () => {
     expect(
       wrapper.findAll('[data-test="situacao"]').map(item => item.text())
     ).toEqual([
-      'AUTONOMIA_GUIDE.DONE.STEP_UNDONE',
       'AUTONOMIA_GUIDE.DONE.STEP_KEPT',
       'AUTONOMIA_GUIDE.DONE.STEP_KEPT_PART',
       'Tem conversas.',
+      'AUTONOMIA_GUIDE.DONE.STEP_UNDONE',
     ]);
     expect(wrapper.find('.i-lucide-check').exists()).toBe(false);
     expect(wrapper.text()).not.toContain('AUTONOMIA_GUIDE.DONE.CONFLICTS');
@@ -227,9 +226,9 @@ describe('GuideExecucao', () => {
         .map(li => li.find('[data-test="situacao"]'))
         .map(item => (item.exists() ? item.text() : null))
     ).toEqual([
+      'AUTONOMIA_GUIDE.DONE.STEP_KEPT',
       'AUTONOMIA_GUIDE.DONE.STEP_UNDONE',
       null,
-      'AUTONOMIA_GUIDE.DONE.STEP_KEPT',
     ]);
     expect(wrapper.find('[data-test="pausada"]').exists()).toBe(true);
   });

@@ -104,8 +104,10 @@ const passosRef = ref(null);
 
 const passos = computed(() => {
   const todos = atual.value.passos || [];
-  // "Feito pelo Guia" mostra o que foi feito; o que falhou ela viu na conversa.
-  return props.mostrarData && todos.some(passo => passo.ok)
+  // "Feito pelo Guia" mostra o que foi feito; o que falhou ela viu na conversa. E
+  // depois do Desfazer, "Não consegui fazer" pareceria falha dele.
+  const soOFeito = props.mostrarData || atual.value.desfeita_em;
+  return soOFeito && todos.some(passo => passo.ok)
     ? todos.filter(passo => passo.ok)
     : todos;
 });
@@ -277,9 +279,14 @@ const naLista = computed(() => {
     ...dela.filter(({ passo }) => passo.ok),
   ];
 });
-const aVista = computed(() =>
-  linhas.value.filter(linha => !naLista.value.includes(linha))
-);
+// O que não voltou vem antes do que voltou.
+const aVista = computed(() => {
+  const dela = linhas.value.filter(linha => !naLista.value.includes(linha));
+  return [
+    ...dela.filter(({ passo }) => passo.ficou),
+    ...dela.filter(({ passo }) => !passo.ficou),
+  ];
+});
 const quantasDe = grupo =>
   grupo.linhas.reduce((soma, { vezes }) => soma + vezes, 0);
 const soMensagens = grupo => grupo.every(({ passo }) => passo.texto);
@@ -489,7 +496,7 @@ const desfazer = async () => {
           ? $t('AUTONOMIA_GUIDE.DONE.FIX_MANY')
           : $t('AUTONOMIA_GUIDE.DONE.FIX')
       "
-      class="self-start min-h-11"
+      class="self-start mt-2 min-h-11"
       faded
       @click="resolver"
     />
@@ -588,8 +595,8 @@ const desfazer = async () => {
         :aria-expanded="aberta ? 'true' : 'false'"
         :icon="aberta ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
         trailing-icon
-        class="self-start mt-2 min-h-11"
-        :class="{ '-mb-3': !aberta }"
+        class="self-start min-h-11"
+        :class="{ '-mb-3': !aberta, 'mt-2': atual.desfazivel }"
         link
         @click="aberta = !aberta"
       />
