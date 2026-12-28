@@ -396,25 +396,31 @@ describe('mensagem de cliente em conversa fora da lista (#4258)', () => {
   });
 
   it.each([
-    [{ esperando_min: '30' }, { esperandoMin: 30 }],
-    [{ desde_dias: '30' }, { desdeDias: 30 }],
-  ])('com o filtro do link %o, a lista é relida', async (query, filtros) => {
-    vi.useFakeTimers();
-    const { store, chega } = montarStore({
-      query,
-      filtros,
-    });
-    const reler = vi.fn();
-    store.subscribeAction(({ type }) => {
-      if (type === 'releerFiltroDoLink') reler();
-    });
+    [{ esperando_min: '30' }, { esperandoMin: 30 }, 1, 1],
+    [{ desde_dias: '30' }, { desdeDias: 30 }, 5, 1],
+    // A releitura levaria ao topo quem já desceu mais de 5 páginas.
+    [{ desde_dias: '30' }, { desdeDias: 30 }, 6, 0],
+  ])(
+    'filtro do link %o %o com %i página(s): %i releitura(s)',
+    async (query, filtros, me, vezes) => {
+      vi.useFakeTimers();
+      const { store, chega } = montarStore({
+        query,
+        filtros,
+        paginas: { me },
+      });
+      const reler = vi.fn();
+      store.subscribeAction(({ type }) => {
+        if (type === 'releerFiltroDoLink') reler();
+      });
 
-    chega(mensagem(17));
-    await vi.advanceTimersByTimeAsync(RELEITURA_AO_VIVO_MS);
+      chega(mensagem(17));
+      await vi.advanceTimersByTimeAsync(RELEITURA_AO_VIVO_MS);
 
-    expect(ConversationApi.show).not.toHaveBeenCalled();
-    expect(reler).toHaveBeenCalledTimes(1);
-  });
+      expect(ConversationApi.show).not.toHaveBeenCalled();
+      expect(reler).toHaveBeenCalledTimes(vezes);
+    }
+  );
 
   // #3901: a conversa de fora do período volta quando alguém escreve nele, e a contagem das abas muda.
   describe('com o filtro "Última mensagem"', () => {

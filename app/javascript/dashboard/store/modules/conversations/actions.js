@@ -819,14 +819,20 @@ const actions = {
   },
 
   // #4258: mensagem de cliente em conversa fora do trecho carregado traz a conversa. Com o filtro do link, quem decide o
-  // que entra é o servidor: a lista é relida, como na conversa nova ou mudada.
+  // que entra é o servidor: a lista é relida, como na conversa nova ou mudada. Com muitas páginas abertas, a releitura
+  // levaria a pessoa ao topo: ela fica onde está.
   trazerConversaQueFalta: async (contexto, message) => {
     if (esperarLeitura(message) || !faltaNaLista(contexto, message)) return;
-    const { state, rootState } = contexto;
-    if (filtroDoLinkAtivo(state, rootState)) {
-      agendarReleituraDoFiltroDoLink(contexto);
-    } else {
+    const { state, rootState, rootGetters } = contexto;
+    if (!filtroDoLinkAtivo(state, rootState)) {
       await trazerConversa(contexto, message);
+      return;
+    }
+    const paginas = rootGetters['conversationPage/getCurrentPageFilter'](
+      state.conversationFilters.assigneeType
+    );
+    if (paginas <= PAGINAS_RELIDAS_NO_MAXIMO) {
+      agendarReleituraDoFiltroDoLink(contexto);
     }
   },
 
