@@ -257,8 +257,10 @@ const contaDe = grupo => {
   const count = quantasDe(grupo);
   if (grupo.tipo === 'falhou')
     return t('AUTONOMIA_GUIDE.DONE.MANY_FAILED', { count });
-  return grupo.tipo === 'ficou'
-    ? t('AUTONOMIA_GUIDE.DONE.MANY_KEPT', { count })
+  if (grupo.tipo === 'ficou')
+    return t('AUTONOMIA_GUIDE.DONE.MANY_KEPT', { count });
+  return grupo.linhas.every(({ passo }) => passo.texto)
+    ? t('AUTONOMIA_GUIDE.DONE.MANY_MESSAGES', { count })
     : t('AUTONOMIA_GUIDE.DONE.MANY_STAY', { count });
 };
 const feitos = computed(() => passos.value.filter(passo => passo.ok).length);

@@ -31,7 +31,11 @@ const inteiro = ref(false);
     <div class="flex-1 min-w-0">
       <span v-if="falado" class="sr-only">{{ falado }}</span>
       <span :id="id">{{ passo.frase }}</span>
-      <span v-if="vezes > 1" data-test="vezes" class="text-n-slate-11">
+      <span
+        v-if="vezes > 1"
+        data-test="vezes"
+        class="ms-1 whitespace-nowrap text-n-slate-11"
+      >
         {{ $t('AUTONOMIA_GUIDE.DONE.TIMES', { count: vezes }) }}
       </span>
       <span v-if="situacao" data-test="situacao" class="block text-n-slate-11">

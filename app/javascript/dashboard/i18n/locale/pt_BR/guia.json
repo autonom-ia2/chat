@@ -208,6 +208,7 @@
       "WHOLE_MESSAGE": "Ver a mensagem inteira",
       "MANY_FAILED": "Não consegui fazer {count} coisas",
       "MANY_KEPT": "{count} mudanças ficaram como estão",
+      "MANY_MESSAGES": "Mandei {count} mensagens. Não dá para desfazer",
       "MANY_STAY": "{count} mudanças não dá para desfazer",
       "FIX": "Resolver isso",
       "FIX_MANY": "Resolver o que faltou",

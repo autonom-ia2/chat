@@ -208,6 +208,7 @@
       "WHOLE_MESSAGE": "See the whole message",
       "MANY_FAILED": "I could not do {count} things",
       "MANY_KEPT": "{count} changes stayed as they are",
+      "MANY_MESSAGES": "I sent {count} messages. They cannot be undone",
       "MANY_STAY": "{count} changes cannot be undone",
       "FIX": "Fix this",
       "FIX_MANY": "Fix what is missing",

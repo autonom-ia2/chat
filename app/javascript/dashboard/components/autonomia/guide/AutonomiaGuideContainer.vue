@@ -532,6 +532,9 @@ const consertar = (item, escolha) => {
   };
   consertarAcao(item, perguntar, escolha?.pedido);
 };
+// O botão do que não deu certo: na conversa por voz, o pedido entra nela.
+const pedirDeNovo = pedido =>
+  conversandoPorVoz.value ? escreverPelaVoz(pedido) : sendMessage(pedido);
 const campanhaAEspera = item =>
   item.acao &&
   confirmaNoPainel(item.acao) &&
@@ -1161,7 +1164,7 @@ const classeDoPainel = computed(() =>
                 class="ms-9"
                 :execucao="item.execucao"
                 :resolve="item.id === ultimaDaPergunta && !ocupado"
-                @resolver="sendMessage"
+                @resolver="pedirDeNovo"
               />
               <!-- #936 — o trabalho grande planejado neste turno: amostra, andamento e relatório. -->
               <GuideTarefa

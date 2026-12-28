@@ -673,7 +673,7 @@ describe('GuideExecucao', () => {
       });
       expect(wrapper.findAll('li')).toHaveLength(1);
       expect(wrapper.get('[data-test="muitas"]').text()).toBe(
-        'AUTONOMIA_GUIDE.DONE.MANY_STAY'
+        'AUTONOMIA_GUIDE.DONE.MANY_MESSAGES'
       );
       expect(wrapper.text()).toContain('AUTONOMIA_GUIDE.DONE.UNDO_REST');
 
