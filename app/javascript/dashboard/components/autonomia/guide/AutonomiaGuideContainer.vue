@@ -729,7 +729,11 @@ watch(alturaDaLista, (altura, antes) => {
   if (!lista || !altura) return;
   const acabouDeAbrir = lista !== listaAberta;
   listaAberta = lista;
-  if (!conversandoPorVoz.value) return;
+  if (!conversandoPorVoz.value) {
+    // O teclado abriu ou a janela encolheu: o que o Guia está fazendo continua à vista.
+    if (ocupado.value && antes) acompanharResposta();
+    return;
+  }
   const faltava = lista.scrollHeight - lista.scrollTop - antes;
   if (trazendoAFrase) trazerAFrase(lista);
   else if (acabouDeAbrir) aoFim();
@@ -1156,6 +1160,8 @@ const classeDoPainel = computed(() =>
                 v-if="item.execucao"
                 class="ms-9"
                 :execucao="item.execucao"
+                :resolve="item.id === ultimaDaPergunta && !ocupado"
+                @resolver="sendMessage"
               />
               <!-- #936 — o trabalho grande planejado neste turno: amostra, andamento e relatório. -->
               <GuideTarefa

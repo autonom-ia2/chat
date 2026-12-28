@@ -5,6 +5,7 @@ import {
   LARGURA_RECOLHIDA,
   useLarguraDoMenu,
 } from '../fork/useLarguraDoMenu';
+import { menuEGuia } from '../menuEGuia';
 
 // Largura do menu novo (#1617): recolher e abrir pelo botão e pelo Ctrl/Cmd+\, voltar na última largura,
 // recolher sozinho em tela média só sem escolha da pessoa.
@@ -95,5 +96,39 @@ describe('useLarguraDoMenu', () => {
     expect(sidebarWidth.value).toBe(256);
     campo.remove();
     wrapper.unmount();
+  });
+
+  describe('com o Guia aberto', () => {
+    beforeEach(() => {
+      menuEGuia.guiaAberto.value = true;
+    });
+    afterEach(() => {
+      menuEGuia.guiaAberto.value = false;
+      menuEGuia.recolhidoPeloGuia.value = false;
+      menuEGuia.devolvida.value = 0;
+    });
+
+    it('a página carrega com o menu recolhido, e o Guia fica com o espaço', () => {
+      const { sidebarWidth, updateUISettings } = montar({
+        salvo: { sidebar_width: 256 },
+      });
+      expect(sidebarWidth.value).toBe(LARGURA_RECOLHIDA);
+      expect(menuEGuia.devolvida.value).toBe(200);
+      expect(updateUISettings).not.toHaveBeenCalled();
+    });
+
+    it('sair da tela de trabalho não reabre o menu', () => {
+      const { api, sidebarWidth } = montar();
+      api.aplicar();
+      expect(sidebarWidth.value).toBe(LARGURA_RECOLHIDA);
+      expect(menuEGuia.devolvida.value).toBe(200);
+    });
+
+    it('a pessoa abriu o menu: o ajuste automático respeita', () => {
+      const { api, sidebarWidth } = montar();
+      menuEGuia.recolhidoPeloGuia.value = false;
+      api.aplicar();
+      expect(sidebarWidth.value).toBe(LARGURA_PADRAO);
+    });
   });
 });

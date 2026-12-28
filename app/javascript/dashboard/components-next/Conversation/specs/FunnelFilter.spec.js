@@ -1,4 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils';
+import { avisarContaMudou } from 'dashboard/components/autonomia/guide/contaMudou';
 import FunnelFilter from '../FunnelFilter.vue';
 
 const api = vi.hoisted(() => ({ getPipelines: vi.fn() }));
@@ -141,5 +142,26 @@ describe('FunnelFilter na lista nova (#2202, chave lista_quem_espera)', () => {
     await flushPromises();
 
     expect(wrapper.find('[data-funnel-filter]').exists()).toBe(false);
+  });
+
+  it('o Guia arquivou um funil: ele sai da fileira, e outra mudança não relê', async () => {
+    const wrapper = await montar({ pipelines: funis(2), modelValue: '2' });
+    api.getPipelines.mockClear();
+    api.getPipelines.mockResolvedValue({ data: { payload: funis(1) } });
+
+    avisarContaMudou(['POST labels']);
+    expect(api.getPipelines).not.toHaveBeenCalled();
+
+    avisarContaMudou(['DELETE crm/pipelines/:id']);
+    await flushPromises();
+    expect(wrapper.findAll('[data-funnel-chip]')).toHaveLength(3);
+    expect(wrapper.emitted('update:modelValue').at(-1)).toEqual(['']);
+
+    // As fileiras dos outros testes seguem montadas: só a desta para de ler.
+    const lendo = api.getPipelines.mock.calls.length;
+    wrapper.unmount();
+    api.getPipelines.mockClear();
+    avisarContaMudou(['DELETE crm/pipelines/:id']);
+    expect(api.getPipelines).toHaveBeenCalledTimes(lendo - 1);
   });
 });

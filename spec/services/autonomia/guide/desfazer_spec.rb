@@ -153,6 +153,18 @@ RSpec.describe 'Caderno e desfazer do Guia' do
       expect(relatorio['conflitos'].first).to include('motivo' => 'changed_after', 'campos' => ['title'])
     end
 
+    # Ela pediu ao Guia "desfaz, mas deixa os lembretes" e depois tocou no Desfazer do cartão antigo.
+    it 'o que já voltou a ser como era não vira conflito', :aggregate_failures do
+      etiqueta = conta.labels.create!(title: 'antiga')
+      gravando { etiqueta.update!(title: 'do-guia') }
+      etiqueta.update!(title: 'antiga')
+
+      relatorio = desfazer
+
+      expect(etiqueta.reload.title).to eq('antiga')
+      expect(relatorio).to include('desfeitas' => 1, 'conflitos' => [])
+    end
+
     # #3122: apagar o contato pelo model levava junto as conversas que o cliente abriu depois.
     it 'não apaga o que o Guia criou quando outra pessoa já pendurou algo nele', :aggregate_failures do
       contato = nil

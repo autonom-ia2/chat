@@ -115,12 +115,20 @@ class Autonomia::Guide::Desfazer
     atual = linha(mudanca)
     return conflito(mudanca, 'missing') if atual.nil?
 
+    # A pessoa já pediu ao Guia para voltar (ou voltou na mão): está como era, não é conflito.
+    return voltou(mudanca) if como_era?(mudanca, atual)
+
     copias = COPIAS.fetch(mudanca.tabela, [])
     mexidos = (mudanca.depois.keys - CARIMBOS - copias).select { |coluna| mexido?(mudanca, coluna, atual) }
     return conflito(mudanca, 'changed_after', mexidos) if mexidos.any?
 
     recusa = restauracao_recusada(mudanca, atual) || gravar { escrever(mudanca, valores_de_antes(mudanca, atual).except(*copias)) }
     recusa ? conflito(mudanca, recusa) : voltou(mudanca)
+  end
+
+  def como_era?(mudanca, atual)
+    colunas = mudanca.antes.keys - CARIMBOS - COPIAS.fetch(mudanca.tabela, [])
+    colunas.any? && colunas.all? { |coluna| atual[coluna] == mudanca.antes[coluna] }
   end
 
   def mexido?(mudanca, coluna, atual)

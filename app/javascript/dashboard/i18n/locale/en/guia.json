@@ -195,7 +195,22 @@
       "BACK": "Back to the chat",
       "LOADING": "Loading what I did…",
       "LOAD_FAILED": "I could not load what I did. Try again in a moment.",
-      "EMPTY": "Nothing done by the Guide in the last 5 days."
+      "EMPTY": "Nothing done by the Guide in the last 5 days.",
+      "TITLE_NONE": "I could not do it",
+      "TITLE_COUNT": "I made 1 change | I made {count} changes",
+      "TITLE_COUNT_AT": "I made 1 change on {quando} | I made {count} changes on {quando}",
+      "TIMES": "({count} times)",
+      "UNDO_ALL": "Undo everything",
+      "UNDO_REST": "Undo the rest",
+      "SEE_ALL": "See all {count} changes",
+      "HIDE": "Hide",
+      "WHOLE_MESSAGE": "See the whole message",
+      "MANY_FAILED": "I could not do {count} things",
+      "MANY_KEPT": "{count} changes stayed as they are",
+      "MANY_STAY": "{count} changes cannot be undone",
+      "FIX": "Fix this",
+      "FIX_MANY": "Fix what is missing",
+      "FIX_REQUEST": "This did not work: {frases} Try again or tell me what is missing."
     },
     "HISTORY": {
       "TITLE": "Earlier conversations",

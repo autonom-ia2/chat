@@ -129,6 +129,13 @@ describe('GuideResposta', () => {
       },
     });
 
+  it('o valor em reais não se parte em duas linhas', () => {
+    const wrapper = montar({ message: { content: 'Foram R$ 257.500.' } });
+    expect(wrapper.find('[data-trecho]').element.textContent).toContain(
+      'R$\u00a0257.500'
+    );
+  });
+
   it('sem gráfico, o texto vem num cartão do Guia (#3184)', () => {
     const wrapper = montar({ message: { content: 'São 3.' } });
 

@@ -41,8 +41,9 @@ class Autonomia::Agents::Tools::Native::GuiaExecucao < Autonomia::Agents::Tools:
           'description' => 'A ação, em linguagem de rota: "POST crm/pipelines", "PATCH inboxes/:id", ' \
                            '"DELETE labels/:id".' },
         { 'name' => 'descricao', 'type' => 'string',
-          'description' => 'O que este passo fez, numa frase curta no idioma da pessoa: ela lê isso ao lado do ' \
-                           'Desfazer. Apagar se diz apagar.' },
+          'description' => 'O que este passo fez, numa frase curta no idioma da pessoa, com palavras do dia a dia: ela lê isso ' \
+                           'ao lado do Desfazer. Apagar se diz apagar. Passos do mesmo tipo levam a mesma frase ' \
+                           '("Tirei uma etiqueta antiga do menu."), e a tela junta e conta.' },
         { 'name' => 'caminho_json', 'type' => 'string', 'required' => false,
           'description' => 'Preenche os ":id" da rota, como objeto JSON: {"id":"12"}.' },
         { 'name' => 'corpo_json', 'type' => 'string', 'required' => false,

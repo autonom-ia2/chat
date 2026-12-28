@@ -100,6 +100,13 @@ describe('GuideAoVivo', () => {
     expect(frase(wrapper)).toBe('AUTONOMIA_GUIDE.STEP.PUT_TOGETHER');
   });
 
+  // A frase nova pode ocupar mais linhas: sem o aviso, ela ficava atrás do campo.
+  it('a frase trocou: avisa a conversa, que rola até ela', async () => {
+    const wrapper = montar(null);
+    await passo(wrapper, { fala: 'Vou olhar as vendas perdidas.' }, 1000);
+    expect(wrapper.emitted('cresceu')).toHaveLength(1);
+  });
+
   it('o texto surge correndo no lugar da etapa, e avisa que cresceu', async () => {
     const wrapper = montar({ etapa: 'juntando' });
 

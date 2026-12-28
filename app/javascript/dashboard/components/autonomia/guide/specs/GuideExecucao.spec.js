@@ -613,4 +613,160 @@ describe('GuideExecucao', () => {
 
     expect(wrapper.text()).toContain('Isto já foi desfeito.');
   });
+
+  describe('com muitas mudanças', () => {
+    const iguais = (quantas, frase, extra = {}) =>
+      Array.from({ length: quantas }, () => ({ frase, ok: true, ...extra }));
+    const arrumada = (extra = [], resto = {}) =>
+      execucao({
+        passos: [
+          ...iguais(5, 'Passei uma conversa para o Rodrigo.'),
+          ...iguais(9, 'Tirei uma etiqueta antiga do menu.'),
+          { frase: 'Arquivei o funil Vendas (teste).', ok: true },
+          { frase: 'Liguei o rodízio.', ok: true },
+          ...extra,
+        ],
+        ...resto,
+      });
+    const falhou = { frase: 'Não consegui mudar o Site.', ok: false };
+    const frases = wrapper => wrapper.findAll('li').map(li => li.text());
+
+    it('chega fechado, com a falha e o Desfazer à vista, e abre com as iguais juntas', async () => {
+      const wrapper = montar({ execucao: arrumada([falhou]) });
+
+      expect(wrapper.get('[data-test="titulo"]').text()).toBe(
+        'AUTONOMIA_GUIDE.DONE.TITLE_COUNT'
+      );
+      expect(frases(wrapper)).toHaveLength(1);
+      expect(frases(wrapper)[0]).toContain(falhou.frase);
+      expect(wrapper.text()).toContain('AUTONOMIA_GUIDE.DONE.UNDO_ALL');
+
+      await wrapper.get('[data-ver-lista]').trigger('click');
+      const lista = wrapper.get('[data-test="lista"]');
+      expect(lista.findAll('li')).toHaveLength(4);
+      expect(
+        lista.findAll('[data-test="vezes"]').map(item => item.text())
+      ).toEqual([
+        'AUTONOMIA_GUIDE.DONE.TIMES:{"count":5}',
+        'AUTONOMIA_GUIDE.DONE.TIMES:{"count":9}',
+      ]);
+    });
+
+    it('iguais juntas em até 3 linhas: não há o que esconder', () => {
+      const wrapper = montar({
+        execucao: execucao({ passos: iguais(12, 'Tirei uma etiqueta.') }),
+      });
+      expect(wrapper.find('[data-ver-lista]').exists()).toBe(false);
+      expect(wrapper.findAll('li')).toHaveLength(1);
+    });
+
+    it('muitas mensagens viram uma conta, e os textos ficam na lista', async () => {
+      const wrapper = montar({
+        execucao: arrumada(
+          Array.from({ length: 10 }, (_, n) => ({
+            frase: `Escrevi para o cliente ${n}.`,
+            texto: `Oi, ${n}`,
+            ok: true,
+            sem_volta: true,
+          }))
+        ),
+      });
+      expect(wrapper.findAll('li')).toHaveLength(1);
+      expect(wrapper.get('[data-test="muitas"]').text()).toBe(
+        'AUTONOMIA_GUIDE.DONE.MANY_STAY'
+      );
+      expect(wrapper.text()).toContain('AUTONOMIA_GUIDE.DONE.UNDO_REST');
+
+      await wrapper.get('[data-ver-lista]').trigger('click');
+      expect(wrapper.findAll('[data-test="texto"]')).toHaveLength(10);
+    });
+
+    it('desfeito com a lista fechada: o desfecho aparece, e o que ficou também', () => {
+      const wrapper = montar({
+        execucao: arrumada(
+          [{ frase: 'Mudei o time.', ok: true, ficou: 'tudo' }],
+          {
+            desfazivel: false,
+            desfeita_em: '2026-10-02T18:05:00Z',
+            relatorio: {
+              desfeitas: 16,
+              conflitos: [{ motivo: 'changed_after', passo: 16 }],
+            },
+          }
+        ),
+      });
+      expect(wrapper.get('[data-test="desfecho"]').classes()).not.toContain(
+        'sr-only'
+      );
+      expect(frases(wrapper)).toHaveLength(1);
+      expect(frases(wrapper)[0]).toContain('Mudei o time.');
+    });
+
+    it('em "Feito pelo Guia", as primeiras dizem do que se trata', () => {
+      const wrapper = montar({ execucao: arrumada(), mostrarData: true });
+      expect(wrapper.get('[data-test="titulo"]').text()).toBe(
+        'AUTONOMIA_GUIDE.DONE.TITLE_COUNT_AT'
+      );
+      expect(frases(wrapper)).toHaveLength(2);
+    });
+  });
+
+  it('o que falhou tem um botão que pede de novo, só onde dá para pedir', async () => {
+    expect(montar().find('[data-resolver]').exists()).toBe(false);
+
+    const wrapper = montar({ resolve: true });
+    await wrapper.get('[data-resolver]').trigger('click');
+    expect(wrapper.emitted('resolver')).toEqual([
+      ['AUTONOMIA_GUIDE.DONE.FIX_REQUEST'],
+    ]);
+  });
+
+  it('falhou e deu certo em seguida: não aparece como falha', () => {
+    const frase = 'Criei a etiqueta.';
+    const wrapper = montar({
+      resolve: true,
+      execucao: execucao({
+        passos: [
+          { frase, ok: false },
+          { frase, ok: true },
+        ],
+      }),
+    });
+    expect(wrapper.findAll('li')).toHaveLength(1);
+    expect(wrapper.find('[data-resolver]').exists()).toBe(false);
+  });
+
+  it('nada deu certo: o título não diz que fez', () => {
+    const wrapper = montar({
+      execucao: execucao({ passos: [{ frase: 'Mudei o time.', ok: false }] }),
+    });
+    expect(wrapper.get('[data-test="titulo"]').text()).toBe(
+      'AUTONOMIA_GUIDE.DONE.TITLE_NONE'
+    );
+  });
+
+  it('a mensagem mandada mostra o texto, e a longa abre inteira num toque', async () => {
+    const passos = [{ frase: 'Escrevi para a Viviane.', ok: true }];
+    const curta = montar({
+      execucao: execucao({ passos: [{ ...passos[0], texto: 'Oi, Viviane!' }] }),
+    });
+    expect(curta.get('[data-test="texto"]').text()).toBe('Oi, Viviane!');
+    expect(curta.get('[data-test="texto"]').classes()).not.toContain(
+      'line-clamp-6'
+    );
+
+    const longa = montar({
+      execucao: execucao({
+        desfazivel: false,
+        passos: [{ ...passos[0], texto: 'Oi! '.repeat(100) }],
+      }),
+    });
+    expect(longa.get('[data-test="texto"]').classes()).toContain(
+      'line-clamp-6'
+    );
+    await longa.get('button').trigger('click');
+    expect(longa.get('[data-test="texto"]').classes()).not.toContain(
+      'line-clamp-6'
+    );
+  });
 });

@@ -195,7 +195,22 @@
       "BACK": "Voltar para a conversa",
       "LOADING": "Carregando o que eu fiz…",
       "LOAD_FAILED": "Não consegui carregar o que eu fiz. Tente de novo em instantes.",
-      "EMPTY": "Nada feito pelo Guia nos últimos 5 dias."
+      "EMPTY": "Nada feito pelo Guia nos últimos 5 dias.",
+      "TITLE_NONE": "Não consegui fazer",
+      "TITLE_COUNT": "Fiz 1 mudança | Fiz {count} mudanças",
+      "TITLE_COUNT_AT": "Fiz 1 mudança em {quando} | Fiz {count} mudanças em {quando}",
+      "TIMES": "({count} vezes)",
+      "UNDO_ALL": "Desfazer tudo",
+      "UNDO_REST": "Desfazer o resto",
+      "SEE_ALL": "Ver as {count} mudanças",
+      "HIDE": "Esconder",
+      "WHOLE_MESSAGE": "Ver a mensagem inteira",
+      "MANY_FAILED": "Não consegui fazer {count} coisas",
+      "MANY_KEPT": "{count} mudanças ficaram como estão",
+      "MANY_STAY": "{count} mudanças não dá para desfazer",
+      "FIX": "Resolver isso",
+      "FIX_MANY": "Resolver o que faltou",
+      "FIX_REQUEST": "Isto não deu certo: {frases} Tente de novo ou me diga o que falta."
     },
     "HISTORY": {
       "TITLE": "Conversas anteriores",

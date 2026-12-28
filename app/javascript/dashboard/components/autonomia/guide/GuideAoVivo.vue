@@ -13,7 +13,8 @@ const props = defineProps({
   andamento: { type: Object, default: null },
 });
 
-// O texto na tela cresceu: quem cuida da rolagem é a conversa.
+// A caixa mudou de altura (outra frase, mais um item pronto, o texto chegando): quem
+// cuida da rolagem é a conversa.
 const emit = defineEmits(['cresceu']);
 
 const frase = useFraseDaEtapa(() => props.andamento);
@@ -24,7 +25,9 @@ const feitos = computed(() => props.andamento?.feitos?.ultimos || []);
 const maisFeitos = computed(
   () => (props.andamento?.feitos?.total || 0) - feitos.value.length
 );
-watch([texto, () => props.andamento?.feitos?.total], () => emit('cresceu'));
+watch([frase, texto, () => props.andamento?.feitos?.total], () =>
+  emit('cresceu')
+);
 
 // O leitor de tela só fala o que muda numa área que já existe: a primeira frase
 // entra um instante depois de a área nascer.

@@ -64,7 +64,8 @@ const formatar = texto => {
   const { formattedMessage } = new MessageFormatter(
     props.escrevendo ? `${texto}${MARCA}` : texto
   );
-  return formattedMessage.replace(MARCA, BOLINHA);
+  // O valor não se parte: "R$" numa linha e o número na outra.
+  return formattedMessage.replace(MARCA, BOLINHA).replaceAll('R$ ', 'R$\u00a0');
 };
 </script>
 

@@ -46,6 +46,7 @@ class Autonomia::Guide::Execucao < ApplicationRecord
   self.table_name = 'autonomia_guide_executions'
 
   PRAZO = 5.days
+  ENVIAR_MENSAGEM = 'POST conversations/:conversation_id/messages'.freeze
 
   belongs_to :account
   belongs_to :user
@@ -161,11 +162,23 @@ class Autonomia::Guide::Execucao < ApplicationRecord
   # Depois do desfazer, cada passo que não voltou diz isso nele mesmo, e não numa conta embaixo da lista (#4085).
   def passos_para_tela
     ficaram = passos_que_ficaram
+    textos = textos_enviados
     passos.each_with_index.filter_map do |passo, indice|
       next if passo['ok'].nil?
 
-      passo.slice('acao', 'frase', 'ok', 'registro', 'sem_volta').merge(ficaram[indice].to_h, campanha_do_passo(indice)&.para_tela.to_h)
+      passo.slice('acao', 'frase', 'ok', 'registro', 'sem_volta')
+           .merge(ficaram[indice].to_h, campanha_do_passo(indice)&.para_tela.to_h, textos[indice].to_h)
     end
+  end
+
+  # -> { passo => { 'texto' => o que saiu para o cliente } }. Lido da conversa, e não copiado no passo: a mensagem que foi
+  # apagada não reaparece aqui.
+  def textos_enviados
+    enviados = passos.each_with_index.select { |passo, _| passo['ok'] && passo['acao'] == ENVIAR_MENSAGEM }
+    return {} if enviados.empty?
+
+    mensagens = account.messages.where(id: enviados.map { |passo, _| passo['registro'] }).reject(&:deleted).index_by(&:id)
+    enviados.to_h { |passo, indice| [indice, { 'texto' => mensagens[passo['registro']]&.content }.compact_blank] }
   end
 
   # -> { passo => { 'ficou' => 'tudo' ou 'parte', 'porque' => a frase do servidor, quando há } }. O passo que deixou uma

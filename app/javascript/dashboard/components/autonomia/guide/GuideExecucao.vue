@@ -10,6 +10,7 @@ import useAutonomiaGuideStore, {
 } from 'dashboard/store/modules/autonomiaGuide';
 import Button from 'dashboard/components-next/button/Button.vue';
 import BotoesDaCampanha from './BotoesDaCampanha.vue';
+import GuidePasso from './GuidePasso.vue';
 
 // O que o Guia FEZ num turno (#855), com o botão de desfazer. O Guia age sem
 // pedir confirmação; o que protege a conta é poder voltar atrás por 5 dias.
@@ -29,7 +30,13 @@ const props = defineProps({
     type: String,
     default: '',
   },
+  // Embaixo da última resposta, o que não deu certo tem um botão que pede de novo.
+  resolve: {
+    type: Boolean,
+    default: false,
+  },
 });
+const emit = defineEmits(['resolver']);
 
 const { t, locale } = useI18n();
 const router = useRouter();
@@ -79,7 +86,14 @@ const passoDoErro = ref(null);
 const desfechoRef = ref(null);
 const passosRef = ref(null);
 
-const passos = computed(() => atual.value.passos || []);
+// A tentativa que falhou e deu certo em seguida, no mesmo pedido, não conta como falha.
+const passos = computed(() =>
+  (atual.value.passos || []).filter(
+    (passo, indice, todos) =>
+      passo.ok ||
+      !todos.slice(indice + 1).some(p => p.ok && p.frase === passo.frase)
+  )
+);
 const conflitos = computed(() => atual.value.relatorio?.conflitos || []);
 // #4085: cada passo que não voltou diz isso nele mesmo; aí a conta embaixo da lista sobra. O desfazer antigo e a tarefa
 // longa não trazem o passo, e seguem com ela.
@@ -181,6 +195,130 @@ const situacaoDe = passo => {
       : '';
   return voltou(passo) ? t('AUTONOMIA_GUIDE.DONE.STEP_UNDONE') : '';
 };
+const falar = passo => {
+  if (voltou(passo) || campanhaDe(passo)) return '';
+  return passo.ok
+    ? t('AUTONOMIA_GUIDE.DONE.STEP_OK')
+    : t('AUTONOMIA_GUIDE.DONE.STEP_FAILED');
+};
+
+// As linhas do cartão: passos iguais, na mesma situação, viram um só com a conta. A
+// campanha e a mensagem ficam cada uma na sua.
+const linhas = computed(() => {
+  const juntas = new Map();
+  passos.value.forEach((passo, indice) => {
+    const sozinho = passo.campanha || passo.texto;
+    const chave = sozinho
+      ? indice
+      : [passo.frase, iconeDo(passo), situacaoDe(passo)].join('|');
+    const linha = juntas.get(chave);
+    if (linha) linha.vezes += 1;
+    else juntas.set(chave, { passo, indice, vezes: 1 });
+  });
+  return [...juntas.values()];
+});
+// O que a pessoa precisa saber sem abrir a lista: o que falhou, o que não volta e a campanha.
+const NOTAVEIS = [
+  ['falhou', passo => !passo.ok],
+  ['ficou', passo => Boolean(passo.ficou)],
+  ['semVolta', passo => Boolean(passo.sem_volta) && !passo.campanha],
+];
+const tipoDe = ({ passo }) => NOTAVEIS.find(([, vale]) => vale(passo))?.[0];
+const comuns = computed(() =>
+  linhas.value.filter(linha => !tipoDe(linha) && !linha.passo.campanha)
+);
+// Com poucas linhas não há o que esconder. Com muitas, o cartão chega fechado: o
+// Desfazer não pode ficar embaixo de uma lista de várias telas.
+const MAX_LINHAS = 3;
+const resumido = computed(() => comuns.value.length > MAX_LINHAS);
+const aberta = ref(false);
+const muitas = computed(() =>
+  NOTAVEIS.map(([tipo]) => ({
+    tipo,
+    linhas: linhas.value.filter(linha => tipoDe(linha) === tipo),
+  })).filter(grupo => grupo.linhas.length > MAX_LINHAS)
+);
+const naConta = linha =>
+  muitas.value.some(grupo => grupo.linhas.includes(linha));
+// Na lista "Feito pelo Guia" não há a resposta em cima: as primeiras dizem do que se trata.
+const AMOSTRA = 2;
+const amostra = computed(() =>
+  props.mostrarData && resumido.value ? comuns.value.slice(0, AMOSTRA) : []
+);
+const temLista = computed(() => resumido.value || muitas.value.length > 0);
+const naLista = computed(() =>
+  linhas.value.filter(
+    linha =>
+      naConta(linha) ||
+      (resumido.value &&
+        comuns.value.includes(linha) &&
+        !amostra.value.includes(linha))
+  )
+);
+const aVista = computed(() =>
+  linhas.value.filter(linha => !naLista.value.includes(linha))
+);
+const quantasDe = grupo =>
+  grupo.linhas.reduce((soma, { vezes }) => soma + vezes, 0);
+const contaDe = grupo => {
+  const count = quantasDe(grupo);
+  if (grupo.tipo === 'falhou')
+    return t('AUTONOMIA_GUIDE.DONE.MANY_FAILED', { count });
+  return grupo.tipo === 'ficou'
+    ? t('AUTONOMIA_GUIDE.DONE.MANY_KEPT', { count })
+    : t('AUTONOMIA_GUIDE.DONE.MANY_STAY', { count });
+};
+const feitos = computed(() => passos.value.filter(passo => passo.ok).length);
+const titulo = computed(() => {
+  const data = props.mostrarData ? quando(atual.value.criada_em) : '';
+  if (!feitos.value) return t('AUTONOMIA_GUIDE.DONE.TITLE_NONE');
+  if (temLista.value)
+    return data
+      ? t(
+          'AUTONOMIA_GUIDE.DONE.TITLE_COUNT_AT',
+          { count: feitos.value, quando: data },
+          feitos.value
+        )
+      : t(
+          'AUTONOMIA_GUIDE.DONE.TITLE_COUNT',
+          { count: feitos.value },
+          feitos.value
+        );
+  return data
+    ? t('AUTONOMIA_GUIDE.DONE.TITLE_AT', { quando: data })
+    : t('AUTONOMIA_GUIDE.DONE.TITLE');
+});
+const rotuloDoDesfazer = computed(() => {
+  if (desfazendo.value) return t('AUTONOMIA_GUIDE.DONE.UNDOING');
+  if (semVolta.value.length) return t('AUTONOMIA_GUIDE.DONE.UNDO_REST');
+  return feitos.value > 1
+    ? t('AUTONOMIA_GUIDE.DONE.UNDO_ALL')
+    : t('AUTONOMIA_GUIDE.DONE.UNDO');
+});
+const falhas = computed(() => [
+  ...new Set(passos.value.filter(p => !p.ok).map(p => p.frase)),
+]);
+const resolver = () =>
+  emit(
+    'resolver',
+    t('AUTONOMIA_GUIDE.DONE.FIX_REQUEST', { frases: falhas.value.join(' ') })
+  );
+const linhaNaTela = ({ passo, indice, vezes }) => ({
+  id: `guia-feito-${atual.value.id}-${indice}`,
+  passo,
+  vezes,
+  icone: iconeDo(passo),
+  situacao: situacaoDe(passo),
+  falado: falar(passo),
+  temBotao: temBotao(passo.campanha),
+  cancelando: Boolean(passo.campanha) && cancelando.value === passo.campanha,
+  ocupado: ocupado.value,
+  erro:
+    passo.campanha && passoDoErro.value === passo.campanha.passo
+      ? erro.value
+      : '',
+});
+
 const podeDesfazer = computed(() => atual.value.desfazivel && !ocupado.value);
 
 const verELigar = id =>
@@ -250,69 +388,56 @@ const desfazer = async () => {
   <div
     class="rounded-xl border border-n-weak bg-n-solid-1 p-4 flex flex-col gap-2"
   >
-    <p class="mb-0 text-sm font-medium text-n-teal-11">
-      {{
-        mostrarData
-          ? $t('AUTONOMIA_GUIDE.DONE.TITLE_AT', {
-              quando: quando(atual.criada_em),
-            })
-          : $t('AUTONOMIA_GUIDE.DONE.TITLE')
-      }}
+    <p
+      class="mb-0 text-sm font-medium"
+      :class="feitos ? 'text-n-teal-11' : 'text-n-slate-12'"
+      data-test="titulo"
+    >
+      {{ titulo }}
     </p>
     <ul
       ref="passosRef"
       tabindex="-1"
-      class="flex flex-col gap-3 mb-0 list-none p-0 focus:outline-none"
+      class="flex flex-col gap-3 mb-0 list-none p-0 empty:hidden focus:outline-none"
     >
+      <GuidePasso
+        v-for="linha in aVista"
+        :key="linha.indice"
+        v-bind="linhaNaTela(linha)"
+        :class="corDo(linha.passo)"
+        @cancelar="cancelarCampanha(linha.passo.campanha)"
+      />
       <li
-        v-for="(passo, indice) in passos"
-        :key="indice"
-        class="flex items-start gap-2 text-sm break-words"
-        :class="corDo(passo)"
+        v-for="grupo in muitas"
+        :key="grupo.tipo"
+        data-test="muitas"
+        class="flex items-start gap-2 text-sm text-n-slate-12"
       >
         <span
           class="size-4 shrink-0 mt-0.5"
-          :class="iconeDo(passo)"
+          :class="
+            grupo.tipo === 'falhou'
+              ? 'i-lucide-x text-n-ruby-11'
+              : 'i-lucide-info text-n-amber-11'
+          "
           aria-hidden="true"
         />
-        <div class="min-w-0">
-          <span v-if="!voltou(passo) && !campanhaDe(passo)" class="sr-only">
-            {{
-              passo.ok
-                ? $t('AUTONOMIA_GUIDE.DONE.STEP_OK')
-                : $t('AUTONOMIA_GUIDE.DONE.STEP_FAILED')
-            }}
-          </span>
-          <span :id="`guia-feito-${atual.id}-${indice}`">{{
-            passo.frase
-          }}</span>
-          <span
-            v-if="situacaoDe(passo)"
-            data-test="situacao"
-            class="block text-n-slate-11"
-          >
-            {{ situacaoDe(passo) }}
-          </span>
-          <BotoesDaCampanha
-            v-if="temBotao(passo.campanha)"
-            :campanha="passo.campanha"
-            :cancelando="cancelando === passo.campanha"
-            :ocupado="ocupado"
-            :descrita="`guia-feito-${atual.id}-${indice}`"
-            @cancelar="cancelarCampanha(passo.campanha)"
-          />
-          <p
-            v-if="
-              erro && passo.campanha && passoDoErro === passo.campanha.passo
-            "
-            role="alert"
-            class="mt-1 mb-0 text-sm text-n-ruby-11"
-          >
-            {{ erro }}
-          </p>
-        </div>
+        {{ contaDe(grupo) }}
       </li>
     </ul>
+    <Button
+      v-if="resolve && falhas.length && !atual.desfeita_em"
+      data-resolver
+      :label="
+        falhas.length > 1
+          ? $t('AUTONOMIA_GUIDE.DONE.FIX_MANY')
+          : $t('AUTONOMIA_GUIDE.DONE.FIX')
+      "
+      class="self-start min-h-11"
+      slate
+      faded
+      @click="resolver"
+    />
     <p
       v-if="aviso && semVolta.length"
       data-test="aviso"
@@ -334,7 +459,7 @@ const desfazer = async () => {
         class="mt-2 mb-0 text-sm font-medium"
         :class="[
           tudoCerto ? 'text-n-teal-11' : 'text-n-slate-12',
-          { 'sr-only': noPasso },
+          { 'sr-only': noPasso && !temLista },
         ]"
       >
         <template v-if="tudoVoltou">
@@ -411,11 +536,7 @@ const desfazer = async () => {
     />
     <div v-if="atual.desfazivel" class="flex flex-wrap items-center gap-2 mt-4">
       <Button
-        :label="
-          desfazendo
-            ? $t('AUTONOMIA_GUIDE.DONE.UNDOING')
-            : $t('AUTONOMIA_GUIDE.DONE.UNDO')
-        "
+        :label="rotuloDoDesfazer"
         :is-loading="desfazendo"
         :aria-disabled="desfazendo"
         icon="i-lucide-undo-2"
@@ -436,5 +557,33 @@ const desfazer = async () => {
         }}
       </span>
     </div>
+    <template v-if="temLista">
+      <Button
+        data-ver-lista
+        :label="
+          aberta
+            ? $t('AUTONOMIA_GUIDE.DONE.HIDE')
+            : $t('AUTONOMIA_GUIDE.DONE.SEE_ALL', { count: passos.length })
+        "
+        :aria-expanded="aberta ? 'true' : 'false'"
+        :icon="aberta ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
+        trailing-icon
+        class="self-start mt-2 min-h-11"
+        link
+        @click="aberta = !aberta"
+      />
+      <ul
+        v-if="aberta"
+        data-test="lista"
+        class="flex flex-col gap-3 mb-0 list-none p-0"
+      >
+        <GuidePasso
+          v-for="linha in naLista"
+          :key="linha.indice"
+          v-bind="linhaNaTela(linha)"
+          :class="corDo(linha.passo)"
+        />
+      </ul>
+    </template>
   </div>
 </template>
