@@ -67,6 +67,7 @@ const montarStore = ({
     ...filtros,
   };
   const refazerContagens = vi.fn();
+  const gravarEtiquetas = vi.fn();
   const store = createStore({
     state: { route: { name: rota, query } },
     getters: {
@@ -104,7 +105,7 @@ const montarStore = ({
       contacts: { namespaced: true, mutations: { SET_CONTACT_ITEM() {} } },
       conversationLabels: {
         namespaced: true,
-        actions: { setConversationLabel() {} },
+        actions: { setConversationLabel: gravarEtiquetas },
       },
       conversationStats: {
         namespaced: true,
@@ -128,7 +129,7 @@ const montarStore = ({
       lastActivityAt: message.conversation.last_activity_at,
     });
   };
-  return { store, naTela, chega, refazerContagens };
+  return { store, naTela, chega, refazerContagens, gravarEtiquetas };
 };
 
 const servidorTem = (id, extra = {}) =>
@@ -217,7 +218,7 @@ describe('mensagem de cliente em conversa fora da lista (#4258)', () => {
         responder = resolve;
       })
     );
-    const { store, chega } = montarStore();
+    const { store, chega, gravarEtiquetas } = montarStore();
     chega(mensagem(9));
     store.commit(
       'UPDATE_CONVERSATION',
@@ -227,6 +228,7 @@ describe('mensagem de cliente em conversa fora da lista (#4258)', () => {
     await flushPromises();
 
     expect(store.getters.getConversationById(9).status).toBe('resolved');
+    expect(gravarEtiquetas).not.toHaveBeenCalled();
   });
 
   it('resposta em envio na conversa que um evento trouxe não faz perder a mensagem da espera', async () => {
@@ -249,6 +251,26 @@ describe('mensagem de cliente em conversa fora da lista (#4258)', () => {
     expect(
       store.getters.getConversationById(21).messages.map(({ id }) => id)
     ).toEqual([9000, 'uuid-1', 9001]);
+  });
+
+  it('a resposta de um colega durante a leitura fica como a última mensagem', async () => {
+    let responder;
+    ConversationApi.show.mockReturnValue(
+      new Promise(resolve => {
+        responder = resolve;
+      })
+    );
+    const { store, chega } = montarStore();
+    const resposta = mensagem(23, { id: 9001, message_type: 1 });
+    resposta.conversation.unread_count = 0;
+    chega(mensagem(23));
+    chega(resposta);
+    responder({ data: conversa(23, { messages: [mensagem(23)] }) });
+    await flushPromises();
+
+    const naLista = store.getters.getConversationById(23);
+    expect(naLista.messages.map(({ id }) => id)).toEqual([9000, 9001]);
+    expect(naLista.unread_count).toBe(0);
   });
 
   it('quem perde o acesso durante a leitura não recebe a conversa', async () => {
@@ -373,11 +395,14 @@ describe('mensagem de cliente em conversa fora da lista (#4258)', () => {
     expect(naTela()).toEqual([16, 1, 2]);
   });
 
-  it('com o filtro do link, a lista é relida em vez de ler a conversa', async () => {
+  it.each([
+    [{ esperando_min: '30' }, { esperandoMin: 30 }],
+    [{ desde_dias: '30' }, { desdeDias: 30 }],
+  ])('com o filtro do link %o, a lista é relida', async (query, filtros) => {
     vi.useFakeTimers();
     const { store, chega } = montarStore({
-      query: { esperando_min: '30' },
-      filtros: { esperandoMin: 30 },
+      query,
+      filtros,
     });
     const reler = vi.fn();
     store.subscribeAction(({ type }) => {

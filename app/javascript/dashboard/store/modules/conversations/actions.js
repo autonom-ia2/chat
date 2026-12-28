@@ -17,6 +17,7 @@ import messageTranslateActions from './actions/messageTranslateActions';
 import messageWindowActions from './actions/messageWindowActions';
 import {
   cancelarLeitura,
+  esperarLeitura,
   faltaNaLista,
   trazerConversa,
 } from './actions/trazerConversa';
@@ -820,12 +821,12 @@ const actions = {
   // #4258: mensagem de cliente em conversa fora do trecho carregado traz a conversa. Com o filtro do link, quem decide o
   // que entra é o servidor: a lista é relida, como na conversa nova ou mudada.
   trazerConversaQueFalta: async (contexto, message) => {
-    if (!faltaNaLista(contexto, message)) return;
+    if (esperarLeitura(message) || !faltaNaLista(contexto, message)) return;
     const { state, rootState } = contexto;
-    if (!filtroDoLinkAtivo(state, rootState)) {
-      await trazerConversa(contexto, message);
-    } else if (!soDesdeDias(state.conversationFilters)) {
+    if (filtroDoLinkAtivo(state, rootState)) {
       agendarReleituraDoFiltroDoLink(contexto);
+    } else {
+      await trazerConversa(contexto, message);
     }
   },
 

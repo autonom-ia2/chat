@@ -107,6 +107,13 @@ const juntarAsDaEspera = ({ commit, state }, id, mensagens) => {
 // A conversa saiu da lista (perdeu o acesso, foi apagada): a resposta que ainda vem não a devolve.
 export const cancelarLeitura = id => emLeitura.delete(id);
 
+// Com a leitura em andamento, toda mensagem da conversa espera por ela: a resposta de um colega também conta.
+export const esperarLeitura = message => {
+  const mensagens = emLeitura.get(message.conversation_id);
+  mensagens?.push(message);
+  return Boolean(mensagens);
+};
+
 export const faltaNaLista = (contexto, message) =>
   mensagemQueTraz(contexto, message) &&
   !acharConversa(contexto.state, message.conversation_id) &&
@@ -115,10 +122,6 @@ export const faltaNaLista = (contexto, message) =>
 export const trazerConversa = async (contexto, message) => {
   const { commit, dispatch, state } = contexto;
   const id = message.conversation_id;
-  if (emLeitura.has(id)) {
-    emLeitura.get(id).push(message);
-    return;
-  }
   if (recusadas.get(id) > Date.now()) return;
 
   const mensagens = [message];
@@ -129,14 +132,16 @@ export const trazerConversa = async (contexto, message) => {
     if (emLeitura.get(id) !== mensagens) return;
     // A pessoa trocou de lista enquanto o servidor respondia.
     if (!podeEntrarNaLista(contexto, message)) return;
-    // Se um evento já trouxe a conversa, fica a do evento, que é mais nova.
-    commit(types.ADD_CONVERSATION, data);
+    // Se um evento já trouxe a conversa, ficam os dados do evento, que são mais novos.
+    if (!acharConversa(state, id)) {
+      commit(types.ADD_CONVERSATION, data);
+      commit(`contacts/${types.SET_CONTACT_ITEM}`, data.meta.sender);
+      dispatch('conversationLabels/setConversationLabel', {
+        id,
+        data: data.labels,
+      });
+    }
     juntarAsDaEspera(contexto, id, mensagens);
-    commit(`contacts/${types.SET_CONTACT_ITEM}`, data.meta.sender);
-    dispatch('conversationLabels/setConversationLabel', {
-      id,
-      data: data.labels,
-    });
     if (comPeriodo(state.conversationFilters)) {
       dispatch('conversationStats/get');
     }
