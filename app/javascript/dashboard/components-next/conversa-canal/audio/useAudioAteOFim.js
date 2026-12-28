@@ -40,11 +40,13 @@ export const useAudioAteOFim = (player, dataUrl) => {
   let vigia = null;
 
   const darPlay = async () => {
+    const pedido = endereco.value;
     try {
       await player.value?.play();
     } catch (erro) {
-      // AbortError é só a pausa, ou a troca de endereço, no meio do play.
-      if (erro?.name !== 'AbortError') tocando.value = false;
+      // AbortError é só a pausa no meio do play. Recusa de um endereço já trocado não vale mais.
+      if (erro?.name === 'AbortError' || pedido !== endereco.value) return;
+      tocando.value = false;
     }
   };
 
@@ -92,6 +94,7 @@ export const useAudioAteOFim = (player, dataUrl) => {
       return;
     }
     parouEm = null;
+    tocando.value = true;
     el.playbackRate = velocidade.value;
     await darPlay();
   };
@@ -118,6 +121,8 @@ export const useAudioAteOFim = (player, dataUrl) => {
     if (!el) return;
     const retomou = retomando;
     retomando = false;
+    // Quem pausou durante a retomada (fone, tecla de mídia) fica pausado.
+    if (retomou) tocando.value = !el.paused;
     el.playbackRate = velocidade.value;
     if (Number.isFinite(el.duration)) {
       duracao.value = el.duration;
@@ -162,11 +167,13 @@ export const useAudioAteOFim = (player, dataUrl) => {
 
   const aoFalhar = () => {
     const falhouAoRetomar = retomando;
+    // Medindo, o `currentTime` é o pulo para o fim, não onde a pessoa estava.
+    const pontoValido = !retomando && !medindo;
     retomando = false;
     medindo = false;
     // Sem ninguém ouvindo, espera: o próximo play pede o link novo.
     if (!tocando.value) return;
-    if (!falhouAoRetomar) {
+    if (pontoValido) {
       atual.value = player.value?.currentTime || atual.value;
     }
     if (falhouAoRetomar || parouSemAndar()) tocando.value = false;

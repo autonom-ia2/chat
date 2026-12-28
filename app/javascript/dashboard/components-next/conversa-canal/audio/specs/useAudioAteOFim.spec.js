@@ -1,5 +1,5 @@
 import { defineComponent, h, nextTick, ref, useTemplateRef } from 'vue';
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { useAudioAteOFim } from '../useAudioAteOFim';
 
 // #4257. O jsdom não toca áudio: aqui o <audio> é de mentira e repete, na ordem, o que o Chrome e o Safari do iPhone
@@ -266,6 +266,60 @@ describe('useAudioAteOFim', () => {
       await vi.advanceTimersByTimeAsync(5000);
       expect(t.el.src).toBe(endereco);
     });
+  });
+
+  it('play antes de carregar e a carga falha: a recusa do play antigo não cancela a retomada', async () => {
+    const t = montar();
+    const tocarDeVerdade = t.el.play;
+    let recusar;
+    t.el.play = vi.fn(
+      () =>
+        new Promise((_, reject) => {
+          recusar = reject;
+        })
+    );
+    t.audio.tocar();
+    t.el.play = tocarDeVerdade;
+    recusar(new DOMException('', 'NotSupportedError'));
+    t.falharNoChrome();
+    await flushPromises();
+    expect(tocarDeVerdade).toHaveBeenCalledTimes(1);
+    t.carregar();
+    expect(t.audio.tocando.value).toBe(true);
+  });
+
+  it('a falha chega antes do evento `play`: retoma na hora', async () => {
+    const t = montar();
+    t.carregar();
+    const vencido = t.el.src;
+    t.el.play = vi.fn(() => new Promise(() => {}));
+    t.audio.tocar();
+    t.falharNoChrome();
+    await nextTick();
+    expect(t.el.src).not.toBe(vencido);
+    expect(t.el.play).toHaveBeenCalledTimes(2);
+  });
+
+  it('pausado pelo fone durante a retomada: o botão mostra pausado', async () => {
+    const t = montar();
+    t.carregar();
+    await t.audio.tocar();
+    t.andarAte(200);
+    t.falharNoChrome();
+    await nextTick();
+    t.el.pause();
+    t.carregar();
+    expect(t.audio.tocando.value).toBe(false);
+    expect(t.estado.currentTime).toBe(200);
+  });
+
+  it('falha enquanto mede a duração: retoma do começo, não do fim', async () => {
+    const t = montar();
+    t.estado.duration = Infinity;
+    t.carregar();
+    await t.audio.tocar();
+    t.falharNoChrome();
+    expect(t.audio.atual.value).toBe(0);
   });
 
   it('gravado no navegador, sem duração: mede e volta ao ponto', () => {
