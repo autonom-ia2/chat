@@ -1,11 +1,12 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { onMounted, ref } from 'vue';
+import { useResizeObserver } from '@vueuse/core';
 import Button from 'dashboard/components-next/button/Button.vue';
 import BotoesDaCampanha from './BotoesDaCampanha.vue';
 
 // Uma linha do cartão "O que eu fiz" (`GuideExecucao`): o passo, quantas vezes ele se
 // repetiu e, na mensagem mandada a um cliente, o texto que saiu.
-const props = defineProps({
+defineProps({
   id: { type: String, required: true },
   passo: { type: Object, required: true },
   vezes: { type: Number, default: 1 },
@@ -20,9 +21,17 @@ const props = defineProps({
 });
 defineEmits(['cancelar']);
 
-const TEXTO_LONGO = 300;
-const longo = computed(() => (props.passo.texto || '').length > TEXTO_LONGO);
+// Seis linhas cabem; o botão só existe quando o texto passa delas de verdade.
+const textoRef = ref(null);
+const longo = ref(false);
 const inteiro = ref(false);
+const medir = () => {
+  const el = textoRef.value;
+  if (!el || inteiro.value) return;
+  longo.value = el.scrollHeight > el.clientHeight + 1;
+};
+onMounted(medir);
+useResizeObserver(textoRef, medir);
 </script>
 
 <template>
@@ -31,10 +40,11 @@ const inteiro = ref(false);
     <div class="flex-1 min-w-0">
       <span v-if="falado" class="sr-only">{{ falado }}</span>
       <span :id="id">{{ passo.frase }}</span>
+      <template v-if="vezes > 1">{{ ' ' }}</template>
       <span
         v-if="vezes > 1"
         data-test="vezes"
-        class="ms-1 whitespace-nowrap text-n-slate-11"
+        class="whitespace-nowrap text-n-slate-11"
       >
         {{ $t('AUTONOMIA_GUIDE.DONE.TIMES', { count: vezes }) }}
       </span>
@@ -43,9 +53,10 @@ const inteiro = ref(false);
       </span>
       <template v-if="passo.texto">
         <blockquote
+          ref="textoRef"
           data-test="texto"
           class="mt-2 mb-0 ps-3 border-s-2 border-n-strong text-n-slate-12 whitespace-pre-line"
-          :class="{ 'line-clamp-6': longo && !inteiro }"
+          :class="{ 'line-clamp-6': !inteiro }"
         >
           {{ passo.texto }}
         </blockquote>
@@ -57,7 +68,7 @@ const inteiro = ref(false);
               : $t('AUTONOMIA_GUIDE.DONE.WHOLE_MESSAGE')
           "
           :aria-expanded="inteiro ? 'true' : 'false'"
-          class="min-h-11"
+          class="-mb-3 min-h-11"
           link
           @click="inteiro = !inteiro"
         />

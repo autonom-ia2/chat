@@ -1,4 +1,4 @@
-import { ref } from 'vue';
+import { nextTick, ref } from 'vue';
 import { mount, flushPromises } from '@vue/test-utils';
 import AutonomiaGuideAPI from 'dashboard/api/autonomiaGuide';
 import GuideExecucao from '../GuideExecucao.vue';
@@ -86,8 +86,9 @@ describe('GuideExecucao', () => {
         return situacao.exists() ? situacao.text() : null;
       });
     const fica = 'AUTONOMIA_GUIDE.DONE.STAYS';
-    expect(situacoes(antes)).toEqual([null, fica, null]);
-    expect(antes.text()).toContain('AUTONOMIA_GUIDE.DONE.REST_UNTIL');
+    const falhou = 'AUTONOMIA_GUIDE.DONE.STEP_NOT_DONE';
+    expect(situacoes(antes)).toEqual([null, fica, falhou]);
+    expect(antes.text()).toContain('AUTONOMIA_GUIDE.DONE.UNDO_REST');
 
     const depois = montar({
       execucao: execucao({
@@ -97,13 +98,13 @@ describe('GuideExecucao', () => {
         relatorio: { desfeitas: 1, conflitos: [] },
       }),
     });
-    expect(depois.find('[data-test="desfecho"]').text()).toBe(
-      'AUTONOMIA_GUIDE.DONE.UNDONE_PARTIAL'
+    expect(depois.find('[data-test="titulo"]').text()).toBe(
+      'AUTONOMIA_GUIDE.DONE.UNDONE_COUNT'
     );
     expect(situacoes(depois)).toEqual([
       'AUTONOMIA_GUIDE.DONE.STEP_UNDONE',
       fica,
-      null,
+      falhou,
     ]);
     // O que voltou deixa de parecer feito, na tela e no leitor de tela.
     const feitos = wrapper =>
@@ -134,7 +135,7 @@ describe('GuideExecucao', () => {
 
     expect(texto).toContain('Criei a função Marketing.');
     expect(texto).toContain('Apliquei a função à Ana.');
-    expect(texto).toContain('AUTONOMIA_GUIDE.DONE.STEP_FAILED');
+    expect(texto).toContain('AUTONOMIA_GUIDE.DONE.STEP_NOT_DONE');
   });
 
   it('desfaz e mostra que voltou ao que era', async () => {
@@ -195,9 +196,8 @@ describe('GuideExecucao', () => {
     expect(wrapper.find('.i-lucide-check').exists()).toBe(false);
     expect(wrapper.text()).not.toContain('AUTONOMIA_GUIDE.DONE.CONFLICTS');
     expect(wrapper.text().split('Tem conversas.')).toHaveLength(2);
-    // Quem usa leitor de tela ainda ouve o desfecho.
-    expect(wrapper.get('[data-test="desfecho"]').classes()).toContain(
-      'sr-only'
+    expect(wrapper.get('[data-test="titulo"]').text()).toBe(
+      'AUTONOMIA_GUIDE.DONE.UNDONE_COUNT'
     );
   });
 
@@ -522,7 +522,7 @@ describe('GuideExecucao', () => {
     );
     expect(wrapper.text()).not.toContain('Ficou pausada.');
     expect(wrapper.find('[data-test="pausada"] button').exists()).toBe(false);
-    expect(wrapper.find('[data-test="desfecho"]').text()).toBe(
+    expect(wrapper.find('[data-test="titulo"]').text()).toBe(
       'AUTONOMIA_GUIDE.DONE.UNDONE_ALL_ON'
     );
   });
@@ -536,7 +536,7 @@ describe('GuideExecucao', () => {
         relatorio: { desfeitas: 1, conflitos },
       });
     const wrapper = montar({ execucao: com([pausada]) });
-    const titulo = () => wrapper.find('[data-test="desfecho"]').text();
+    const titulo = () => wrapper.find('[data-test="titulo"]').text();
     expect(titulo()).toContain('AUTONOMIA_GUIDE.DONE.UNDONE_TURN_ON');
 
     await wrapper.setProps({
@@ -552,7 +552,7 @@ describe('GuideExecucao', () => {
   });
 
   // #3140: com algo que ficou, a frase de cima não pode dizer "tudo voltou".
-  const desfecho = wrapper => wrapper.find('[data-test="desfecho"]');
+  const desfecho = wrapper => wrapper.find('[data-test="titulo"]');
   const fraseDoDesfecho = wrapper => desfecho(wrapper).text();
   // O verde é o "deu tudo certo"; só aparece quando nada ficou.
   const verde = wrapper => desfecho(wrapper).classes('text-n-teal-11');
@@ -695,18 +695,40 @@ describe('GuideExecucao', () => {
           }
         ),
       });
-      expect(wrapper.get('[data-test="desfecho"]').classes()).not.toContain(
-        'sr-only'
+      expect(wrapper.get('[data-test="titulo"]').text()).toBe(
+        'AUTONOMIA_GUIDE.DONE.UNDONE_COUNT'
+      );
+      expect(wrapper.get('[data-ver-lista]').text()).toBe(
+        'AUTONOMIA_GUIDE.DONE.SEE_OTHERS'
       );
       expect(frases(wrapper)).toHaveLength(1);
       expect(frases(wrapper)[0]).toContain('Mudei o time.');
     });
 
-    it('em "Feito pelo Guia", as primeiras dizem do que se trata', () => {
-      const wrapper = montar({ execucao: arrumada(), mostrarData: true });
+    it('com falha dentro da lista, ela vem primeiro e o botão não promete um número', async () => {
+      const wrapper = montar({
+        execucao: arrumada(
+          [1, 2, 3, 4].map(n => ({ frase: `Falhou ${n}.`, ok: false }))
+        ),
+      });
+      const botao = wrapper.get('[data-ver-lista]');
+      expect(botao.text()).toBe('AUTONOMIA_GUIDE.DONE.SEE_LIST');
+      await botao.trigger('click');
+      expect(
+        wrapper.get('[data-test="lista"]').findAll('li')[0].text()
+      ).toContain('Falhou 1.');
+    });
+
+    it('em "Feito pelo Guia", a data em palavras, as primeiras frases e nenhuma falha', () => {
+      const wrapper = montar({
+        execucao: arrumada([falhou], { criada_em: new Date().toISOString() }),
+        mostrarData: true,
+      });
       expect(wrapper.get('[data-test="titulo"]').text()).toBe(
-        'AUTONOMIA_GUIDE.DONE.TITLE_COUNT_AT'
+        'AUTONOMIA_GUIDE.DONE.TITLE_COUNT'
       );
+      expect(wrapper.get('[data-test="data"]').text()).toContain('Hoje, ');
+      expect(wrapper.text()).not.toContain(falhou.frase);
       expect(frases(wrapper)).toHaveLength(2);
     });
   });
@@ -736,10 +758,11 @@ describe('GuideExecucao', () => {
       execucao: execucao({ passos: [{ ...passos[0], texto: 'Oi, Viviane!' }] }),
     });
     expect(curta.get('[data-test="texto"]').text()).toBe('Oi, Viviane!');
-    expect(curta.get('[data-test="texto"]').classes()).not.toContain(
-      'line-clamp-6'
-    );
+    expect(curta.text()).not.toContain('AUTONOMIA_GUIDE.DONE.WHOLE_MESSAGE');
 
+    const altura = vi
+      .spyOn(Element.prototype, 'scrollHeight', 'get')
+      .mockReturnValue(400);
     const longa = montar({
       execucao: execucao({
         desfazivel: false,
@@ -749,9 +772,11 @@ describe('GuideExecucao', () => {
     expect(longa.get('[data-test="texto"]').classes()).toContain(
       'line-clamp-6'
     );
+    await nextTick();
     await longa.get('button').trigger('click');
     expect(longa.get('[data-test="texto"]').classes()).not.toContain(
       'line-clamp-6'
     );
+    altura.mockRestore();
   });
 });

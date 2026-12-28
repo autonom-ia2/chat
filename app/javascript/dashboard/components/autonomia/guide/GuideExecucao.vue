@@ -47,11 +47,27 @@ const accountId = useMapGetter('getCurrentAccountId');
 // Chatwoot guarda (`pt_BR`), e o Intl só aceita a tag BCP 47 (`pt-BR`): com o
 // sublinhado ele lança RangeError, e o cartão "Feito pelo Guia" (com o
 // Desfazer) não aparecia — no ambiente local o painel ficava em "Pensando…".
-const quando = iso =>
-  new Intl.DateTimeFormat(locale.value.replaceAll('_', '-'), {
-    dateStyle: 'short',
-    timeStyle: 'short',
-  }).format(new Date(iso));
+const quando = iso => {
+  const idioma = locale.value.replaceAll('_', '-');
+  const data = new Date(iso);
+  const hora = new Intl.DateTimeFormat(idioma, { timeStyle: 'short' }).format(
+    data
+  );
+  const meiaNoite = dia => new Date(dia).setHours(0, 0, 0, 0);
+  const dias = Math.round((meiaNoite(data) - meiaNoite(Date.now())) / 864e5);
+  // "Hoje" e "ontem" no idioma da pessoa; antes disso, o dia e o mês.
+  const dia =
+    dias >= -1
+      ? new Intl.RelativeTimeFormat(idioma, { numeric: 'auto' }).format(
+          dias,
+          'day'
+        )
+      : new Intl.DateTimeFormat(idioma, {
+          day: 'numeric',
+          month: 'long',
+        }).format(data);
+  return `${dia.charAt(0).toLocaleUpperCase(idioma)}${dia.slice(1)}, ${hora}`;
+};
 
 const PAUSADA = 'ficou_pausada';
 
@@ -83,10 +99,16 @@ const ocupado = computed(() => desfazendo.value || Boolean(cancelando.value));
 const erro = ref('');
 // Do cancelamento de um passo, o erro fica no passo.
 const passoDoErro = ref(null);
-const desfechoRef = ref(null);
+const tituloRef = ref(null);
 const passosRef = ref(null);
 
-const passos = computed(() => atual.value.passos || []);
+const passos = computed(() => {
+  const todos = atual.value.passos || [];
+  // "Feito pelo Guia" mostra o que foi feito; o que falhou ela viu na conversa.
+  return props.mostrarData && todos.some(passo => passo.ok)
+    ? todos.filter(passo => passo.ok)
+    : todos;
+});
 const conflitos = computed(() => atual.value.relatorio?.conflitos || []);
 // #4085: cada passo que não voltou diz isso nele mesmo; aí a conta embaixo da lista sobra. O desfazer antigo e a tarefa
 // longa não trazem o passo, e seguem com ela.
@@ -158,11 +180,10 @@ const voltou = passo =>
   (noPasso.value ? !passo.pausou : !conflitos.value.length) &&
   !temPendencias.value;
 const corDo = passo => {
-  if (!passo.ok) return 'text-n-ruby-11';
   return voltou(passo) ? 'text-n-slate-11' : 'text-n-slate-12';
 };
 const iconeDo = passo => {
-  if (!passo.ok) return 'i-lucide-x';
+  if (!passo.ok) return 'i-lucide-x text-n-ruby-11';
   if (passo.ficou || parou(passo)) return 'i-lucide-info text-n-amber-11';
   if (naoVai(passo)) return 'i-lucide-undo-2 text-n-slate-11';
   return voltou(passo) ? 'i-lucide-undo-2' : 'i-lucide-check text-n-teal-11';
@@ -172,7 +193,12 @@ const situacaoDe = passo => {
   if (passo.detalhe) return passo.detalhe;
   // A frase da campanha já diz como ela está.
   if (passo.campanha) return '';
-  if (!passo.ok || !(semVolta.value.length || noPasso.value)) return '';
+  // Com tudo falhado, o título já diz.
+  if (!passo.ok)
+    return passos.value.some(p => p.ok)
+      ? t('AUTONOMIA_GUIDE.DONE.STEP_NOT_DONE')
+      : '';
+  if (!(semVolta.value.length || noPasso.value)) return '';
   if (passo.ficou && noPasso.value)
     return (
       passo.porque ||
@@ -189,10 +215,8 @@ const situacaoDe = passo => {
   return voltou(passo) ? t('AUTONOMIA_GUIDE.DONE.STEP_UNDONE') : '';
 };
 const falar = passo => {
-  if (voltou(passo) || campanhaDe(passo)) return '';
-  return passo.ok
-    ? t('AUTONOMIA_GUIDE.DONE.STEP_OK')
-    : t('AUTONOMIA_GUIDE.DONE.STEP_FAILED');
+  if (!passo.ok || voltou(passo) || campanhaDe(passo)) return '';
+  return t('AUTONOMIA_GUIDE.DONE.STEP_OK');
 };
 
 // As linhas do cartão: passos iguais, na mesma situação, viram um só com a conta. A
@@ -239,50 +263,64 @@ const amostra = computed(() =>
   props.mostrarData && resumido.value ? comuns.value.slice(0, AMOSTRA) : []
 );
 const temLista = computed(() => resumido.value || muitas.value.length > 0);
-const naLista = computed(() =>
-  linhas.value.filter(
+const naLista = computed(() => {
+  const dela = linhas.value.filter(
     linha =>
       naConta(linha) ||
       (resumido.value &&
         comuns.value.includes(linha) &&
         !amostra.value.includes(linha))
-  )
-);
+  );
+  // O que falhou vem primeiro.
+  return [
+    ...dela.filter(({ passo }) => !passo.ok),
+    ...dela.filter(({ passo }) => passo.ok),
+  ];
+});
 const aVista = computed(() =>
   linhas.value.filter(linha => !naLista.value.includes(linha))
 );
 const quantasDe = grupo =>
   grupo.linhas.reduce((soma, { vezes }) => soma + vezes, 0);
+const soMensagens = grupo => grupo.every(({ passo }) => passo.texto);
 const contaDe = grupo => {
   const count = quantasDe(grupo);
   if (grupo.tipo === 'falhou')
     return t('AUTONOMIA_GUIDE.DONE.MANY_FAILED', { count });
   if (grupo.tipo === 'ficou')
     return t('AUTONOMIA_GUIDE.DONE.MANY_KEPT', { count });
-  return grupo.linhas.every(({ passo }) => passo.texto)
+  return soMensagens(grupo.linhas)
     ? t('AUTONOMIA_GUIDE.DONE.MANY_MESSAGES', { count })
     : t('AUTONOMIA_GUIDE.DONE.MANY_STAY', { count });
 };
 const feitos = computed(() => passos.value.filter(passo => passo.ok).length);
+// Depois do Desfazer, o título é o desfecho dele.
+const desfecho = computed(() => {
+  if (tudoVoltou.value) return t('AUTONOMIA_GUIDE.DONE.UNDONE');
+  if (soPausadas.value)
+    return aLigar.value
+      ? t('AUTONOMIA_GUIDE.DONE.UNDONE_TURN_ON', aLigar.value)
+      : t('AUTONOMIA_GUIDE.DONE.UNDONE_ALL_ON');
+  if (!voltouParte.value) return t('AUTONOMIA_GUIDE.DONE.UNDONE_NONE');
+  const count = passos.value.filter(voltou).length;
+  return count
+    ? t('AUTONOMIA_GUIDE.DONE.UNDONE_COUNT', { count, total: feitos.value })
+    : t('AUTONOMIA_GUIDE.DONE.UNDONE_PARTIAL');
+});
 const titulo = computed(() => {
-  const data = props.mostrarData ? quando(atual.value.criada_em) : '';
+  if (atual.value.desfeita_em) return desfecho.value;
   if (!feitos.value) return t('AUTONOMIA_GUIDE.DONE.TITLE_NONE');
-  if (temLista.value)
-    return data
-      ? t(
-          'AUTONOMIA_GUIDE.DONE.TITLE_COUNT_AT',
-          { count: feitos.value, quando: data },
-          feitos.value
-        )
-      : t(
-          'AUTONOMIA_GUIDE.DONE.TITLE_COUNT',
-          { count: feitos.value },
-          feitos.value
-        );
-  return data
-    ? t('AUTONOMIA_GUIDE.DONE.TITLE_AT', { quando: data })
+  return temLista.value
+    ? t(
+        'AUTONOMIA_GUIDE.DONE.TITLE_COUNT',
+        { count: feitos.value },
+        feitos.value
+      )
     : t('AUTONOMIA_GUIDE.DONE.TITLE');
 });
+const tituloVerde = computed(() =>
+  atual.value.desfeita_em ? tudoCerto.value : feitos.value > 0
+);
 const rotuloDoDesfazer = computed(() => {
   if (desfazendo.value) return t('AUTONOMIA_GUIDE.DONE.UNDOING');
   if (semVolta.value.length) return t('AUTONOMIA_GUIDE.DONE.UNDO_REST');
@@ -290,11 +328,17 @@ const rotuloDoDesfazer = computed(() => {
     ? t('AUTONOMIA_GUIDE.DONE.UNDO_ALL')
     : t('AUTONOMIA_GUIDE.DONE.UNDO');
 });
+// O número do botão é o de linhas que ele abre, com as repetidas contadas.
 const rotuloDaLista = computed(() => {
   if (aberta.value) return t('AUTONOMIA_GUIDE.DONE.HIDE');
-  return feitos.value > 1
-    ? t('AUTONOMIA_GUIDE.DONE.SEE_ALL', { count: feitos.value })
-    : t('AUTONOMIA_GUIDE.DONE.SEE_LIST');
+  if (naLista.value.some(({ passo }) => !passo.ok))
+    return t('AUTONOMIA_GUIDE.DONE.SEE_LIST');
+  const count = quantasDe({ linhas: naLista.value });
+  if (soMensagens(naLista.value))
+    return t('AUTONOMIA_GUIDE.DONE.SEE_MESSAGES', { count });
+  return count === feitos.value
+    ? t('AUTONOMIA_GUIDE.DONE.SEE_ALL', { count })
+    : t('AUTONOMIA_GUIDE.DONE.SEE_OTHERS', { count });
 });
 const falhas = computed(() => [
   ...new Set(passos.value.filter(p => !p.ok).map(p => p.frase)),
@@ -374,7 +418,7 @@ const desfazer = async () => {
     avisarContaMudou(acoesFeitas(data.execucao));
     // O botão Desfazer sai da tela: o foco vai para o resultado.
     await nextTick();
-    desfechoRef.value?.focus();
+    tituloRef.value?.focus();
   } catch (error) {
     erro.value =
       motivoUtilizavel(error?.response?.data?.error) ||
@@ -389,13 +433,24 @@ const desfazer = async () => {
   <div
     class="rounded-xl border border-n-weak bg-n-solid-1 p-4 flex flex-col gap-2"
   >
-    <p
-      class="mb-0 text-sm font-medium"
-      :class="feitos ? 'text-n-teal-11' : 'text-n-slate-12'"
-      data-test="titulo"
-    >
-      {{ titulo }}
-    </p>
+    <div>
+      <p
+        ref="tituloRef"
+        tabindex="-1"
+        class="mb-0 text-sm font-medium focus:outline-none"
+        :class="tituloVerde ? 'text-n-teal-11' : 'text-n-slate-12'"
+        data-test="titulo"
+      >
+        {{ titulo }}
+      </p>
+      <p
+        v-if="mostrarData"
+        data-test="data"
+        class="mb-0 text-sm text-n-slate-11"
+      >
+        {{ quando(atual.criada_em) }}
+      </p>
+    </div>
     <ul
       ref="passosRef"
       tabindex="-1"
@@ -435,7 +490,6 @@ const desfazer = async () => {
           : $t('AUTONOMIA_GUIDE.DONE.FIX')
       "
       class="self-start min-h-11"
-      slate
       faded
       @click="resolver"
     />
@@ -453,31 +507,6 @@ const desfazer = async () => {
       {{ $t('AUTONOMIA_GUIDE.DONE.PARTIAL') }}
     </p>
     <template v-if="atual.desfeita_em">
-      <p
-        ref="desfechoRef"
-        tabindex="-1"
-        data-test="desfecho"
-        class="mt-2 mb-0 text-sm font-medium"
-        :class="[
-          tudoCerto ? 'text-n-teal-11' : 'text-n-slate-12',
-          { 'sr-only': noPasso && !temLista },
-        ]"
-      >
-        <template v-if="tudoVoltou">
-          {{ $t('AUTONOMIA_GUIDE.DONE.UNDONE') }}
-        </template>
-        <template v-else-if="soPausadas">
-          {{
-            aLigar
-              ? $t('AUTONOMIA_GUIDE.DONE.UNDONE_TURN_ON', aLigar)
-              : $t('AUTONOMIA_GUIDE.DONE.UNDONE_ALL_ON')
-          }}
-        </template>
-        <template v-else-if="voltouParte">
-          {{ $t('AUTONOMIA_GUIDE.DONE.UNDONE_PARTIAL') }}
-        </template>
-        <template v-else>{{ $t('AUTONOMIA_GUIDE.DONE.UNDONE_NONE') }}</template>
-      </p>
       <ul
         v-if="textosDosConflitos.length && !noPasso"
         class="flex flex-col gap-1 mb-0 list-none p-0 text-sm text-n-amber-11"
@@ -548,13 +577,7 @@ const desfazer = async () => {
       />
       <span v-if="!desfazendo" class="text-sm text-balance text-n-slate-11">
         {{
-          semVolta.length
-            ? $t('AUTONOMIA_GUIDE.DONE.REST_UNTIL', {
-                quando: prazo(atual.expira_em),
-              })
-            : $t('AUTONOMIA_GUIDE.DONE.UNTIL', {
-                quando: prazo(atual.expira_em),
-              })
+          $t('AUTONOMIA_GUIDE.DONE.UNTIL', { quando: prazo(atual.expira_em) })
         }}
       </span>
     </div>
@@ -566,6 +589,7 @@ const desfazer = async () => {
         :icon="aberta ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
         trailing-icon
         class="self-start mt-2 min-h-11"
+        :class="{ '-mb-3': !aberta }"
         link
         @click="aberta = !aberta"
       />
