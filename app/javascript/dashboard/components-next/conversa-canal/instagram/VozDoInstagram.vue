@@ -17,6 +17,7 @@ import {
   NIVEIS,
   carregarOnda,
 } from '../audio/ondaDoAudio';
+import { useAudioAteOFim } from '../audio/useAudioAteOFim';
 import { ENVIADO, RECEBIDO } from './visualInstagram';
 
 const props = defineProps({
@@ -68,19 +69,10 @@ const onda = computed(() =>
 const transcricao = computed(() => (props.anexo.transcribedText || '').trim());
 const mostrarTranscricao = ref(false);
 const audio = useTemplateRef('audio');
-const tocando = ref(false);
-const duracao = ref(0);
-const atual = ref(0);
+const { endereco, tocando, atual, duracao, tocar, pausar, eventos } =
+  useAudioAteOFim(audio, () => props.anexo.dataUrl);
 
-const alternar = () => {
-  if (!audio.value) return;
-  if (tocando.value) audio.value.pause();
-  else audio.value.play();
-};
-const aoCarregar = () => {
-  const total = audio.value?.duration;
-  if (Number.isFinite(total)) duracao.value = total;
-};
+const alternar = () => (tocando.value ? pausar() : tocar());
 
 // A onda: uma vez, quando o balão aparece na tela. O endereço ganha o carimbo de
 // tempo (como no WhatsApp) para o download não reaproveitar a cópia que o <audio>
@@ -96,9 +88,9 @@ const enderecoDaOnda = () => {
 };
 const cancelar = new AbortController();
 const pedirOnda = async () => {
-  const endereco = enderecoDaOnda();
-  if (!endereco) return;
-  const resultado = await carregarOnda(endereco, {
+  const url = enderecoDaOnda();
+  if (!url) return;
+  const resultado = await carregarOnda(url, {
     signal: cancelar.signal,
     chave: props.anexo.dataUrl,
   });
@@ -118,14 +110,6 @@ const { stop: pararDeObservar } = useIntersectionObserver(
   { rootMargin: '200px' }
 );
 onBeforeUnmount(() => cancelar.abort());
-
-const aoAndar = () => {
-  atual.value = audio.value?.currentTime || 0;
-};
-const aoAcabar = () => {
-  tocando.value = false;
-  atual.value = 0;
-};
 
 const acesos = computed(() =>
   duracao.value ? Math.round((atual.value / duracao.value) * BARRAS) : 0
@@ -209,14 +193,10 @@ const corDoDestaque = computed(() =>
     </button>
     <audio
       ref="audio"
-      :src="anexo.dataUrl"
+      :src="endereco"
       preload="metadata"
       class="hidden"
-      @loadedmetadata="aoCarregar"
-      @timeupdate="aoAndar"
-      @play="tocando = true"
-      @pause="tocando = false"
-      @ended="aoAcabar"
+      v-on="eventos"
     />
   </div>
 </template>

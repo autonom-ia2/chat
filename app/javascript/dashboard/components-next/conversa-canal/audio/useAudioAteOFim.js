@@ -1,0 +1,199 @@
+// O áudio toca até o fim, aconteça o que acontecer em volta (#4257). Vale para os tocadores da conversa.
+// - Mensagem nova, ✓✓ ou contato atualizado refazem os objetos da lista. O endereço só muda quando o do anexo muda:
+//   trocar o `src` faz o navegador voltar a 0 e pausar sem avisar (nenhum evento `pause`).
+// - O arquivo é servido por um link que vence em minutos. Quando o navegador precisa do resto depois disso, o Chrome dá
+//   erro; o Safari do iPhone finge que o áudio acabou ou, num pulo para a frente, fica parado sem avisar. Nos três casos
+//   pedimos um link novo e seguimos do mesmo ponto.
+import { computed, nextTick, onScopeDispose, ref, watch } from 'vue';
+import { timeStampAppendedURL } from 'dashboard/helper/URLHelper';
+
+// Diferença, em segundos, para dois pontos do áudio contarem como o mesmo.
+const FOLGA = 1;
+// Tocando sem sair do lugar por este tempo: empacou.
+const EMPACOU_MS = 3000;
+// Link pedido há menos que isto não venceu: a rede é que está lenta, e recomeçar só atrasaria.
+const LINK_NOVO_MS = 60000;
+
+const comCarimbo = url => {
+  try {
+    return timeStampAppendedURL(url);
+  } catch {
+    return url;
+  }
+};
+
+export const useAudioAteOFim = (player, dataUrl) => {
+  const link = computed(dataUrl);
+  const endereco = ref(comCarimbo(link.value));
+  let pedidoEm = Date.now();
+  const tocando = ref(false);
+  const atual = ref(0);
+  const duracao = ref(0);
+  const velocidade = ref(1);
+
+  // Entre pedir o link novo e o áudio carregar: o tempo que o navegador zera não conta.
+  let retomando = false;
+  // Onde parou da última vez. Parou de novo ali, sem andar: o problema não é o link.
+  let parouEm = null;
+  // Medindo a duração de um arquivo gravado no navegador (ver aoCarregar).
+  let medindo = false;
+  let vigia = null;
+
+  const darPlay = async () => {
+    try {
+      await player.value?.play();
+    } catch (erro) {
+      // AbortError é só a pausa, ou a troca de endereço, no meio do play.
+      if (erro?.name !== 'AbortError') tocando.value = false;
+    }
+  };
+
+  const trocarEndereco = async () => {
+    retomando = true;
+    medindo = false;
+    endereco.value = comCarimbo(link.value);
+    pedidoEm = Date.now();
+    await nextTick();
+    if (tocando.value) await darPlay();
+  };
+
+  const renovar = () => {
+    parouEm = atual.value;
+    tocando.value = true;
+    return trocarEndereco();
+  };
+
+  watch(link, trocarEndereco);
+
+  const parouSemAndar = () =>
+    parouEm !== null && Math.abs(atual.value - parouEm) < FOLGA;
+
+  const aoEmpacar = () => {
+    const linkNovo = Date.now() - pedidoEm < LINK_NOVO_MS;
+    if (tocando.value && !linkNovo && !parouSemAndar()) renovar();
+  };
+  const vigiar = () => {
+    clearTimeout(vigia);
+    vigia = setTimeout(aoEmpacar, EMPACOU_MS);
+  };
+  onScopeDispose(() => clearTimeout(vigia));
+
+  const irPara = segundos => {
+    atual.value = segundos;
+    if (player.value) player.value.currentTime = segundos;
+    vigiar();
+  };
+
+  const tocar = async () => {
+    const el = player.value;
+    if (!el) return;
+    if (el.error) {
+      await renovar();
+      return;
+    }
+    parouEm = null;
+    el.playbackRate = velocidade.value;
+    await darPlay();
+  };
+
+  const pausar = () => {
+    tocando.value = false;
+    player.value?.pause();
+  };
+
+  const mudarVelocidade = nova => {
+    velocidade.value = nova;
+    if (player.value) player.value.playbackRate = nova;
+  };
+
+  const terminar = () => {
+    tocando.value = false;
+    atual.value = 0;
+    parouEm = null;
+    mudarVelocidade(1);
+  };
+
+  const aoCarregar = () => {
+    const el = player.value;
+    if (!el) return;
+    const retomou = retomando;
+    retomando = false;
+    el.playbackRate = velocidade.value;
+    if (Number.isFinite(el.duration)) {
+      duracao.value = el.duration;
+    } else if (!retomou || !duracao.value) {
+      // Arquivo gravado no navegador (WebM/Opus) chega sem duração: pular para o fim faz o navegador calcular, e o
+      // primeiro `timeupdate` traz de volta ao ponto.
+      medindo = true;
+      el.currentTime = Number.MAX_SAFE_INTEGER;
+      return;
+    }
+    if (atual.value) el.currentTime = atual.value;
+  };
+
+  const aoAndar = () => {
+    const el = player.value;
+    if (!el || retomando) return;
+    if (medindo) {
+      medindo = false;
+      if (Number.isFinite(el.duration)) duracao.value = el.duration;
+      el.currentTime = atual.value;
+      return;
+    }
+    if (el.currentTime === atual.value) return;
+    atual.value = el.currentTime;
+    vigiar();
+  };
+
+  const aoPausar = () => {
+    // No fim do arquivo quem decide é o aoAcabar: pode ser o link que venceu.
+    if (!retomando && !player.value?.ended) tocando.value = false;
+  };
+
+  const aoAcabar = () => {
+    const faltava = duracao.value - (player.value?.currentTime || 0) > FOLGA;
+    if (!faltava || parouSemAndar()) {
+      terminar();
+      return;
+    }
+    atual.value = player.value.currentTime;
+    renovar();
+  };
+
+  const aoFalhar = () => {
+    const falhouAoRetomar = retomando;
+    retomando = false;
+    medindo = false;
+    // Sem ninguém ouvindo, espera: o próximo play pede o link novo.
+    if (!tocando.value) return;
+    if (!falhouAoRetomar) {
+      atual.value = player.value?.currentTime || atual.value;
+    }
+    if (falhouAoRetomar || parouSemAndar()) tocando.value = false;
+    else renovar();
+  };
+
+  return {
+    endereco,
+    tocando,
+    atual,
+    duracao,
+    velocidade,
+    tocar,
+    pausar,
+    irPara,
+    mudarVelocidade,
+    // Para o v-on do <audio>.
+    eventos: {
+      loadedmetadata: aoCarregar,
+      timeupdate: aoAndar,
+      play: () => {
+        tocando.value = true;
+        vigiar();
+      },
+      pause: aoPausar,
+      ended: aoAcabar,
+      error: aoFalhar,
+    },
+  };
+};

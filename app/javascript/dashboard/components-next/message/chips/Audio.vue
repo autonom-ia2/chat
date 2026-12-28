@@ -1,16 +1,10 @@
 <script setup>
-import {
-  computed,
-  onMounted,
-  useTemplateRef,
-  ref,
-  getCurrentInstance,
-} from 'vue';
+import { computed, useTemplateRef, ref, getCurrentInstance } from 'vue';
 import Icon from 'next/icon/Icon.vue';
-import { timeStampAppendedURL } from 'dashboard/helper/URLHelper';
 import { downloadFile } from '@chatwoot/utils';
 import { useEmitter } from 'dashboard/composables/emitter';
 import { emitter } from 'shared/helpers/mitt';
+import { useAudioAteOFim } from '../../conversa-canal/audio/useAudioAteOFim';
 
 const { attachment } = defineProps({
   attachment: {
@@ -27,10 +21,6 @@ defineOptions({
   inheritAttrs: false,
 });
 
-const timeStampURL = computed(() => {
-  return timeStampAppendedURL(attachment.dataUrl);
-});
-
 const TRANSCRIPT_PREVIEW_LENGTH = 200;
 const isTranscriptExpanded = ref(false);
 const isTranscriptLong = computed(
@@ -44,66 +34,30 @@ const displayedTranscript = computed(() => {
 
 const audioPlayer = useTemplateRef('audioPlayer');
 
-const isPlaying = ref(false);
 const isMuted = ref(false);
-const currentTime = ref(0);
-const duration = ref(0);
-const playbackSpeed = ref(1);
+// #4257: same address while the list is rebuilt, and a fresh link when the signed one expires.
+const {
+  endereco: audioURL,
+  tocando: isPlaying,
+  atual: currentTime,
+  duracao: duration,
+  velocidade: playbackSpeed,
+  tocar: play,
+  pausar: pause,
+  irPara: seekTo,
+  mudarVelocidade: setPlaybackSpeed,
+  eventos: audioEvents,
+} = useAudioAteOFim(audioPlayer, () => attachment.dataUrl);
 
 const { uid } = getCurrentInstance();
-
-// MediaRecorder-produced WebM/Opus blobs lack a Duration header → <audio>.duration
-// resolves to Infinity until we seek past the end, which forces the engine to
-// scan the file and compute the real length. Safe no-op for files with a real
-// duration already (mp3/m4a/etc).
-const resolveStreamingDuration = () => {
-  const el = audioPlayer.value;
-  if (!el) return;
-  const onTimeUpdate = () => {
-    el.removeEventListener('timeupdate', onTimeUpdate);
-    el.currentTime = 0;
-    duration.value = el.duration;
-  };
-  el.addEventListener('timeupdate', onTimeUpdate);
-  try {
-    el.currentTime = Number.MAX_SAFE_INTEGER;
-  } catch {
-    el.removeEventListener('timeupdate', onTimeUpdate);
-  }
-};
-
-const onLoadedMetadata = () => {
-  const d = audioPlayer.value?.duration;
-  if (!Number.isFinite(d)) {
-    resolveStreamingDuration();
-    return;
-  }
-  duration.value = d;
-};
 
 const playbackSpeedLabel = computed(() => {
   return `${playbackSpeed.value}x`;
 });
 
-// There maybe a chance that the audioPlayer ref is not available
-// When the onLoadMetadata is called, so we need to set the duration
-// value when the component is mounted
-onMounted(() => {
-  const d = audioPlayer.value?.duration;
-  if (Number.isFinite(d)) duration.value = d;
-  audioPlayer.value.playbackRate = playbackSpeed.value;
-});
-
 // Listen for global audio play events and pause if it's not this audio
 useEmitter('pause_playing_audio', currentPlayingId => {
-  if (currentPlayingId !== uid && isPlaying.value) {
-    try {
-      audioPlayer.value.pause();
-    } catch {
-      /* ignore pause errors */
-    }
-    isPlaying.value = false;
-  }
+  if (currentPlayingId !== uid && isPlaying.value) pause();
 });
 
 const formatTime = time => {
@@ -118,41 +72,23 @@ const toggleMute = () => {
   isMuted.value = audioPlayer.value.muted;
 };
 
-const onTimeUpdate = () => {
-  currentTime.value = audioPlayer.value?.currentTime;
-};
-
-const seek = event => {
-  const time = Number(event.target.value);
-  audioPlayer.value.currentTime = time;
-  currentTime.value = time;
-};
+const seek = event => seekTo(Number(event.target.value));
 
 const playOrPause = () => {
   if (isPlaying.value) {
-    audioPlayer.value.pause();
-    isPlaying.value = false;
-  } else {
-    // Emit event to pause all other audio
-    emitter.emit('pause_playing_audio', uid);
-    audioPlayer.value.play();
-    isPlaying.value = true;
+    pause();
+    return;
   }
-};
-
-const onEnd = () => {
-  isPlaying.value = false;
-  currentTime.value = 0;
-  playbackSpeed.value = 1;
-  audioPlayer.value.playbackRate = 1;
+  // Emit event to pause all other audio
+  emitter.emit('pause_playing_audio', uid);
+  play();
 };
 
 const changePlaybackSpeed = () => {
   const speeds = [1, 1.5, 2];
-  const currentIndex = speeds.indexOf(playbackSpeed.value);
-  const nextIndex = (currentIndex + 1) % speeds.length;
-  playbackSpeed.value = speeds[nextIndex];
-  audioPlayer.value.playbackRate = playbackSpeed.value;
+  setPlaybackSpeed(
+    speeds[(speeds.indexOf(playbackSpeed.value) + 1) % speeds.length]
+  );
 };
 
 const downloadAudio = async () => {
@@ -167,12 +103,9 @@ const downloadAudio = async () => {
     controls
     class="hidden"
     playsinline
-    @loadedmetadata="onLoadedMetadata"
-    @timeupdate="onTimeUpdate"
-    @ended="onEnd"
-  >
-    <source :src="timeStampURL" />
-  </audio>
+    :src="audioURL"
+    v-on="audioEvents"
+  />
   <div
     v-bind="$attrs"
     class="rounded-xl w-full gap-2 p-1.5 bg-n-alpha-white flex flex-col items-center border border-n-container shadow-[0px_2px_8px_0px_rgba(94,94,94,0.06)]"
