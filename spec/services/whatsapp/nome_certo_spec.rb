@@ -9,8 +9,8 @@ describe Whatsapp::NomeCerto do
   end
 
   # [o nome que ficou, o que a tela sugere]
-  def resultado(lida, outras: [], **)
-    regra = described_class.new(contact, leitura: lida, outras: -> { outras }, **)
+  def resultado(lida, outras: [])
+    regra = described_class.new(contact, leitura: lida, outras: -> { outras })
     regra.aplicar
     [contact.reload.name, regra.sugestao]
   end
@@ -85,10 +85,9 @@ describe Whatsapp::NomeCerto do
       expect(resultado(leitura(perfil: 'Tonho'))).to eq(['Loja do Tonho', nil])
     end
 
-    it 'sem celular, vale o último perfil registrado; com o celular sem resposta, ele só é sugerido' do
+    it 'sem celular, vale o último perfil registrado' do
       contact.update!(name: 'Marina', additional_attributes: { Whatsapp::PerfilDoContato::NOME => 'Marina Duarte' })
 
-      expect(resultado(nil, sem_resposta: true)).to eq(['Marina', 'Marina Duarte'])
       expect(resultado(nil)).to eq(['Marina Duarte', nil])
     end
 

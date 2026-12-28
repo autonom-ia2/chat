@@ -13,12 +13,23 @@ RSpec.describe 'Nome do contato no WhatsApp', type: :request do
   let(:client) { instance_double(Waha::Client) }
   let(:url) { "/api/v1/accounts/#{account.id}/contacts/#{contact.id}/nome_no_whatsapp" }
   let(:headers) { agent.create_new_auth_token }
-  let(:corpo) { response.parsed_body.slice('sugestao', 'anterior').merge('nome' => response.parsed_body['payload']['name']) }
 
   before do
     create(:inbox_member, user: agent, inbox: channel.inbox)
     allow(ConversaCanal::ClienteDoMotor).to receive(:para).and_return(client)
     allow(client).to receive(:contact).and_return('name' => '', 'pushname' => 'Marina')
+    allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
+    liberar_a_vez
+  end
+
+  after { liberar_a_vez }
+
+  def liberar_a_vez
+    Redis::Alfred.delete('waha:nome_do_contato:ritmo:s1')
+  end
+
+  def corpo
+    response.parsed_body.slice('sugestao', 'anterior').merge('nome' => response.parsed_body['payload']['name'])
   end
 
   def abrir
@@ -45,6 +56,36 @@ RSpec.describe 'Nome do contato no WhatsApp', type: :request do
 
     abrir
     expect(corpo).to eq('sugestao' => nil, 'anterior' => nil, 'nome' => 'Loja do Tonho')
+  end
+
+  it 'abrir de novo mostra a resposta guardada, sem outra consulta; o nome escrito no painel não consulta' do
+    allow(client).to receive(:contact).and_return('name' => 'Marina 1042', 'pushname' => 'Marina')
+    2.times do
+      abrir
+      liberar_a_vez
+      expect(corpo['sugestao']).to eq('Marina 1042')
+    end
+    expect(client).to have_received(:contact).once
+
+    Rails.cache.clear
+    Whatsapp::NomeTrocado.usar(contact.reload, 'Tonho')
+    abrir
+    expect(corpo).to eq('sugestao' => nil, 'anterior' => nil, 'nome' => 'Tonho')
+    expect(client).to have_received(:contact).once
+  end
+
+  it 'sem vaga no motor, ou com outro celular da conta ainda sem resposta, o nome fica e nada falha' do
+    contact.update!(name: 'Mari')
+    contact.update!(additional_attributes: { Whatsapp::PerfilDoContato::NOME => 'Mari Duarte' })
+    Redis::Alfred.set('waha:nome_do_contato:ritmo:s1', 1)
+    abrir
+    expect(corpo).to eq('sugestao' => 'Mari Duarte', 'anterior' => nil, 'nome' => 'Mari')
+
+    liberar_a_vez
+    create(:channel_api, account: account, additional_attributes: { 'provider' => 'waha', 'session' => 's2' })
+    allow(client).to receive(:contact).and_return('name' => 'Ana Lima', 'pushname' => 'Mari Duarte')
+    abrir
+    expect(corpo).to eq('sugestao' => 'Ana Lima', 'anterior' => nil, 'nome' => 'Mari')
   end
 
   it '"Usar este nome" com o da agenda conta como escolha da pessoa' do
@@ -77,12 +118,16 @@ RSpec.describe 'Nome do contato no WhatsApp', type: :request do
     expect(corpo).to eq('sugestao' => 'Tonho da Loja', 'anterior' => nil, 'nome' => 'Marina')
   end
 
-  it 'nome gravado com token (o conector do WhatsApp) não conta como escrito por pessoa; pelo Guia, conta' do
+  it 'nome gravado com token (o conector do WhatsApp) ou por automação não conta como escrito por pessoa; pelo Guia, conta' do
     contatos = "/api/v1/accounts/#{account.id}/contacts"
     post contatos, params: { name: 'Mari', phone_number: '+5511900000002' }, headers: { api_access_token: agent.access_token.token }, as: :json
     expect(Whatsapp::NomeTrocado.escrito?(account.contacts.find_by!(phone_number: '+5511900000002'))).to be(false)
 
-    Autonomia::Guide::ChamadaInterna.new(user: agent).chamar(:patch, "#{contatos}/#{contact.id}", corpo: { name: 'Tonho' })
+    escrever = ->(nome) { Autonomia::Guide::ChamadaInterna.new(user: agent).chamar(:patch, "#{contatos}/#{contact.id}", corpo: { name: nome }) }
+    escrever.call('Da automação')
+    expect([contact.reload.name, Whatsapp::NomeTrocado.escrito?(contact)]).to eq(['Da automação', false])
+
+    Autonomia::Guide::PeloGuia.durante { escrever.call('Tonho') }
     expect([contact.reload.name, Whatsapp::NomeTrocado.escrito?(contact)]).to eq(['Tonho', true])
   end
 

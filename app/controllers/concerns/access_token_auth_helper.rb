@@ -10,9 +10,9 @@ module AccessTokenAuthHelper
     legacy_access_token.present? || (!bearer_access_token.nil? && !dashboard_bearer_token?)
   end
 
-  # Pelo painel ou pelo Guia. Com token é integração, como o conector do WhatsApp (chat#4260).
+  # Pelo painel ou pelo Guia. Com token é integração, como o conector do WhatsApp, ou automação (chat#4260).
   def pedido_de_pessoa?
-    !authenticate_by_access_token? || request.env[Autonomia::Guide::ChamadaInterna::MARCA].present?
+    !authenticate_by_access_token? || Autonomia::Guide::PeloGuia.agora?
   end
 
   def ensure_access_token

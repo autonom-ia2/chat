@@ -1,13 +1,16 @@
 # #4260 — o que o celular de uma caixa sabe sobre o nome de um contato: o nome salvo na agenda, o do perfil e quem pôs o da
 # agenda (Waha::AgendaDoContato#origem). Vale para a caixa WAHA e para a híbrida.
 #
-# A resposta fica guardada por CACHE, para abrir a mesma conversa de novo não repetir a consulta. O celular que não respondeu
-# fica PAUSA sem nova consulta do painel, para a tela não esperar outra vez.
+# A resposta fica guardada por GUARDA, com quem pôs o nome naquela hora: o nome da agenda muda pouco, e quem só mostra o nome
+# não consulta de novo. Quem troca o nome do contato pede uma resposta ATUAL. O motor recebe no máximo uma consulta de nome por
+# sessão a cada Waha::NomeDoContato::RITMO, do painel e do job somados; como nenhuma dura mais que isso, duas pessoas na mesma
+# conversa nunca fazem duas ao mesmo tempo. O celular que não respondeu fica PAUSA sem nova consulta do painel.
 class Waha::NomeNaAgenda
   Leitura = Struct.new(:agenda, :perfil, :origem)
 
-  CACHE = 2.minutes
-  PAUSA = 1.minute
+  GUARDA = 7.days
+  ATUAL = 2.minutes
+  PAUSA = 5.minutes
   TIMEOUT = 5
   TIMEOUT_DO_PAINEL = 3
 
@@ -22,7 +25,14 @@ class Waha::NomeNaAgenda
   end
 
   def self.caixas_com_celular(account)
-    account.inboxes.where(channel_type: ['Channel::Api', 'Channel::Whatsapp']).includes(:channel).select { |caixa| sessao_de(caixa).present? }
+    hibridas = WhatsappHybrid::Connection.where(account_id: account.id).pluck(:inbox_id)
+    account.inboxes.where(channel_type: 'Channel::Api').includes(:channel).select { |caixa| sessao_de(caixa).present? } +
+      account.inboxes.where(channel_type: 'Channel::Whatsapp', id: hibridas)
+  end
+
+  # A vez da sessão no motor: quem não a conseguiu não consulta.
+  def self.vez?(sessao)
+    ::Redis::Alfred.set("waha:nome_do_contato:ritmo:#{sessao}", 1, nx: true, ex: Waha::NomeDoContato::RITMO.to_i)
   end
 
   def self.sessao_de(inbox)
@@ -44,23 +54,34 @@ class Waha::NomeNaAgenda
     @sessao = self.class.sessao_de(@inbox)
   end
 
-  # O bloco roda só quando há consulta a fazer: quem chama do job pede ali a vez da sessão. `de_novo` não usa a resposta
-  # guardada: quem espera o primeiro nome da pessoa não pode ler o vazio de um minuto atrás.
-  def ler(timeout: TIMEOUT, de_novo: false)
-    return unless sessao && chat_id
+  def conectado?
+    return WhatsappHybrid::Connection.exists?(inbox_id: @inbox.id, status: 'connected') if @inbox.channel.is_a?(Channel::Whatsapp)
 
-    dados = Rails.cache.fetch(chave, expires_in: CACHE, force: de_novo) do
-      yield if block_given?
-      consultar(timeout)
-    end
-    leitura(dados)
+    !Waha::Conexao.abertas.where(inbox_id: @inbox.id).where.not(caiu_em: nil).exists?
   end
 
-  # Para a tela: nunca levanta. Sem resposta, devolve nil.
-  def ler_para_o_painel
-    return if sessao.blank? || Rails.cache.exist?(chave_da_pausa)
+  # Para o job: a resposta guardada há menos de `validade` ou uma nova. O bloco roda só quando há consulta a fazer e pede ali
+  # a vez da sessão. Quem espera o primeiro nome da pessoa passa zero: não pode ler o vazio de um minuto atrás.
+  def ler(validade: ATUAL)
+    return unless sessao && chat_id
 
-    ler(timeout: TIMEOUT_DO_PAINEL)
+    guardada(validade) || begin
+      yield if block_given?
+      consultar(TIMEOUT)
+    end
+  end
+
+  # A última resposta do celular, sem consultar.
+  def guardada(validade = GUARDA)
+    dados = Rails.cache.read(chave) if sessao && chat_id
+    Leitura.new(*dados['leitura']) if dados && Time.zone.at(dados['em']).after?(validade.ago)
+  end
+
+  # Para a tela: nunca levanta nem espera. Desconectado, sem vez ou sem resposta, devolve nil.
+  def consultar_para_o_painel
+    return unless sessao && chat_id && conectado? && !Rails.cache.exist?(chave_da_pausa) && self.class.vez?(sessao)
+
+    consultar(TIMEOUT_DO_PAINEL)
   rescue Waha::NomeDoContato::SemResposta => e
     Rails.logger.info("[waha] nome na agenda: sem resposta contact=#{@contact.id} #{e.message}")
     Rails.cache.write(chave_da_pausa, true, expires_in: PAUSA)
@@ -71,17 +92,18 @@ class Waha::NomeNaAgenda
 
   # A mensagem do Waha::Client::Error traz o telefone no endereço do pedido: só a classe e o status seguem.
   def consultar(timeout)
-    dados = client.contact(session: sessao, chat_id: chat_id, timeout: timeout).to_h
-    { 'agenda' => dados['name'].to_s.squish, 'perfil' => (dados['pushname'] || dados['pushName']).to_s.squish }
+    lida = leitura(client.contact(session: sessao, chat_id: chat_id, timeout: timeout).to_h)
+    Rails.cache.write(chave, { 'leitura' => lida.to_a, 'em' => Time.current.to_i }, expires_in: GUARDA)
+    lida
   rescue Waha::Client::Error => e
     raise Waha::NomeDoContato::SemResposta, "#{e.class} status=#{e.status.inspect}", cause: nil
   end
 
   def leitura(dados)
-    agenda = dados['agenda'].presence
+    agenda = dados['name'].to_s.squish.presence
     agenda = nil if agenda && Waha::NomeAutomatico.automatico?(agenda, @contact)
     origem = Waha::AgendaDoContato.new(client: nil, session: sessao, contact: @contact).origem(agenda) if agenda
-    Leitura.new(agenda, dados['perfil'].presence, origem)
+    Leitura.new(agenda, (dados['pushname'] || dados['pushName']).to_s.squish.presence, origem)
   end
 
   def chat_id

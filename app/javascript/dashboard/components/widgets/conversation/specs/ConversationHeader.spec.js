@@ -1,11 +1,14 @@
-import { shallowMount } from '@vue/test-utils';
+import { flushPromises, shallowMount } from '@vue/test-utils';
 import { ref } from 'vue';
 import { createStore } from 'vuex';
 import { copyTextToClipboard } from 'shared/helpers/clipboard';
+import ContactAPI from 'dashboard/api/contacts';
+import { esquecerConferencia } from 'dashboard/components-next/painel-do-contato/conferirNome';
 import ConversationHeader from '../ConversationHeader.vue';
 
 // #4260 — tocar no nome abre os dados do contato; o número da conversa continua copiando, em botão separado.
-const { largura, configuracoes, atualizar } = vi.hoisted(() => ({
+const { largura, configuracoes, atualizar, pode } = vi.hoisted(() => ({
+  pode: { editar: true },
   largura: { valor: 900 },
   configuracoes: { valor: {} },
   atualizar: vi.fn(),
@@ -18,6 +21,17 @@ vi.mock('@vueuse/core', async original => ({
   useElementSize: () => ({ width: ref(largura.valor) }),
 }));
 vi.mock('shared/helpers/clipboard', () => ({ copyTextToClipboard: vi.fn() }));
+vi.mock('dashboard/api/contacts', () => ({
+  default: { nomeNoWhatsapp: vi.fn() },
+}));
+vi.mock('dashboard/composables/useRelationshipPermissions', () => ({
+  useRelationshipPermissions: () => ({
+    canManageRelationshipRecords: ref(pode.editar),
+  }),
+}));
+vi.mock('dashboard/components-next/painel-do-contato/usePainelNovo', () => ({
+  usePainelNovo: () => ref(true),
+}));
 vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
 vi.mock('dashboard/composables/useInbox', () => ({
   useInbox: () => ({ isAWebWidgetInbox: ref(false) }),
@@ -46,10 +60,12 @@ const CONVERSA = {
   meta: { sender: { id: 9 } },
 };
 
+const guardarNome = vi.fn();
 const montar = ({ aberto = false, largo = 900 } = {}) => {
   largura.valor = largo;
   configuracoes.valor = { is_contact_sidebar_open: aberto };
   const store = createStore({
+    actions: { 'contacts/guardarNome': (_, dados) => guardarNome(dados) },
     getters: {
       getSelectedChat: () => CONVERSA,
       getCurrentAccountId: () => 1,
@@ -66,7 +82,34 @@ const montar = ({ aberto = false, largo = 900 } = {}) => {
 const nome = wrapper =>
   wrapper.findAll('button').find(b => b.text() === 'Loja do Tonho');
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  esquecerConferencia();
+  pode.editar = true;
+  ContactAPI.nomeNoWhatsapp.mockResolvedValue({
+    data: { payload: { id: 9, name: 'Marina Duarte' } },
+  });
+});
+
+it('ao abrir a conversa, confere o nome com o WhatsApp e mostra o que voltou', async () => {
+  montar();
+  await flushPromises();
+  expect(ContactAPI.nomeNoWhatsapp).toHaveBeenCalledWith(9, 42);
+  expect(guardarNome).toHaveBeenCalledWith({ id: 9, name: 'Marina Duarte' });
+});
+
+it('quem não pode editar não consulta; resposta de antes de alguém mexer no nome não vale', async () => {
+  pode.editar = false;
+  montar();
+  expect(ContactAPI.nomeNoWhatsapp).not.toHaveBeenCalled();
+
+  pode.editar = true;
+  montar();
+  esquecerConferencia();
+  await flushPromises();
+  expect(ContactAPI.nomeNoWhatsapp).toHaveBeenCalledTimes(1);
+  expect(guardarNome).not.toHaveBeenCalled();
+});
 
 it('tocar no nome, ou em qualquer ponto do bloco, abre o painel uma vez', async () => {
   const wrapper = montar();

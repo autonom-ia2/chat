@@ -5,9 +5,11 @@
 import { computed, nextTick, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useStore } from 'dashboard/composables/store';
+import { useAoFicar } from 'dashboard/composables/useAoFicar';
 import ContactAPI from 'dashboard/api/contacts';
 import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
 import Button from 'dashboard/components-next/button/Button.vue';
+import { conferirNome, esquecerConferencia } from './conferirNome';
 
 const props = defineProps({
   contact: { type: Object, required: true },
@@ -18,6 +20,7 @@ const editando = defineModel('editando', { type: Boolean, default: false });
 
 const { t } = useI18n();
 const store = useStore();
+const aoFicar = useAoFicar();
 const P = 'PAINEL_DO_CONTATO.NOME';
 const TAMANHO_MAXIMO = 255;
 const idDoCampo = useId();
@@ -46,16 +49,20 @@ const guardar = contato => {
   store.dispatch('contacts/guardarNome', contato);
 };
 
+// O cartão que chega depois de a pessoa já estar na tela empurra o que estava ali: o toque que ia para outro botão não conta.
+const DEMOROU = 100;
+const SEM_TOQUE = 500;
+let aceitaToqueEm = 0;
+
 const conferir = async () => {
   if (!props.podeEditar) return;
   vez += 1;
   const desta = vez;
+  const inicio = Date.now();
   try {
-    const { data } = await ContactAPI.nomeNoWhatsapp(
-      props.contact.id,
-      props.conversationId
-    );
+    const { data } = await conferirNome(props.contact, props.conversationId);
     if (desta !== vez || editando.value || ocupado.value) return;
+    if (Date.now() - inicio > DEMOROU) aceitaToqueEm = Date.now() + SEM_TOQUE;
     guardar(data.payload);
     sugestao.value = data.sugestao || '';
     troca.value = data.anterior
@@ -80,7 +87,7 @@ watch(
   [() => props.contact.id, () => props.conversationId, () => props.podeEditar],
   () => {
     zerar();
-    conferir();
+    aoFicar(conferir);
   },
   { immediate: true }
 );
@@ -121,6 +128,7 @@ const pedir = async (acao, pedido) => {
   const desta = vez;
   ocupado.value = acao;
   erro.value = '';
+  esquecerConferencia();
   try {
     const resposta = await pedido();
     if (desta !== vez) return false;
@@ -157,6 +165,7 @@ const salvar = async () => {
 };
 
 const usar = async () => {
+  if (Date.now() < aceitaToqueEm) return;
   const antes = props.contact.name;
   const pronto = await pedir('usar', () =>
     ContactAPI.usarNomeDoWhatsapp(props.contact.id, sugestao.value)
@@ -167,6 +176,7 @@ const usar = async () => {
 };
 
 const desfazer = async () => {
+  if (Date.now() < aceitaToqueEm) return;
   const { nome: antes, automatica } = troca.value;
   const agora = props.contact.name;
   const pronto = await pedir('desfazer', () =>
@@ -264,19 +274,17 @@ const desfazer = async () => {
     <div
       v-if="podeEditar && troca"
       data-nome-trocado
-      class="px-4 py-1 rounded-xl bg-n-slate-2"
+      class="px-4 pt-1 rounded-xl bg-n-slate-2 dark:bg-n-slate-3"
+      :class="troca.automatica || erro === 'desfazer' ? 'pb-4' : 'pb-1'"
     >
       <div class="flex items-center justify-between gap-3">
-        <div role="status" class="flex min-w-0 gap-2 py-2 text-sm">
+        <div role="status" class="flex items-center min-w-0 gap-2 text-sm">
           <span
-            class="flex-shrink-0 mt-0.5 i-lucide-check size-4 text-n-slate-12"
+            class="flex-shrink-0 i-lucide-check size-4 text-n-slate-12"
             aria-hidden="true"
           />
-          <span class="min-w-0 break-words text-n-slate-12">
+          <span class="min-w-0 text-n-slate-12">
             {{ t(troca.automatica ? `${P}.ATUALIZADO` : `${P}.TROCADO`) }}
-            <span v-if="troca.automatica" class="block text-n-slate-11">
-              {{ t(`${P}.ANTES`, { nome: troca.nome }) }}
-            </span>
           </span>
         </div>
         <Button
@@ -292,9 +300,17 @@ const desfazer = async () => {
         />
       </div>
       <p
+        v-if="troca.automatica"
+        :title="troca.nome"
+        class="m-0 text-sm break-words line-clamp-2 text-n-slate-11"
+      >
+        {{ t(`${P}.ANTES`, { nome: troca.nome }) }}
+      </p>
+      <p
         v-if="erro === 'desfazer'"
         role="alert"
-        class="m-0 mb-3 text-sm text-n-ruby-11"
+        class="m-0 text-sm text-n-ruby-11"
+        :class="troca.automatica && 'mt-1'"
       >
         {{ t(`${P}.NAO_DESFEZ`) }}
       </p>
@@ -302,7 +318,7 @@ const desfazer = async () => {
     <div
       v-else-if="podeEditar && sugestao"
       data-nome-sugerido
-      class="p-4 rounded-xl bg-n-slate-2"
+      class="p-4 rounded-xl bg-n-slate-2 dark:bg-n-slate-3"
     >
       <p class="m-0 text-sm text-n-slate-11">{{ t(`${P}.NO_WHATSAPP`) }}</p>
       <p class="m-0 text-base font-semibold break-words text-n-slate-12">
@@ -312,7 +328,7 @@ const desfazer = async () => {
         type="button"
         :label="t(`${P}.USAR`)"
         faded
-        class="w-full mt-4 min-h-11 !font-semibold"
+        class="w-full mt-4 min-h-11 !font-semibold !text-n-blue-12"
         :is-loading="ocupado === 'usar'"
         :disabled="Boolean(ocupado)"
         @click="usar"

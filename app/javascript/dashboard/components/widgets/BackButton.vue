@@ -37,7 +37,7 @@ const buttonStyleClass = props.compact ? 'text-sm' : 'text-base';
     class="flex items-center p-0 font-normal cursor-pointer text-n-slate-11"
     :class="[
       buttonStyleClass,
-      { 'justify-center size-11 md:size-auto': soSetaNoCelular },
+      { 'justify-center flex-shrink-0 size-11 md:size-auto': soSetaNoCelular },
     ]"
     :aria-label="soSetaNoCelular ? buttonLabel : undefined"
     @click.capture="goBack"

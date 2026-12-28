@@ -98,7 +98,8 @@ class Waha::NomeDoContato
     return unless sessao && chat_id && a_buscar?
 
     celular = Waha::NomeNaAgenda.new(contact: @contact, inbox: @inbox, client: @client)
-    trocar(celular.ler(de_novo: Waha::NomeAutomatico.automatico?(@contact.name, @contact)) { pedir_vez(sessao) })
+    validade = Waha::NomeAutomatico.automatico?(@contact.name, @contact) ? 0.seconds : Waha::NomeNaAgenda::ATUAL
+    trocar(celular.ler(validade: validade) { pedir_vez(sessao) })
   end
 
   # O nome que o contato deve ter agora pela regra do nome automático, perguntando ao motor (Waha::NomesAntigos).
@@ -146,16 +147,17 @@ class Waha::NomeDoContato
     Whatsapp::NomeCerto.new(@contact, leitura: leitura, outras: -> { outras })
   end
 
-  # O que os outros celulares da conta sabem do contato. Celular que não respondeu entra como nil.
+  # O que os outros celulares da conta sabem do contato: a resposta guardada serve, para uma conta com muitos celulares não
+  # consultar todos a cada mensagem. Celular desconectado não é consultado e, como o que não respondeu, entra como nil.
   def outras
     Waha::NomeNaAgenda.outras(@contact, @inbox) do |celular|
-      celular.ler { pedir_vez(celular.sessao) }
+      celular.guardada || (celular.ler { pedir_vez(celular.sessao) } if celular.conectado?)
     rescue SemResposta
       nil
     end
   end
 
   def pedir_vez(sessao)
-    raise SemVaga unless ::Redis::Alfred.set("waha:nome_do_contato:ritmo:#{sessao}", 1, nx: true, ex: RITMO.to_i)
+    raise SemVaga unless Waha::NomeNaAgenda.vez?(sessao)
   end
 end

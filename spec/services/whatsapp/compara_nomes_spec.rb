@@ -31,6 +31,7 @@ describe Whatsapp::ComparaNomes do
   end
 
   it 'reconhece número no nome' do
-    expect([described_class.com_numero?('Cliente 1042'), described_class.com_numero?('Marina')]).to eq([true, false])
+    expect([described_class.com_numero?('Cliente 1042'), described_class.com_numero?('محمد ١٢'), described_class.com_numero?('Marina')])
+      .to eq([true, true, false])
   end
 end

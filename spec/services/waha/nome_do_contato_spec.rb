@@ -260,6 +260,15 @@ describe Waha::NomeDoContato do
         expect { buscar }.to change { contact.reload.name }.to('Marina Duarte')
       end
 
+      it 'desconectado não é consultado, e o nome fica' do
+        Waha::Conexao.create!(account: account, inbox: outra, conectada_em: 2.days.ago, caiu_em: 1.hour.ago)
+        allow(cliente_da_outra).to receive(:contact)
+        buscar
+
+        expect(contact.reload.name).to eq('Loja do Tonho')
+        expect(cliente_da_outra).not_to have_received(:contact)
+      end
+
       it 'espera a vez da sessão dele' do
         Redis::Alfred.set('waha:nome_do_contato:ritmo:s2', 1)
 

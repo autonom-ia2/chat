@@ -10,15 +10,13 @@
 # da agenda (a equipe já escolheu esse nome).
 # Fica, com sugestão: todo o resto. O nome da agenda vem antes do nome do perfil.
 #
-# `leitura` é o que o celular da conversa sabe (Waha::NomeNaAgenda::Leitura), nil sem celular ou sem resposta. `outras` é um
+# `leitura` é o que o celular da conversa sabe (Waha::NomeNaAgenda::Leitura), nil sem celular. `outras` é um
 # bloco com as leituras dos outros celulares, chamado só quando a troca depende delas e lido até o primeiro conflito; nil ou
-# false na lista é celular sem resposta, e conta como dúvida. `sem_resposta` diz que a conversa tem celular e ele não
-# respondeu: sem saber o que está na agenda, o nome do perfil não completa o do painel.
+# false na lista é celular sem resposta, e conta como dúvida.
 class Whatsapp::NomeCerto
-  def initialize(contato, leitura: nil, sem_resposta: false, outras: -> { [] })
+  def initialize(contato, leitura: nil, outras: -> { [] })
     @contato = contato
     @leitura = leitura
-    @sem_resposta = sem_resposta
     @outras = outras
   end
 
@@ -27,7 +25,7 @@ class Whatsapp::NomeCerto
       # As outras leituras já foram feitas: com o contato travado só se confere de novo o nome dele.
       @contato.with_lock { usar_a_agenda if agenda_entra_sozinha? }
     else
-      Whatsapp::PerfilDoContato.acompanhar_nome(@contato, perfil, completar: !agenda_decide? && !@sem_resposta)
+      Whatsapp::PerfilDoContato.acompanhar_nome(@contato, perfil, completar: !agenda_decide?)
     end
   end
 

@@ -22,6 +22,8 @@ const props = defineProps({
   // { nome, telefone, avatar }, para o cartão.
   contato: { type: Object, required: true },
   lg: { type: Boolean, default: false },
+  // #4260: no computador, com a coluna da conversa estreita, só o ícone.
+  compacto: { type: Boolean, default: false },
 });
 
 const { t } = useI18n();
@@ -87,6 +89,11 @@ const caixa = computed(
   () => store.getters['inboxes/getInbox'](destino.value?.inbox_id)?.name || ''
 );
 
+const rotulo = computed(() => {
+  if (naLigacao.value) return tx('NA_LIGACAO');
+  return chamando.value ? tx('CHAMANDO_BOTAO') : tx('LIGAR');
+});
+
 const ligar = () => {
   if (desta.value && (naLigacao.value || chamando.value)) {
     ligacoes.mudar(desta.value.id, { pequeno: false });
@@ -118,13 +125,8 @@ const abrirAOutra = () => {
   <div v-if="destino" class="relative">
     <NextButton
       v-tooltip.bottom="naLigacao || chamando ? '' : tx('DICA_DO_BOTAO')"
-      :label="
-        naLigacao
-          ? tx('NA_LIGACAO')
-          : chamando
-            ? tx('CHAMANDO_BOTAO')
-            : tx('LIGAR')
-      "
+      :label="rotulo"
+      :aria-label="rotulo"
       :icon="
         naLigacao
           ? 'i-ph-phone-call-fill'
@@ -136,12 +138,17 @@ const abrirAOutra = () => {
       faded
       :size="lg ? 'lg' : 'sm'"
       class="whitespace-nowrap"
+      :class="compacto && 'xl:!w-8 xl:!px-0'"
       data-ligar="waha"
       @click="ligar"
-    />
+    >
+      <span class="truncate" :class="compacto && 'xl:hidden'">
+        {{ rotulo }}
+      </span>
+    </NextButton>
     <JaEmLigacao
       v-if="avisar && outra"
-      class="absolute right-0 top-full z-40 mt-2 w-max max-w-[min(20rem,calc(100vw-1.5rem))]"
+      class="absolute right-0 xl:right-auto xl:left-0 top-full z-40 mt-2 w-max max-w-[min(20rem,calc(100vw-1.5rem))]"
       :nome-atual="outra.contato.nome"
       :tocando="outra.estado === ESTADOS.TOCANDO"
       @ir-para-ligacao="abrirAOutra"

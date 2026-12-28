@@ -666,7 +666,7 @@ RSpec.describe 'Contacts API', type: :request do
         expect(contact.reload.name).to eq('Test Blub')
         # custom attributes are merged properly without overwriting existing ones
         expect(contact.custom_attributes).to eq({ 'test' => 'new test', 'test1' => 'test1', 'test2' => 'test2' })
-        expect(contact.additional_attributes).to eq({ 'attr1' => 'attr1', 'attr2' => 'new attr2', 'attr3' => 'attr3' })
+        expect(contact.additional_attributes).to include('attr1' => 'attr1', 'attr2' => 'new attr2', 'attr3' => 'attr3')
       end
 
       it 'prevents the update of contact of another account' do

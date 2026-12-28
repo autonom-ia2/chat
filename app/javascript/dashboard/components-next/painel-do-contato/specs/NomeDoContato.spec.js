@@ -1,6 +1,7 @@
 import { mount, flushPromises, enableAutoUnmount } from '@vue/test-utils';
 import ContactAPI from 'dashboard/api/contacts';
 import NomeDoContato from '../NomeDoContato.vue';
+import { conferirNome, esquecerConferencia } from '../conferirNome';
 import { criarI18n, criarStore } from './apoio';
 
 // #4260 — o nome no painel: editar ali mesmo, "Usar este nome" e "Desfazer".
@@ -45,6 +46,7 @@ const gravacoes = acoes => acoes.filter(([nome]) => nome === 'contacts/update');
 
 beforeEach(() => {
   vi.clearAllMocks();
+  esquecerConferencia();
   ContactAPI.nomeNoWhatsapp.mockResolvedValue(resposta('Loja do Tonho'));
 });
 
@@ -89,6 +91,37 @@ describe('sugestão do WhatsApp', () => {
     expect(wrapper.text()).toContain('Usar este nome');
   });
 
+  it('a conversa já conferiu ao abrir: o cartão entra pronto, sem outra consulta', async () => {
+    await conferirNome(TONHO, 42);
+    const { wrapper } = await montar();
+
+    expect(botao(wrapper, 'Usar este nome').exists()).toBe(true);
+    expect(ContactAPI.nomeNoWhatsapp).toHaveBeenCalledTimes(1);
+  });
+
+  it('cartão que chega atrasado: o toque que ia para outro botão não troca o nome', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    let responder;
+    ContactAPI.nomeNoWhatsapp.mockReturnValue(
+      new Promise(resolve => {
+        responder = resolve;
+      })
+    );
+    ContactAPI.usarNomeDoWhatsapp.mockResolvedValue(resposta('Marina Duarte'));
+    const { wrapper } = await montar();
+    vi.advanceTimersByTime(2000);
+    responder(resposta('Loja do Tonho', { sugestao: 'Marina Duarte' }));
+    await flushPromises();
+
+    await botao(wrapper, 'Usar este nome').trigger('click');
+    expect(ContactAPI.usarNomeDoWhatsapp).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(600);
+    await botao(wrapper, 'Usar este nome').trigger('click');
+    expect(ContactAPI.usarNomeDoWhatsapp).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
+
   it('falhou: o cartão fica, com o que fazer', async () => {
     ContactAPI.usarNomeDoWhatsapp.mockRejectedValue(new Error('x'));
     const { wrapper } = await montar();
@@ -123,7 +156,7 @@ describe('troca que o servidor fez sozinho', () => {
     const { wrapper, acoes } = await montar({
       contact: { ...TONHO, name: 'Marina Duarte' },
     });
-    expect(wrapper.text()).toContain('Nome atualizado pelo WhatsApp');
+    expect(wrapper.text()).toContain('Veio do WhatsApp');
     expect(wrapper.text()).toContain('Antes: Loja do Tonho');
 
     await botao(wrapper, 'Desfazer').trigger('click');
@@ -136,6 +169,31 @@ describe('troca que o servidor fez sozinho', () => {
     await flushPromises();
     expect(gravacoes(acoes)).toEqual([]);
     expect(wrapper.text()).toContain('Usar este nome');
+  });
+
+  it('troca que chega atrasada: o toque que ia para outro botão não desfaz', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    let responder;
+    ContactAPI.nomeNoWhatsapp.mockReturnValue(
+      new Promise(resolve => {
+        responder = resolve;
+      })
+    );
+    ContactAPI.desfazerNomeDoWhatsapp.mockResolvedValue(
+      resposta('Loja do Tonho')
+    );
+    const { wrapper } = await montar();
+    vi.advanceTimersByTime(2000);
+    responder(resposta('Marina Duarte', { anterior: 'Loja do Tonho' }));
+    await flushPromises();
+
+    await botao(wrapper, 'Desfazer').trigger('click');
+    expect(ContactAPI.desfazerNomeDoWhatsapp).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(600);
+    await botao(wrapper, 'Desfazer').trigger('click');
+    expect(ContactAPI.desfazerNomeDoWhatsapp).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
   });
 
   it('sem resposta do servidor, nenhum erro na tela', async () => {
@@ -185,6 +243,9 @@ describe('editar no lugar', () => {
 
     expect(wrapper.find('form').exists()).toBe(false);
     expect(gravacoes(acoes)).toEqual([]);
+    expect(document.activeElement).toBe(
+      wrapper.find('[data-editar-nome]').element
+    );
   });
 
   it('falhou: o texto fica no campo, ligado ao erro', async () => {

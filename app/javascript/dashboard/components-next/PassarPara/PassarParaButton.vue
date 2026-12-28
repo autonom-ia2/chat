@@ -21,6 +21,8 @@ const props = defineProps({
   conversation: { type: Object, required: true },
   // Topo estreito no computador (painel do contato aberto): o mesmo desenho do celular.
   compacto: { type: Boolean, default: false },
+  // Falta espaço para o texto inteiro do selo: ele fica no `title`.
+  seloCurto: { type: Boolean, default: false },
 });
 
 const { t } = useI18n();
@@ -329,20 +331,22 @@ const confirmar = async () => {
 <template>
   <!-- Raiz sempre presente (vue/no-root-v-if): sem a Fase 2, nada aparece. -->
   <div class="contents">
-    <div v-if="fase2" class="flex min-w-0 items-center gap-2">
+    <!-- No computador, quem encolhe quando falta espaço é o assunto do funil (#4260). -->
+    <div v-if="fase2" class="flex min-w-0 items-center gap-2 xl:shrink-0">
       <!-- No celular só cabe o essencial: o rosto de robô com o nome e o botão só com o ícone. -->
       <span
         v-if="comIa"
         data-com-ia
         :title="selo"
         class="inline-flex min-w-0 items-center gap-1.5 rounded-full bg-n-iris-3 px-2 py-1 text-xs font-medium text-n-iris-11"
+        :class="compacto && 'xl:px-1'"
       >
         <span class="i-lucide-bot size-3.5 shrink-0" aria-hidden="true" />
-        <span class="truncate" :class="{ 'sm:hidden': !compacto }">
+        <span class="truncate" :class="compacto ? 'xl:sr-only' : 'sm:hidden'">
           {{ comIa.name }}
         </span>
         <span v-if="!compacto" class="hidden truncate sm:inline">
-          {{ selo }}
+          {{ seloCurto ? t(`${P}.COM_IA_CURTO`, { nome: comIa.name }) : selo }}
         </span>
       </span>
       <span :class="{ 'sm:hidden': !compacto }">
@@ -360,7 +364,7 @@ const confirmar = async () => {
           @click="abrir"
         />
       </span>
-      <span v-if="!compacto" class="hidden sm:contents">
+      <span v-if="!compacto" class="hidden shrink-0 sm:inline-flex">
         <NextButton
           type="button"
           icon="i-lucide-arrow-right-left"

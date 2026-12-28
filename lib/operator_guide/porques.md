@@ -161,7 +161,7 @@
 - onde_fica: Conversas > abrir a conversa > tocar no nome, no alto > painel Sobre este contato > tocar no nome (ou no lápis ao lado dele).
 - pre_requisitos: poder editar contatos; quem não pode só vê o nome
 - passos: 1. Abra a conversa; 2. Toque no nome do contato, no alto; 3. No painel, toque no nome; 4. Escreva o nome certo e toque em Salvar. Se aparecer Nome no WhatsApp, um toque em Usar este nome troca. Para voltar, toque em Desfazer.
-- gotchas: o nome antigo é trocado sozinho pelo do WhatsApp quando não há dúvida (é só um pedaço do nome do WhatsApp, está sem acento, ou a agenda do celular tem outro nome e nenhum outro celular da conta discorda), e aparece Nome atualizado pelo WhatsApp, com o nome de antes e Desfazer por 7 dias; quando há dúvida, o nome fica e a tela mostra Nome no WhatsApp com Usar este nome; o nome que uma pessoa escreve aqui não é mais trocado sozinho; mudar o nome aqui não muda o que a equipe salvou na agenda do celular.
+- gotchas: o nome antigo é trocado sozinho pelo do WhatsApp quando não há dúvida (é só um pedaço do nome do WhatsApp, está sem acento, ou a agenda do celular tem outro nome e nenhum outro celular da conta discorda), e aparece Veio do WhatsApp, com o nome de antes e Desfazer por 7 dias; quando há dúvida, o nome fica e a tela mostra Nome no WhatsApp com Usar este nome; o nome que uma pessoa escreve aqui não é mais trocado sozinho; mudar o nome aqui não muda o que a equipe salvou na agenda do celular.
 
 ### resolver_conversa
 - titulo: Resolver conversa

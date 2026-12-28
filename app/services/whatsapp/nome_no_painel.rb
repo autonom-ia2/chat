@@ -1,35 +1,44 @@
-# #4260 — a conversa abriu o painel do contato: acerta o nome quando é seguro e diz o que a tela mostra. `sugestao` é o nome
-# do WhatsApp para "Usar este nome"; `anterior`, o que o "Desfazer" devolve. Sem celular, ou se ele não responder, vale o
-# último nome de perfil guardado: a tela nunca mostra erro.
+# #4260 — a conversa abriu: acerta o nome quando é seguro e diz o que a tela mostra. `sugestao` é o nome do WhatsApp para
+# "Usar este nome"; `anterior`, o que o "Desfazer" devolve. A tela nunca mostra erro nem espera por vaga no motor.
+#
+# O motor só é consultado pelo contato que ainda não tem resposta guardada (Waha::NomeNaAgenda::GUARDA) e cujo nome ninguém
+# escreveu no painel. Só a resposta de agora troca o nome: a guardada já foi usada quando chegou, e serve para mostrar. Os
+# outros celulares não são consultados daqui; sem a resposta guardada deles, fica a sugestão, e a próxima mensagem do cliente
+# confere todos (Waha::NomeDoContato).
 class Whatsapp::NomeNoPainel
-  # Passado isto, nenhum outro celular é consultado nesta abertura: fica a sugestão, e a próxima mensagem confere todos.
-  PRAZO = 4.seconds
-
   def initialize(contact:, inbox:)
     @contact = contact
     @inbox = inbox
   end
 
   def perform
-    @limite = PRAZO.from_now
-    if Waha::NomeAutomatico.automatico?(@contact.name, @contact)
-      Waha::NomeDoContato.new(contact: @contact, inbox: @inbox).trocar(leitura) if leitura && @inbox.channel.try(:waha_provider?)
-    else
-      nome_certo.aplicar
-    end
-    { sugestao: nome_certo.sugestao, anterior: Whatsapp::NomeTrocado.a_desfazer(@contact) }
+    agora = celular.consultar_para_o_painel if consultar?
+    acertar(agora) if agora || !celular&.sessao
+    { sugestao: nome_certo(agora || guardada).sugestao, anterior: Whatsapp::NomeTrocado.a_desfazer(@contact) }
   end
 
   private
 
-  def nome_certo
-    @nome_certo ||= Whatsapp::NomeCerto.new(@contact, leitura: leitura, sem_resposta: leitura.nil? && celular&.sessao.present?, outras: -> { outras })
+  def consultar?
+    celular&.sessao.present? && !Whatsapp::NomeTrocado.escrito?(@contact) && celular.guardada.nil?
   end
 
-  def leitura
-    return @leitura if defined?(@leitura)
+  # Sem celular (caixa oficial), vale o último nome de perfil que o WhatsApp mostrou.
+  def acertar(leitura)
+    if Waha::NomeAutomatico.automatico?(@contact.name, @contact)
+      Waha::NomeDoContato.new(contact: @contact, inbox: @inbox).trocar(leitura) if leitura && @inbox.channel.try(:waha_provider?)
+    else
+      nome_certo(leitura).aplicar
+    end
+  end
 
-    @leitura = celular&.ler_para_o_painel
+  def nome_certo(leitura)
+    Whatsapp::NomeCerto.new(@contact, leitura: leitura, outras: -> { outras })
+  end
+
+  # O perfil pode ter mudado depois da resposta guardada: o registrado no contato é o mais novo.
+  def guardada
+    celular&.guardada&.tap { |lida| lida.perfil = @contact.additional_attributes.to_h[Whatsapp::PerfilDoContato::NOME] || lida.perfil }
   end
 
   def celular
@@ -37,6 +46,6 @@ class Whatsapp::NomeNoPainel
   end
 
   def outras
-    Waha::NomeNaAgenda.outras(@contact, @inbox) { |celular| Time.current.before?(@limite) && celular.ler_para_o_painel }
+    Waha::NomeNaAgenda.outras(@contact, @inbox) { |outro| outro.guardada || false }
   end
 end

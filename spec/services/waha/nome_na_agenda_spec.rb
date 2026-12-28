@@ -8,7 +8,16 @@ describe Waha::NomeNaAgenda do
   let(:client) { instance_double(Waha::Client) }
   let(:celular) { described_class.new(contact: contact, inbox: channel.inbox, client: client) }
 
-  before { allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new) }
+  before do
+    allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
+    liberar_a_vez
+  end
+
+  after { liberar_a_vez }
+
+  def liberar_a_vez
+    Redis::Alfred.delete('waha:nome_do_contato:ritmo:s1')
+  end
 
   it 'traz a agenda, o perfil e quem pôs o nome, e não consulta de novo logo depois' do
     allow(client).to receive(:contact).and_return('name' => ' Marina  Duarte ', 'pushname' => 'Mari')
@@ -21,7 +30,7 @@ describe Waha::NomeNaAgenda do
     allow(client).to receive(:contact).and_return({ 'name' => '', 'pushname' => '' }, { 'pushname' => 'Mari' })
     celular.ler
 
-    expect([celular.ler.perfil, celular.ler(de_novo: true).perfil]).to eq([nil, 'Mari'])
+    expect([celular.ler.perfil, celular.ler(validade: 0.seconds).perfil]).to eq([nil, 'Mari'])
   end
 
   describe '.outras' do
@@ -53,11 +62,42 @@ describe Waha::NomeNaAgenda do
     expect(celular.ler.to_a).to eq([nil, nil, nil])
   end
 
-  it 'para o painel, a falha vira nil e o celular não é consultado de novo por um minuto' do
-    allow(client).to receive(:contact).and_raise(Waha::Client::Error.new('x', status: 500))
+  it 'a resposta fica guardada, com quem pôs o nome naquela hora; quem troca o nome pede uma atual' do
+    allow(client).to receive(:contact).and_return({ 'name' => 'Marina' }, { 'name' => 'Ana' })
+    celular.ler
 
-    2.times { expect(celular.ler_para_o_painel).to be_nil }
-    expect(client).to have_received(:contact).once
+    travel_to(6.days.from_now) do
+      expect(celular.guardada.to_a).to eq(['Marina', nil, :equipe])
+      expect(celular.ler.agenda).to eq('Ana')
+    end
+  end
+
+  describe 'para o painel' do
+    it 'a falha vira nil, e o celular não é consultado de novo por uns minutos' do
+      allow(client).to receive(:contact).and_raise(Waha::Client::Error.new('x', status: 500))
+
+      2.times do
+        expect(celular.consultar_para_o_painel).to be_nil
+        liberar_a_vez
+      end
+      expect(client).to have_received(:contact).once
+    end
+
+    it 'duas pessoas na mesma conversa fazem uma consulta só' do
+      allow(client).to receive(:contact).and_return('name' => 'Marina')
+
+      expect(celular.consultar_para_o_painel.agenda).to eq('Marina')
+      expect(celular.consultar_para_o_painel).to be_nil
+      expect(client).to have_received(:contact).once
+    end
+
+    it 'celular desconectado não é consultado' do
+      allow(client).to receive(:contact)
+      Waha::Conexao.create!(account: account, inbox: channel.inbox, conectada_em: 2.days.ago, caiu_em: 1.hour.ago)
+
+      expect(celular.consultar_para_o_painel).to be_nil
+      expect(client).not_to have_received(:contact)
+    end
   end
 
   it 'caixa sem celular não tem sessão, e a híbrida usa a da conexão' do

@@ -39,7 +39,7 @@ module Whatsapp::ComparaNomes
 
   # Número no nome costuma ser código da equipe ou telefone: esse nome é sugerido, nunca posto sozinho.
   def com_numero?(nome)
-    nome.to_s.count('0-9').positive?
+    nome.to_s.count('0-9٠-٩۰-۹').positive?
   end
 
   def normal(nome)
