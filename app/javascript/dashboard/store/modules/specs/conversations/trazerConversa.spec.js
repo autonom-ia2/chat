@@ -229,6 +229,44 @@ describe('mensagem de cliente em conversa fora da lista (#4258)', () => {
     expect(store.getters.getConversationById(9).status).toBe('resolved');
   });
 
+  it('resposta em envio na conversa que um evento trouxe não faz perder a mensagem da espera', async () => {
+    let responder;
+    ConversationApi.show.mockReturnValue(
+      new Promise(resolve => {
+        responder = resolve;
+      })
+    );
+    const { store, chega } = montarStore();
+    chega(mensagem(21));
+    chega(mensagem(21, { id: 9001 }));
+    store.commit(
+      'UPDATE_CONVERSATION',
+      conversa(21, { messages: [mensagem(21), { id: 'uuid-1' }] })
+    );
+    responder({ data: conversa(21) });
+    await flushPromises();
+
+    expect(
+      store.getters.getConversationById(21).messages.map(({ id }) => id)
+    ).toEqual([9000, 'uuid-1', 9001]);
+  });
+
+  it('quem perde o acesso durante a leitura não recebe a conversa', async () => {
+    let responder;
+    ConversationApi.show.mockReturnValue(
+      new Promise(resolve => {
+        responder = resolve;
+      })
+    );
+    const { store, chega, naTela } = montarStore();
+    chega(mensagem(22));
+    store.dispatch('removeConversationLocally', 22);
+    responder({ data: conversa(22) });
+    await flushPromises();
+
+    expect(naTela()).toEqual([1, 2]);
+  });
+
   it('a conversa que não combina com o status ou a etiqueta não aparece', async () => {
     servidorTem(10, { status: 'pending' });
     const abertas = montarStore();
@@ -369,6 +407,16 @@ describe('mensagem de cliente em conversa fora da lista (#4258)', () => {
       await flushPromises();
 
       expect(naTela()).toEqual([18]);
+      expect(refazerContagens).toHaveBeenCalledTimes(1);
+    });
+
+    it('a de outra pessoa refaz as contagens, mesmo sem a aba Todas aberta', async () => {
+      const deOutro = mensagem(20);
+      deOutro.conversation.assignee_id = 77;
+      servidorTem(20);
+      const { chega, refazerContagens } = montarStore({ filtros });
+      chega(deOutro);
+      await flushPromises();
       expect(refazerContagens).toHaveBeenCalledTimes(1);
     });
 

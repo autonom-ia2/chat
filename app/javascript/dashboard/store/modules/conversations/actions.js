@@ -15,7 +15,11 @@ import {
 import messageReadActions from './actions/messageReadActions';
 import messageTranslateActions from './actions/messageTranslateActions';
 import messageWindowActions from './actions/messageWindowActions';
-import { faltaNaLista, trazerConversa } from './actions/trazerConversa';
+import {
+  cancelarLeitura,
+  faltaNaLista,
+  trazerConversa,
+} from './actions/trazerConversa';
 import * as Sentry from '@sentry/vue';
 import { emitter } from 'shared/helpers/mitt';
 import { BUS_EVENTS } from 'shared/constants/busEvents';
@@ -867,6 +871,7 @@ const actions = {
 
   // Acesso por funil (#1148): a pessoa deixou de ver a conversa (o card mudou de funil). Só tira da lista; não apaga.
   removeConversationLocally: ({ commit, dispatch }, conversationId) => {
+    cancelarLeitura(conversationId);
     commit(types.DELETE_CONVERSATION, conversationId);
     dispatch('conversationStats/get');
   },
@@ -874,6 +879,7 @@ const actions = {
   deleteConversation: async ({ commit, dispatch }, conversationId) => {
     try {
       await ConversationApi.delete(conversationId);
+      cancelarLeitura(conversationId);
       commit(types.DELETE_CONVERSATION, conversationId);
       dispatch('conversationStats/get');
     } catch (error) {

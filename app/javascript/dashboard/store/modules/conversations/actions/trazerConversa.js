@@ -68,8 +68,9 @@ const podeEntrarNaLista = (contexto, message) => {
     return false;
   }
   if (comPeriodo(filtros)) {
+    // A contagem de todas as abas muda com a mensagem no período, mesmo a de uma aba que ainda não abriu.
     const { ultimaMensagemDe: de, ultimaMensagemAte: ate, fuso } = filtros;
-    if (!noIntervalo(message.created_at, { de, ate }, fuso)) return false;
+    return noIntervalo(message.created_at, { de, ate }, fuso);
   }
   return cabeNumaAbaCarregada(contexto, message);
 };
@@ -87,7 +88,10 @@ const acharConversa = (state, id) =>
 const juntarAsDaEspera = ({ commit, state }, id, mensagens) => {
   const ultima = Math.max(
     0,
-    ...acharConversa(state, id).messages.map(item => item.id)
+    // A provisória (envio ainda sem resposta) tem uuid no lugar do id.
+    ...acharConversa(state, id)
+      .messages.map(item => item.id)
+      .filter(Number.isInteger)
   );
   mensagens
     .filter(message => message.id > ultima)
@@ -99,6 +103,9 @@ const juntarAsDaEspera = ({ commit, state }, id, mensagens) => {
       });
     });
 };
+
+// A conversa saiu da lista (perdeu o acesso, foi apagada): a resposta que ainda vem não a devolve.
+export const cancelarLeitura = id => emLeitura.delete(id);
 
 export const faltaNaLista = (contexto, message) =>
   mensagemQueTraz(contexto, message) &&
@@ -119,6 +126,7 @@ export const trazerConversa = async (contexto, message) => {
   try {
     const { data } = await ConversationApi.show(id);
     recusadas.delete(id);
+    if (emLeitura.get(id) !== mensagens) return;
     // A pessoa trocou de lista enquanto o servidor respondia.
     if (!podeEntrarNaLista(contexto, message)) return;
     // Se um evento já trouxe a conversa, fica a do evento, que é mais nova.
@@ -139,6 +147,6 @@ export const trazerConversa = async (contexto, message) => {
       recusadas.set(id, Date.now() + ESPERA_DEPOIS_DA_RECUSA_MS);
     }
   } finally {
-    emLeitura.delete(id);
+    if (emLeitura.get(id) === mensagens) emLeitura.delete(id);
   }
 };
