@@ -209,6 +209,7 @@ const verPagina = () => router.push(ficha.pessoa(props.contact.id));
       <BlocoNome
         v-if="podeVerContatos"
         :contact="contato"
+        :conversation-id="conversation.id"
         :estado="estadoDoContato"
         :pode-editar="canManageRelationshipRecords"
         @editar="editando = true"

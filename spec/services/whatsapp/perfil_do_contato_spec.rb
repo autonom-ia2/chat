@@ -49,6 +49,36 @@ describe Whatsapp::PerfilDoContato do
       expect(registro).to eq('Beatriz')
     end
 
+    it 'guarda o nome anterior de toda troca, para desfazer (#4260)' do
+      com_registro('Carlos')
+
+      described_class.acompanhar_nome(contact, 'Ana')
+
+      expect(Whatsapp::NomeTrocado.a_desfazer(contact)).to eq('Carlos')
+    end
+
+    it 'nome escrito no painel fica, mesmo igual ao perfil registrado (#4260)' do
+      contact.update!(additional_attributes: { described_class::NOME => 'Carlos', Whatsapp::NomeTrocado::ESCRITO => { 'perfil' => 'Carlos' } })
+
+      described_class.acompanhar_nome(contact, 'Carlos Souza', completar: true)
+
+      expect(contact.reload.name).to eq('Carlos')
+      expect(registro).to eq('Carlos Souza')
+    end
+
+    it 'com `completar`, o pedaço do perfil e o nome sem acento dão lugar a ele; com número ou sem `completar`, não (#4260)' do
+      com_registro('Outro')
+      described_class.acompanhar_nome(contact, 'Carlos Souza')
+      described_class.acompanhar_nome(contact, 'Carlos 1234', completar: true)
+      expect(contact.reload.name).to eq('Carlos')
+
+      described_class.acompanhar_nome(contact, 'Carlos José', completar: true)
+      expect(contact.reload.name).to eq('Carlos José')
+      contact.update!(name: 'carlos jose', additional_attributes: { described_class::NOME => 'Outro' })
+      described_class.acompanhar_nome(contact, 'Carlos José', completar: true)
+      expect(contact.reload.name).to eq('Carlos José')
+    end
+
     it 'nome automático (telefone) dá lugar ao perfil' do
       contact.update!(name: '+55 11 90000-0001')
 

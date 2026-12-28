@@ -11,6 +11,10 @@
 # Contato de antes desta regra (sem registro): na primeira vez que o perfil aparece, se o nome atual é igual a ele, conta
 # como do WhatsApp; se é diferente, não há como saber quem o escreveu, e o nome fica.
 #
+# #4260: o nome que uma pessoa escreveu no painel (Whatsapp::NomeTrocado::ESCRITO) fica mesmo que seja igual ao registro.
+# Com `completar`, o nome antigo que é só um pedaço do perfil, ou está sem os acentos e as maiúsculas, também dá lugar a ele
+# (Whatsapp::ComparaNomes). Toda troca guarda o nome anterior, para o "Desfazer" do painel.
+#
 # Foto. Troca sempre que o WhatsApp mostra uma foto diferente (`FOTO`: resumo do endereço da foto sem os parâmetros, que
 # expiram e mudam a cada consulta). Sem foto no WhatsApp (tirada ou escondida pela privacidade), sai a foto que veio do
 # WhatsApp: a anexada pelo Whatsapp::FotoDoPerfilJob, cujo anexo fica em `ANEXO`. Outra foto (subida por pessoa, ou de antes
@@ -29,12 +33,15 @@ module Whatsapp::PerfilDoContato
 
   # O nome de perfil que o WhatsApp mostra agora. `automatico`: bloco de quem chama que diz se o nome atual é automático (a
   # Cloud compara com os formatos de telefone dela); é chamado de novo com o contato travado e recarregado.
-  def acompanhar_nome(contato, perfil, automatico: -> { false })
+  def acompanhar_nome(contato, perfil, automatico: -> { false }, completar: false)
     perfil = limpo(perfil)
     return if perfil.blank? || Waha::NomeAutomatico.automatico?(perfil, contato)
-    return unless mudanca?(contato, perfil, automatico)
 
-    contato.with_lock { gravar_nome(contato, perfil, automatico) }
+    troca = -> { do_whatsapp?(contato, perfil, automatico) || (completar && completa?(contato, perfil)) }
+    return unless mudanca?(contato, perfil, troca)
+
+    # Conferido de novo com o contato travado: o nome que uma pessoa acabou de escrever fica.
+    contato.with_lock { gravar_nome(contato, perfil, troca.call) }
   end
 
   # Para quem já decidiu o nome (o automático da caixa WAHA, que pode vir da agenda): grava o nome e registra o perfil.
@@ -90,17 +97,25 @@ module Whatsapp::PerfilDoContato
   def do_whatsapp?(contato, perfil, automatico)
     atual = contato.name.to_s.squish
     registro = contato.additional_attributes.to_h[NOME]
-    atual == registro || (registro.nil? && atual == perfil) || automatico.call || Waha::NomeAutomatico.automatico?(atual, contato)
+    return true if automatico.call || Waha::NomeAutomatico.automatico?(atual, contato)
+    return false if Whatsapp::NomeTrocado.escrito?(contato)
+
+    atual == registro || (registro.nil? && atual == perfil)
   end
 
-  def mudanca?(contato, perfil, automatico)
-    contato.additional_attributes.to_h[NOME] != perfil || (contato.name != perfil && do_whatsapp?(contato, perfil, automatico))
+  def mudanca?(contato, perfil, troca)
+    contato.additional_attributes.to_h[NOME] != perfil || (contato.name != perfil && troca.call)
   end
 
-  # Conferido de novo com o contato travado: o nome que uma pessoa acabou de escrever fica.
-  def gravar_nome(contato, perfil, automatico)
-    nome = do_whatsapp?(contato, perfil, automatico) ? perfil : contato.name
-    trocar(contato, nome, NOME => perfil)
+  def completa?(contato, perfil)
+    !Whatsapp::NomeTrocado.escrito?(contato) && !Whatsapp::ComparaNomes.com_numero?(perfil) &&
+      %i[pedaco mal_escrito].include?(Whatsapp::ComparaNomes.relacao(contato.name, perfil))
+  end
+
+  def gravar_nome(contato, perfil, troca)
+    return trocar(contato, contato.name, NOME => perfil) if !troca || contato.name == perfil
+
+    trocar(contato, perfil, Whatsapp::NomeTrocado.registro(contato, perfil, :perfil).merge(NOME => perfil))
   end
 
   # Nome novo passa pelo update, para a tela, a busca e os webhooks saberem. Contato antigo com outro campo inválido fica com
@@ -108,7 +123,7 @@ module Whatsapp::PerfilDoContato
   def trocar(contato, nome, registro)
     if nome.present? && nome != contato.name
       atributos = contato.additional_attributes.to_h.merge(registro)
-      contato.restore_attributes unless contato.update(name: nome, additional_attributes: atributos)
+      contato.restore_attributes unless contato.trocar_nome_pelo_whatsapp(nome, atributos)
     elsif registro.any? { |chave, valor| contato.additional_attributes.to_h[chave] != valor }
       gravar_atributos(contato, registro)
     end

@@ -1233,6 +1233,7 @@ Rails.application.routes.draw do
               resources :notes
               resource :opt_out, only: [:create, :destroy]
               resource :customer, only: [:create, :destroy]
+              resource :nome_no_whatsapp, only: [:create, :update, :destroy], controller: 'nome_no_whatsapp' # fork chat#4260
               if ChatwootApp.enterprise?
                 resources :media, only: [:index, :show] do
                   member { get :preview }

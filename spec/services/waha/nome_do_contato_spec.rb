@@ -81,7 +81,7 @@ describe Waha::NomeDoContato do
         mensagem(message_type: :outgoing, content_attributes: { crm_follow_up_id: 1 })
         mensagem(message_type: :outgoing, private: true)
         mensagem(message_type: :activity)
-        contact.update!(name: 'Maria', additional_attributes: { Whatsapp::PerfilDoContato::NOME => 'Mari' })
+        contact.update!(name: 'Maria', additional_attributes: { Whatsapp::NomeTrocado::ESCRITO => { 'perfil' => 'Mari' } })
         mensagem
         mensagem(message_type: :outgoing)
       end.not_to have_enqueued_job(Waha::NomeDoContatoJob)
@@ -101,6 +101,16 @@ describe Waha::NomeDoContato do
       contact.update!(name: 'Maria')
 
       expect { mensagem }.to have_enqueued_job(Waha::NomeDoContatoJob).with(contact.id, inbox.id)
+    end
+
+    it 'contato antigo com nome diferente do perfil: a mensagem do cliente agenda, até o nome vir da agenda uma vez (#4260)' do
+      registro = { Whatsapp::PerfilDoContato::NOME => 'Mari' }
+      contact.update!(name: 'Dona Maria', additional_attributes: registro)
+      expect { mensagem }.to have_enqueued_job(Waha::NomeDoContatoJob).with(contact.id, inbox.id)
+
+      limpar_redis
+      contact.update!(additional_attributes: registro.merge(Whatsapp::NomeTrocado::AGENDA_USADA => true))
+      expect { mensagem }.not_to have_enqueued_job(Waha::NomeDoContatoJob)
     end
 
     it 'outras caixas não agendam' do
@@ -181,7 +191,7 @@ describe Waha::NomeDoContato do
       expect { buscar }.to change { contact.reload.name }.from('Mari').to('Ana')
     end
 
-    it 'contato de antes do registro, com outro nome: o nome fica e a busca para' do
+    it 'contato de antes do registro, com outro nome: o nome fica' do
       contact.update!(name: 'Dona Maria')
       no_motor('pushname' => 'Mari')
 
@@ -204,11 +214,46 @@ describe Waha::NomeDoContato do
 
     it 'nome escrito por pessoa antes do job nem consulta o motor' do
       no_motor('pushname' => 'Mari')
-      contact.update!(name: 'Dona Maria', additional_attributes: { Whatsapp::PerfilDoContato::NOME => 'Mari' })
+      contact.update!(name: 'Dona Maria', additional_attributes: { Whatsapp::NomeTrocado::ESCRITO => { 'perfil' => 'Mari' } })
 
       buscar
 
       expect(client).not_to have_received(:contact)
+    end
+
+    describe 'outro celular da conta (#4260)' do
+      let(:outra) { create(:channel_api, account: account, additional_attributes: { 'provider' => 'waha', 'session' => 's2' }).inbox }
+      let(:cliente_da_outra) { instance_double(Waha::Client) }
+
+      before do
+        contact.update!(name: 'Loja do Tonho')
+        create(:contact_inbox, contact: contact, inbox: outra)
+        conversation
+        allow(ConversaCanal::ClienteDoMotor).to receive(:para).and_return(cliente_da_outra)
+        no_motor('name' => 'Marina Duarte', 'pushname' => 'Mari')
+      end
+
+      it 'que conhece a pessoa pelo mesmo nome: o da agenda entra' do
+        allow(cliente_da_outra).to receive(:contact).and_return('name' => 'marina duarte')
+
+        expect { buscar }.to change { contact.reload.name }.to('Marina Duarte')
+      end
+
+      it 'que a conhece por outro nome, ou não respondeu: o nome fica' do
+        allow(cliente_da_outra).to receive(:contact).and_return('name' => 'Loja do Tonho')
+        buscar
+        limpar_redis
+        allow(cliente_da_outra).to receive(:contact).and_raise(Waha::Client::Error.new('x', status: 422))
+        buscar
+
+        expect(contact.reload.name).to eq('Loja do Tonho')
+      end
+
+      it 'espera a vez da sessão dele' do
+        Redis::Alfred.set('waha:nome_do_contato:ritmo:s2', 1)
+
+        expect { buscar }.to(raise_error { |erro| expect(erro.class.name).to eq('Waha::NomeDoContato::SemVaga') })
+      end
     end
 
     it 'uma consulta por vez em cada sessão' do

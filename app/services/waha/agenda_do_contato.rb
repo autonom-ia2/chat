@@ -8,6 +8,9 @@
 #   no motor em 19/10/2026: nas sessões 5511941010656 (361 contatos com nome) e hybrid-551142155355 (331), todos estão
 #   em `@c.us`, e a leitura pelo `@lid` do mesmo contato volta com o nome vazio. Ler pelo `@lid` faria a agenda parecer
 #   vazia e sobrescreveria o nome do dono.
+# - #4260: nosso é só o nome que nós gravamos, com a marca NOSSO. O nome que já estava lá, mesmo igual ao do chat2you, é do
+#   dono e nunca é regravado, nem quando o nome muda no painel. A marca antiga (ANTIGA) não separava os dois casos: na
+#   dúvida, conta como do dono.
 # - O Redis só evita repetir a leitura: guarda um resumo (HMAC) do nome decidido. Sem a marca (Redis perdido), um nome
 #   diferente na agenda conta como do dono.
 # - Para a segunda mensagem não passar na frente da primeira enquanto esta salva o contato, o ConversaCanal::EnvioEmOrdem
@@ -25,7 +28,8 @@ class Waha::AgendaDoContato
   FALHA_TTL = 10.minutes.to_i
   PN_SUFFIX = '@c.us'.freeze
   SEM_AGENDA = %w[@g.us @broadcast @newsletter @lid].freeze
-  NOSSO = 's:'.freeze
+  NOSSO = 'g:'.freeze
+  ANTIGA = 's:'.freeze
   DO_DONO = 'x:'.freeze
   FALHOU = 'f:'.freeze
 
@@ -61,7 +65,15 @@ class Waha::AgendaDoContato
     return false unless aplicavel?
 
     marca = ::Redis::Alfred.get(chave)
-    marca != FALHOU && [NOSSO + resumo(nome), DO_DONO + resumo(nome)].exclude?(marca)
+    marca != FALHOU && [NOSSO, DO_DONO, ANTIGA].none? { |dono| marca == dono + resumo(nome) }
+  end
+
+  # Quem pôs este nome na agenda: `:nosso`, `:equipe` ou `:duvida` (marca antiga ou motor com falha recente).
+  def origem(na_agenda)
+    marca = ::Redis::Alfred.get(chave)
+    return :nosso if marca == NOSSO + resumo(na_agenda)
+
+    [FALHOU, ANTIGA + resumo(na_agenda)].include?(marca) ? :duvida : :equipe
   end
 
   private
@@ -75,7 +87,7 @@ class Waha::AgendaDoContato
 
   def decidir(marca)
     na_agenda = nome_na_agenda
-    return marcar(DO_DONO) unless na_agenda.blank? || na_agenda == nome || marca == NOSSO + resumo(na_agenda)
+    return marcar(DO_DONO) unless na_agenda.blank? || marca == NOSSO + resumo(na_agenda)
 
     salvar unless na_agenda == nome
     marcar(NOSSO)

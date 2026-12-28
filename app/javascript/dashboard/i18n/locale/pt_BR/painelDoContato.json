@@ -12,7 +12,21 @@
       "NUMERO_COPIADO": "Número copiado",
       "EDITAR": "Editar dados",
       "RECUSA": "Pediu para não receber mensagens automáticas. Você pode responder normalmente.",
-      "ETIQUETAS": "Etiquetas do contato"
+      "ETIQUETAS": "Etiquetas do contato",
+      "CAMPO": "Nome do contato",
+      "EDITAR_NOME": "Editar nome: {nome}",
+      "SALVAR": "Salvar",
+      "CANCELAR": "Cancelar",
+      "NO_WHATSAPP": "Nome no WhatsApp",
+      "USAR": "Usar este nome",
+      "TROCADO": "Nome trocado",
+      "ATUALIZADO": "Nome atualizado pelo WhatsApp",
+      "ANTES": "Antes: {nome}",
+      "DESFAZER": "Desfazer",
+      "NAO_SALVOU": "Não salvou. Tente de novo.",
+      "NAO_DESFEZ": "Não desfez. Tente de novo.",
+      "ABRIR_PAINEL": "{nome}, abrir Sobre este contato",
+      "VOLTAR_PARA_CONVERSAS": "Voltar para as conversas"
     },
     "QUEM_CUIDA": {
       "TITULO": "Quem cuida",

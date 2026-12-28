@@ -143,6 +143,7 @@ export const criarStore = (estado = {}, maisGetters = {}, modulos = {}) => {
         'contactLabels/get',
         'contacts/show',
         'contacts/update',
+        'contacts/guardarNome',
         'contacts/deleteCustomAttributes',
         'updateCustomAttributes',
       ].map(nome => [nome, registrar(nome)])

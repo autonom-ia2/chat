@@ -1,0 +1,230 @@
+import { mount, flushPromises, enableAutoUnmount } from '@vue/test-utils';
+import ContactAPI from 'dashboard/api/contacts';
+import NomeDoContato from '../NomeDoContato.vue';
+import { criarI18n, criarStore } from './apoio';
+
+// #4260 — o nome no painel: editar ali mesmo, "Usar este nome" e "Desfazer".
+vi.mock('dashboard/api/contacts', () => ({
+  default: {
+    nomeNoWhatsapp: vi.fn(),
+    usarNomeDoWhatsapp: vi.fn(),
+    desfazerNomeDoWhatsapp: vi.fn(),
+  },
+}));
+
+enableAutoUnmount(afterEach);
+
+const TONHO = { id: 9, name: 'Loja do Tonho', phone_number: '+5511900000001' };
+const resposta = (name, extra = {}) => ({
+  data: {
+    payload: { id: 9, name, additional_attributes: {} },
+    sugestao: null,
+    anterior: null,
+    ...extra,
+  },
+});
+
+const montar = async (props = {}, respostas = {}) => {
+  const apoio = criarStore({ respostas });
+  const wrapper = mount(NomeDoContato, {
+    attachTo: document.body,
+    props: {
+      contact: TONHO,
+      conversationId: 42,
+      podeEditar: true,
+      ...props,
+    },
+    global: { plugins: [apoio.store, criarI18n()] },
+  });
+  await flushPromises();
+  return { wrapper, ...apoio };
+};
+const botao = (wrapper, texto) =>
+  wrapper.findAll('button').find(b => b.text() === texto);
+const gravacoes = acoes => acoes.filter(([nome]) => nome === 'contacts/update');
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  ContactAPI.nomeNoWhatsapp.mockResolvedValue(resposta('Loja do Tonho'));
+});
+
+describe('sugestão do WhatsApp', () => {
+  beforeEach(() => {
+    ContactAPI.nomeNoWhatsapp.mockResolvedValue(
+      resposta('Loja do Tonho', { sugestao: 'Marina Duarte' })
+    );
+  });
+
+  it('um toque troca, e o "Desfazer" volta com o cartão', async () => {
+    ContactAPI.usarNomeDoWhatsapp.mockResolvedValue(resposta('Marina Duarte'));
+    const { wrapper, acoes } = await montar();
+    expect(ContactAPI.nomeNoWhatsapp).toHaveBeenCalledWith(9, 42);
+    expect(wrapper.text()).toContain('Nome no WhatsApp');
+
+    await botao(wrapper, 'Usar este nome').trigger('click');
+    await flushPromises();
+    expect(ContactAPI.usarNomeDoWhatsapp).toHaveBeenCalledWith(
+      9,
+      'Marina Duarte'
+    );
+    expect(wrapper.text()).toContain('Nome trocado');
+    expect(document.activeElement.textContent).toContain('Desfazer');
+
+    await botao(wrapper, 'Desfazer').trigger('click');
+    await flushPromises();
+    expect(gravacoes(acoes)).toEqual([
+      ['contacts/update', { id: 9, name: 'Loja do Tonho' }],
+    ]);
+    expect(wrapper.text()).toContain('Usar este nome');
+  });
+
+  it('falhou: o cartão fica, com o que fazer', async () => {
+    ContactAPI.usarNomeDoWhatsapp.mockRejectedValue(new Error('x'));
+    const { wrapper } = await montar();
+
+    await botao(wrapper, 'Usar este nome').trigger('click');
+    await flushPromises();
+
+    expect(wrapper.find('[role="alert"]').text()).toBe(
+      'Não salvou. Tente de novo.'
+    );
+    expect(botao(wrapper, 'Usar este nome').exists()).toBe(true);
+  });
+
+  it('quem não pode editar vê só o nome e não consulta nada', async () => {
+    const { wrapper } = await montar({ podeEditar: false });
+
+    expect(wrapper.find('h2').text()).toBe('Loja do Tonho');
+    expect(wrapper.text()).not.toContain('WhatsApp');
+    expect(wrapper.find('button').exists()).toBe(false);
+    expect(ContactAPI.nomeNoWhatsapp).not.toHaveBeenCalled();
+  });
+});
+
+describe('troca que o servidor fez sozinho', () => {
+  it('mostra o nome de antes; "Desfazer" pede ao servidor e, se falhar, continua à mão', async () => {
+    ContactAPI.nomeNoWhatsapp.mockResolvedValue(
+      resposta('Marina Duarte', { anterior: 'Loja do Tonho' })
+    );
+    ContactAPI.desfazerNomeDoWhatsapp
+      .mockRejectedValueOnce(new Error('x'))
+      .mockResolvedValue(resposta('Loja do Tonho'));
+    const { wrapper, acoes } = await montar({
+      contact: { ...TONHO, name: 'Marina Duarte' },
+    });
+    expect(wrapper.text()).toContain('Nome atualizado pelo WhatsApp');
+    expect(wrapper.text()).toContain('Antes: Loja do Tonho');
+
+    await botao(wrapper, 'Desfazer').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[role="alert"]').text()).toBe(
+      'Não desfez. Tente de novo.'
+    );
+
+    await botao(wrapper, 'Desfazer').trigger('click');
+    await flushPromises();
+    expect(gravacoes(acoes)).toEqual([]);
+    expect(wrapper.text()).toContain('Usar este nome');
+  });
+
+  it('sem resposta do servidor, nenhum erro na tela', async () => {
+    ContactAPI.nomeNoWhatsapp.mockRejectedValue(new Error('x'));
+    const { wrapper } = await montar();
+
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+    expect(wrapper.find('h2').text()).toBe('Loja do Tonho');
+    expect(wrapper.text()).not.toContain('WhatsApp');
+  });
+});
+
+describe('editar no lugar', () => {
+  const abrir = async (props, respostas) => {
+    const apoio = await montar(props, respostas);
+    await apoio.wrapper.find('[data-editar-nome]').trigger('click');
+    await flushPromises();
+    return apoio;
+  };
+
+  it('abre com o nome selecionado, Enter salva e o foco volta ao lápis', async () => {
+    const { wrapper, acoes } = await abrir();
+    const campo = wrapper.find('input').element;
+    expect(document.activeElement).toBe(campo);
+    expect([campo.selectionStart, campo.selectionEnd]).toEqual([0, 13]);
+
+    await wrapper.find('input').setValue('  Marina ');
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+
+    expect(gravacoes(acoes)).toEqual([
+      ['contacts/update', { id: 9, name: 'Marina' }],
+    ]);
+    expect(wrapper.text()).toContain('Nome trocado');
+    expect(document.activeElement).toBe(
+      wrapper.find('[data-editar-nome]').element
+    );
+  });
+
+  it('Esc cancela sem gravar, e o campo vazio não salva', async () => {
+    const { wrapper, acoes } = await abrir();
+    await wrapper.find('input').setValue('   ');
+    expect(botao(wrapper, 'Salvar').element.disabled).toBe(true);
+
+    await wrapper.find('input').trigger('keydown', { key: 'Escape' });
+    await flushPromises();
+
+    expect(wrapper.find('form').exists()).toBe(false);
+    expect(gravacoes(acoes)).toEqual([]);
+  });
+
+  it('falhou: o texto fica no campo, ligado ao erro', async () => {
+    const { wrapper } = await abrir(
+      {},
+      { 'contacts/update': () => Promise.reject(new Error('x')) }
+    );
+    await wrapper.find('input').setValue('Marina');
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+
+    const campo = wrapper.find('input');
+    expect(campo.element.value).toBe('Marina');
+    expect(campo.attributes('aria-describedby')).toBe(
+      wrapper.find('[role="alert"]').attributes('id')
+    );
+  });
+
+  it('trocou de conversa editando: fecha e nunca grava no contato seguinte', async () => {
+    const { wrapper, acoes } = await abrir();
+    await wrapper.find('input').setValue('Marina');
+    await wrapper.setProps({
+      contact: { id: 10, name: 'Rui' },
+      conversationId: 43,
+    });
+    await flushPromises();
+
+    expect(wrapper.find('form').exists()).toBe(false);
+    expect(gravacoes(acoes)).toEqual([]);
+  });
+
+  it('trocou de conversa enquanto salvava: a resposta não mexe na tela do seguinte', async () => {
+    let terminar;
+    const { wrapper } = await abrir(
+      {},
+      {
+        'contacts/update': () =>
+          new Promise(resolve => {
+            terminar = resolve;
+          }),
+      }
+    );
+    await wrapper.find('input').setValue('Marina');
+    await wrapper.find('form').trigger('submit');
+    await wrapper.setProps({
+      contact: { id: 10, name: 'Rui' },
+      conversationId: 43,
+    });
+    terminar();
+    await flushPromises();
+
+    expect(wrapper.text()).not.toContain('Nome trocado');
+  });
+});

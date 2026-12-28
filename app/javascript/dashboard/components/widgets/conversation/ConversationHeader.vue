@@ -25,6 +25,7 @@ import { nomeDoContatoNaTela } from 'dashboard/components-next/conversa-canal/ma
 import { useAlert } from 'dashboard/composables';
 import { useI18n } from 'vue-i18n';
 import { copyTextToClipboard } from 'shared/helpers/clipboard';
+import { useUISettings } from 'dashboard/composables/useUISettings';
 import CustomerBadge from 'dashboard/components-next/customer-badge/CustomerBadge.vue';
 import SeloDePessoaProxima from 'dashboard/components-next/contato-relacao/SeloDePessoaProxima.vue';
 import { ehProxima } from 'dashboard/components-next/contato-relacao/relacaoDoContato';
@@ -113,6 +114,26 @@ const doisSelos = computed(
   () => selosEmbaixo.value && currentContact.value.contact_type === 'customer'
 );
 
+// #4260: com o painel do contato aberto, a coluna da conversa fica estreita também no computador: os botões descem para a
+// segunda linha, como no celular, e o nome aparece inteiro.
+const topoEstreito = computed(
+  () => width.value > 0 && width.value < LARGURA_DO_SELO_AO_LADO
+);
+
+// #4260: tocar no nome abre os dados do contato, como no WhatsApp. Com o painel já aberto, não fecha.
+const { uiSettings, updateUISettings } = useUISettings();
+const painelAberto = computed(() =>
+  Boolean(uiSettings.value?.is_contact_sidebar_open)
+);
+const abrirPainel = () => {
+  if (painelAberto.value) return;
+  updateUISettings({
+    is_contact_sidebar_open: true,
+    is_copilot_panel_open: false,
+    is_autonomia_copilot_panel_open: false,
+  });
+};
+
 const isSnoozed = computed(
   () => currentChat.value.status === wootConstants.STATUS_TYPE.SNOOZED
 );
@@ -151,97 +172,141 @@ const copyConversationId = async () => {
 <template>
   <div
     ref="conversationHeader"
-    class="flex flex-col gap-3 items-center justify-between flex-1 w-full min-w-0 xl:flex-row px-3 pt-3 pb-2 h-24 xl:h-12"
-    :class="[classesDoTopo, topoDoInstagram]"
+    class="flex flex-col gap-2 items-center justify-between flex-1 w-full min-w-0 px-3 pt-1 pb-2 h-24"
+    :class="[
+      classesDoTopo,
+      topoDoInstagram,
+      topoEstreito ? 'xl:!min-h-24' : 'xl:flex-row xl:gap-3 xl:py-0 xl:h-12',
+    ]"
   >
     <div
-      class="flex items-center justify-start w-full xl:w-auto max-w-full min-w-0 xl:flex-1"
+      class="flex items-center justify-start w-full max-w-full min-w-0"
+      :class="{ 'xl:w-auto xl:flex-1': !topoEstreito }"
     >
       <BackButton
         v-if="showBackButton"
         :back-url="backButtonUrl"
-        class="me-2"
+        :button-label="t('PAINEL_DO_CONTATO.NOME.VOLTAR_PARA_CONVERSAS')"
+        so-seta-no-celular
+        class="-ms-2 me-2 md:ms-0"
       />
-      <Avatar
-        :name="currentContact.name"
-        :src="currentContact.thumbnail"
-        :size="topoDoInstagram ? 44 : classesDoTopo ? 40 : 32"
-        :rounded-full="!!classesDoTopo || !!topoDoInstagram"
-        :status="currentContact.availability_status"
-        hide-offline-status
-      />
-      <div class="flex flex-col items-start min-w-0 ms-2 overflow-hidden">
-        <div class="flex flex-row items-center max-w-full gap-1 p-0 m-0">
-          <span
-            class="text-sm font-medium truncate leading-tight text-n-slate-12"
-            :class="{
-              '!text-base !text-[#0A0A0A] dark:!text-[#FAFAFA]': classesDoTopo,
-              '!text-base !font-semibold !text-[#0C1014] dark:!text-[#F5F5F5]':
-                topoDoInstagram,
-            }"
-          >
-            {{ nomeNaTela }}
-          </span>
-          <!-- #3192 — no celular o selo desce para a linha do #número: na
+      <!-- O bloco inteiro abre o painel; pelo teclado, quem abre é o botão do nome. -->
+      <div
+        data-abrir-painel
+        class="flex items-center min-w-0 py-0.5 ps-1 pe-2 rounded-xl min-h-11"
+        :class="[
+          { '-ms-1': !showBackButton },
+          !painelAberto && 'cursor-pointer hover:bg-n-alpha-2',
+        ]"
+        @click="abrirPainel"
+      >
+        <Avatar
+          :name="currentContact.name"
+          :src="currentContact.thumbnail"
+          :size="topoDoInstagram ? 44 : classesDoTopo ? 40 : 32"
+          :rounded-full="!!classesDoTopo || !!topoDoInstagram"
+          :status="currentContact.availability_status"
+          hide-offline-status
+        />
+        <div class="flex flex-col items-start min-w-0 ms-2 overflow-hidden">
+          <div class="flex flex-row items-center max-w-full gap-1 p-0 m-0">
+            <button
+              type="button"
+              :aria-label="
+                t('PAINEL_DO_CONTATO.NOME.ABRIR_PAINEL', { nome: nomeNaTela })
+              "
+              :aria-expanded="painelAberto"
+              class="p-0 text-sm font-medium truncate leading-tight text-n-slate-12"
+              :class="{
+                '!text-base !text-[#0A0A0A] dark:!text-[#FAFAFA]':
+                  classesDoTopo,
+                '!text-base !font-semibold !text-[#0C1014] dark:!text-[#F5F5F5]':
+                  topoDoInstagram,
+              }"
+            >
+              {{ nomeNaTela }}
+            </button>
+            <span
+              v-if="!painelAberto"
+              class="flex-shrink-0 ms-1 i-lucide-chevron-right size-4 text-n-slate-11"
+              aria-hidden="true"
+            />
+            <!-- #3192 — no celular o selo desce para a linha do #número: na
           linha do nome mora o Guia, e o nome não pode sumir. -->
-          <SeloDePessoaProxima v-if="!selosEmbaixo" :contact="currentContact" />
-          <CustomerBadge
-            v-if="!selosEmbaixo"
-            :contact="currentContact"
-            :show-since="!proxima"
-            class="hidden md:inline-flex"
-          />
-          <fluent-icon
-            v-if="!isHMACVerified"
-            v-tooltip="$t('CONVERSATION.UNVERIFIED_SESSION')"
-            size="14"
-            class="text-n-amber-10 my-0 mx-0 min-w-[14px] flex-shrink-0"
-            icon="warning"
-          />
-        </div>
+            <SeloDePessoaProxima
+              v-if="!selosEmbaixo"
+              :contact="currentContact"
+            />
+            <CustomerBadge
+              v-if="!selosEmbaixo"
+              :contact="currentContact"
+              :show-since="!proxima"
+              class="hidden md:inline-flex"
+            />
+            <fluent-icon
+              v-if="!isHMACVerified"
+              v-tooltip="$t('CONVERSATION.UNVERIFIED_SESSION')"
+              size="14"
+              class="text-n-amber-10 my-0 mx-0 min-w-[14px] flex-shrink-0"
+              icon="warning"
+            />
+          </div>
 
-        <div
-          class="flex items-center max-w-full gap-1 overflow-hidden text-xs conversation--header--actions text-n-slate-11 text-ellipsis whitespace-nowrap"
-        >
-          <!-- #3192 — selo primeiro: quem corta com "…" é o @ do Instagram. Sem
+          <div
+            class="flex items-center max-w-full gap-1 overflow-hidden text-xs conversation--header--actions text-n-slate-11 text-ellipsis whitespace-nowrap"
+          >
+            <!-- #3192 — selo primeiro: quem corta com "…" é o @ do Instagram. Sem
           o "desde mm/aaaa": no celular não cabe ao lado do #número. -->
-          <SeloDePessoaProxima v-if="selosEmbaixo" :contact="currentContact" />
-          <CustomerBadge
-            :contact="currentContact"
-            :class="selosEmbaixo ? 'xl:hidden' : 'md:hidden'"
-          />
-          <span
-            v-if="
-              usuarioDoInstagram &&
-              !doisSelos &&
-              !(selosEmbaixo && hasMultipleInboxes)
-            "
-            class="truncate text-xs text-[#6A717A] dark:text-[#A8A8A8]"
-            :class="selosEmbaixo && 'xl:hidden'"
-          >
-            {{ usuarioDoInstagram }}
-          </span>
-          <span v-if="usuarioDoInstagram && !selosEmbaixo">{{ BULLET }}</span>
-          <button
-            v-if="!selosEmbaixo"
-            type="button"
-            class="truncate text-label-small text-n-slate-11 hover:text-n-slate-12 !p-0 cucursor-pointer"
-            @click="copyConversationId"
-          >
-            {{ `#${chat.id}` }}
-          </button>
-          <span v-if="hasMultipleInboxes && !selosEmbaixo">{{ BULLET }}</span>
-          <InboxName
-            v-if="hasMultipleInboxes && !doisSelos"
-            :inbox="inbox"
-            class="!mx-0"
-            :class="selosEmbaixo && 'xl:hidden'"
-          />
-          <span v-if="isSnoozed">{{ BULLET }}</span>
-          <span v-if="isSnoozed" class="font-medium text-n-amber-10">
-            {{ snoozedDisplayText }}
-          </span>
-          <ConversationCampaignMark :attributes="chat.additional_attributes" />
+            <SeloDePessoaProxima
+              v-if="selosEmbaixo"
+              :contact="currentContact"
+            />
+            <CustomerBadge
+              :contact="currentContact"
+              :class="selosEmbaixo ? 'xl:hidden' : 'md:hidden'"
+            />
+            <span
+              v-if="
+                usuarioDoInstagram &&
+                !doisSelos &&
+                !(selosEmbaixo && hasMultipleInboxes)
+              "
+              class="truncate text-xs text-[#6A717A] dark:text-[#A8A8A8]"
+              :class="selosEmbaixo && 'xl:hidden'"
+            >
+              {{ usuarioDoInstagram }}
+            </span>
+            <span v-if="usuarioDoInstagram && !selosEmbaixo">{{ BULLET }}</span>
+            <button
+              v-if="!selosEmbaixo"
+              type="button"
+              class="hidden truncate text-label-small text-n-slate-11 hover:text-n-slate-12 hover:underline !p-0 cursor-pointer md:inline"
+              @click.stop="copyConversationId"
+            >
+              {{ `#${chat.id}` }}
+            </button>
+            <!-- No celular o número é só texto: colado no nome, quem errava o toque copiava em vez de abrir. -->
+            <span
+              v-if="!selosEmbaixo"
+              class="truncate text-label-small text-n-slate-11 md:hidden"
+            >
+              {{ `#${chat.id}` }}
+            </span>
+            <span v-if="hasMultipleInboxes && !selosEmbaixo">{{ BULLET }}</span>
+            <InboxName
+              v-if="hasMultipleInboxes && !doisSelos"
+              :inbox="inbox"
+              class="!mx-0"
+              :class="selosEmbaixo && 'xl:hidden'"
+            />
+            <span v-if="isSnoozed">{{ BULLET }}</span>
+            <span v-if="isSnoozed" class="font-medium text-n-amber-10">
+              {{ snoozedDisplayText }}
+            </span>
+            <ConversationCampaignMark
+              :attributes="chat.additional_attributes"
+            />
+          </div>
         </div>
       </div>
       <!-- #3192 — no celular o Guia mora aqui, no canto da linha do nome: a
@@ -249,7 +314,8 @@ const copyConversationId = async () => {
       <GuiaNoCabecalho class="ms-auto ps-2" />
     </div>
     <div
-      class="flex flex-row items-center justify-start xl:justify-end flex-shrink-0 gap-2 w-full xl:w-auto header-actions-wrap"
+      class="flex flex-row items-center justify-start flex-shrink-0 gap-2 w-full header-actions-wrap"
+      :class="{ 'xl:justify-end xl:w-auto': !topoEstreito }"
     >
       <SLACardLabel
         v-if="hasSlaPolicyId"
@@ -274,7 +340,10 @@ const copyConversationId = async () => {
         />
         <CrmConversationCardButton :chat="currentChat" />
         <BookingInviteButton :conversation="currentChat" />
-        <PassarParaButton :conversation="currentChat" />
+        <PassarParaButton
+          :conversation="currentChat"
+          :compacto="topoEstreito"
+        />
         <MoreActions :conversation-id="currentChat.id" />
       </template>
     </div>

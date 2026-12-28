@@ -12,8 +12,11 @@
 # #3677 — o nome que veio do WhatsApp também acompanha o perfil (Whatsapp::PerfilDoContato): quando o número muda de dono
 # ou a pessoa troca o nome no WhatsApp, o contato passa a ter o nome novo. Só na mensagem do cliente e 1 busca por dia por
 # contato, na mesma chave do Redis: o nome de perfil muda pouco. O contato de antes desta regra é consultado uma vez para o
-# registro; nome escrito por pessoa, depois disso, não dispara mais nada. Fora do nome automático, só o nome do perfil
-# conta: a agenda do celular é escrita pela empresa (e pelo próprio chat2you, Waha::AgendaDoContato) e não muda com o dono.
+# registro; nome escrito por pessoa, depois disso, não dispara mais nada.
+#
+# #4260 — o contato antigo, com nome diferente do WhatsApp, é acertado aos poucos por esta mesma busca: quem decide é o
+# Whatsapp::NomeCerto, que pode consultar os outros celulares da conta, cada um na sua vez. O nome escrito no painel não
+# dispara a busca.
 #
 # Não disparam: o histórico importado (`history_import`), como nos outros efeitos da Message; a nota da equipe; e o envio
 # automático (campanha, automação, follow-up, Agendamento), que seria uma consulta por pessoa da lista: o nome dela é
@@ -58,7 +61,14 @@ class Waha::NomeDoContato
   def self.nome_a_buscar?(contato, do_cliente)
     return false unless contato.is_a?(Contact)
 
-    Waha::NomeAutomatico.automatico?(contato.name, contato) || (do_cliente && acompanha_o_perfil?(contato))
+    Waha::NomeAutomatico.automatico?(contato.name, contato) || (do_cliente && pode_mudar?(contato))
+  end
+
+  # #4260: o que uma pessoa escreveu no painel nunca muda; o que já veio da agenda do celular também não muda de novo.
+  def self.pode_mudar?(contato)
+    return false if Whatsapp::NomeTrocado.escrito?(contato)
+
+    acompanha_o_perfil?(contato) || !contato.additional_attributes.to_h[Whatsapp::NomeTrocado::AGENDA_USADA]
   end
 
   # O nome é o último nome de perfil registrado, ou o contato ainda não tem registro (é de antes do #3677).
@@ -86,9 +96,8 @@ class Waha::NomeDoContato
 
   def perform
     return unless sessao && chat_id && a_buscar?
-    raise SemVaga unless ::Redis::Alfred.set("waha:nome_do_contato:ritmo:#{sessao}", 1, nx: true, ex: RITMO.to_i)
 
-    trocar(dados_do_motor)
+    trocar(Waha::NomeNaAgenda.new(contact: @contact, inbox: @inbox, client: @client).ler { pedir_vez(sessao) })
   end
 
   # O nome que o contato deve ter agora pela regra do nome automático, perguntando ao motor (Waha::NomesAntigos).
@@ -108,35 +117,45 @@ class Waha::NomeDoContato
     @inbox.channel.additional_attributes.to_h['session'].presence
   end
 
-  # O endereço por onde o motor conhece o contato: o número que o próprio WhatsApp informou (com ou sem o nono dígito), o
-  # telefone gravado e, para quem só tem o `@lid`, ele mesmo. Grupo, canal e transmissão não têm nome de pessoa.
   def chat_id
-    enderecos = [*Waha::ContactChatId.values(@contact, :jid), do_telefone, *Waha::ContactChatId.values(@contact, :chat_id),
-                 @contact.custom_attributes.to_h[Waha::ContactChatId::LID]]
-    enderecos.find { |endereco| Waha::NomeAutomatico.codigo?(endereco) }
+    Waha::ContactChatId.do_contato(@contact)
+  end
+
+  # Conferido de novo com o contato travado: o nome que uma pessoa acabou de escrever fica.
+  def trocar(leitura)
+    return nome_certo(leitura).aplicar unless Waha::NomeAutomatico.automatico?(@contact.name, @contact)
+
+    @contact.with_lock do
+      if Waha::NomeAutomatico.automatico?(@contact.name, @contact)
+        nome = Waha::NomeAutomatico.escolher(@contact, agenda: leitura.agenda, perfil: leitura.perfil).nome
+        Whatsapp::PerfilDoContato.gravar(@contact, nome: nome, perfil: leitura.perfil)
+      else
+        Whatsapp::PerfilDoContato.acompanhar_nome(@contact, leitura.perfil, completar: false)
+      end
+    end
   end
 
   private
 
-  def do_telefone
-    digitos = @contact.phone_number.to_s.delete('^0-9')
-    "#{digitos}#{Waha::AgendaDoContato::PN_SUFFIX}"
-  end
-
   def a_buscar?
-    Waha::NomeAutomatico.automatico?(@contact.name, @contact) || self.class.acompanha_o_perfil?(@contact)
+    Waha::NomeAutomatico.automatico?(@contact.name, @contact) || self.class.pode_mudar?(@contact)
   end
 
-  # Conferido de novo com o contato travado: o nome que uma pessoa acabou de escrever fica.
-  def trocar(dados)
-    return Whatsapp::PerfilDoContato.acompanhar_nome(@contact, dados[:perfil]) unless Waha::NomeAutomatico.automatico?(@contact.name, @contact)
+  def nome_certo(leitura)
+    Whatsapp::NomeCerto.new(@contact, leitura: leitura, outras: -> { outras })
+  end
 
-    @contact.with_lock do
-      if Waha::NomeAutomatico.automatico?(@contact.name, @contact)
-        Whatsapp::PerfilDoContato.gravar(@contact, nome: Waha::NomeAutomatico.escolher(@contact, **dados).nome, perfil: dados[:perfil])
-      else
-        Whatsapp::PerfilDoContato.acompanhar_nome(@contact, dados[:perfil])
-      end
+  # O que os outros celulares da conta sabem do contato. Celular que não respondeu entra como nil: é dúvida, não erro.
+  def outras
+    (Waha::NomeNaAgenda.caixas(@contact) - [@inbox]).map do |caixa|
+      celular = Waha::NomeNaAgenda.new(contact: @contact, inbox: caixa)
+      celular.ler { pedir_vez(celular.sessao) }
+    rescue SemResposta
+      nil
     end
+  end
+
+  def pedir_vez(sessao)
+    raise SemVaga unless ::Redis::Alfred.set("waha:nome_do_contato:ritmo:#{sessao}", 1, nx: true, ex: RITMO.to_i)
   end
 end

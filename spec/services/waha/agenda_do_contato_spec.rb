@@ -62,7 +62,7 @@ describe Waha::AgendaDoContato do
     garantir
 
     hmac = OpenSSL::HMAC.hexdigest('SHA256', Rails.application.secret_key_base, 'Lays Ferreira')[0, 32]
-    expect(Redis::Alfred.get(chave)).to eq("s:#{hmac}")
+    expect(Redis::Alfred.get(chave)).to eq("g:#{hmac}")
   end
 
   it 'salva pelo número quando a agenda não tem o contato, dividindo nome e sobrenome' do
@@ -125,6 +125,59 @@ describe Waha::AgendaDoContato do
     garantir
 
     expect(client).to have_received(:upsert_contact).with(hash_including(first_name: 'Lays', last_name: 'Ferreira Souza'))
+  end
+
+  # #4260: nosso é só o que nós gravamos.
+  describe 'nome que o dono digitou' do
+    it 'igual ao do chat2you, conta como do dono: não é regravado quando o nome muda no painel' do
+      na_agenda('Lays Ferreira')
+      garantir
+      contact.update!(name: 'Lays Souza')
+      garantir
+
+      expect(client).not_to have_received(:upsert_contact)
+    end
+
+    it 'a marca antiga não prova que o nome é nosso: na dúvida, não grava no celular' do
+      Redis::Alfred.set(chave, "s:#{described_class.new(client: client, session: 'sessao-1', contact: contact).send(:resumo, 'Lays Ferreira')}")
+      contact.update!(name: 'Lays Souza')
+      na_agenda('Lays Ferreira')
+
+      garantir
+
+      expect(client).not_to have_received(:upsert_contact)
+    end
+
+    it 'dois celulares que discordam: "Usar este nome" e "Desfazer" não regravam nenhum dos dois' do
+      outra = 'waha:agenda:sessao-2:5511913716185@c.us'
+      Redis::Alfred.delete(outra)
+      na_agenda('Lays Ferreira')
+      allow(client).to receive(:contact).with(session: 'sessao-2', chat_id: chat_id, timeout: 5).and_return({ 'name' => 'Lays do Seguro' })
+      nos_dois = -> { %w[sessao-1 sessao-2].each { |s| described_class.new(client: client, session: s, contact: contact).garantir } }
+
+      nos_dois.call
+      Whatsapp::NomeTrocado.usar(contact, 'Lays do Seguro')
+      nos_dois.call
+      Whatsapp::NomeTrocado.usar(contact, 'Lays Ferreira')
+      nos_dois.call
+
+      expect(client).not_to have_received(:upsert_contact)
+      Redis::Alfred.delete(outra)
+    end
+  end
+
+  it '#origem diz quem pôs o nome na agenda' do
+    agenda = described_class.new(client: client, session: 'sessao-1', contact: contact)
+    expect(agenda.origem('Lays do Seguro')).to eq(:equipe)
+
+    na_agenda('')
+    garantir
+    expect([agenda.origem('Lays Ferreira'), agenda.origem('Lays do Seguro')]).to eq(%i[nosso equipe])
+
+    Redis::Alfred.set(chave, "s:#{agenda.send(:resumo, 'Lays Ferreira')}")
+    expect(agenda.origem('Lays Ferreira')).to eq(:duvida)
+    Redis::Alfred.set(chave, described_class::FALHOU)
+    expect(agenda.origem('Lays Ferreira')).to eq(:duvida)
   end
 
   it 'sem a marca do Redis, um nome diferente na agenda conta como do dono' do

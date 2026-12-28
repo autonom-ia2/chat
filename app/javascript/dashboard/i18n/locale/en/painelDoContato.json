@@ -12,7 +12,21 @@
       "NUMERO_COPIADO": "Number copied",
       "EDITAR": "Edit details",
       "RECUSA": "Asked not to receive automatic messages. You can reply normally.",
-      "ETIQUETAS": "Contact labels"
+      "ETIQUETAS": "Contact labels",
+      "CAMPO": "Contact name",
+      "EDITAR_NOME": "Edit name: {nome}",
+      "SALVAR": "Save",
+      "CANCELAR": "Cancel",
+      "NO_WHATSAPP": "Name on WhatsApp",
+      "USAR": "Use this name",
+      "TROCADO": "Name changed",
+      "ATUALIZADO": "Name updated from WhatsApp",
+      "ANTES": "Before: {nome}",
+      "DESFAZER": "Undo",
+      "NAO_SALVOU": "It was not saved. Try again.",
+      "NAO_DESFEZ": "It was not undone. Try again.",
+      "ABRIR_PAINEL": "{nome}, open About this contact",
+      "VOLTAR_PARA_CONVERSAS": "Back to conversations"
     },
     "QUEM_CUIDA": {
       "TITULO": "Who takes care",
