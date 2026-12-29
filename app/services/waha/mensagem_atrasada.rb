@@ -34,13 +34,12 @@ class Waha::MensagemAtrasada
   end
 
   # Alguém da equipe escreveu ao cliente depois da hora desta mensagem? Em qualquer conversa dele na caixa: a equipe pode
-  # ter respondido e resolvido, e a atrasada abrir outra.
+  # ter respondido e resolvido, e a atrasada abrir outra. Só a atrasada: a que chegou na hora segue a regra de sempre.
   def self.respondida?(message)
-    hora = escrita_em(message)
-    return false if hora.nil? || !message.incoming?
+    return false unless atrasada?(message)
 
     # A hora do WhatsApp vem em segundos inteiros: no mesmo segundo não dá para saber quem veio primeiro.
-    depois = hora + 1.second
+    depois = escrita_em(message) + 1.second
     conversas = Conversation.where(inbox_id: message.inbox_id, contact_id: message.conversation.contact_id).select(:id)
     Message.where(account_id: message.account_id, conversation_id: conversas, created_at: depois..)
            .outgoing.where(private: false, sender_type: 'User')

@@ -148,8 +148,9 @@ RSpec.describe Waha::MensagemAtrasada do
       expect { Waha::MensagemAtrasadaJob.perform_now(mensagem) }.not_to have_enqueued_job(AgentBots::WebhookJob)
     end
 
-    it 'recebe na hora a que chegou na hora' do
-      mensagem = do_cliente(Time.current)
+    it 'recebe na hora a que chegou na hora, mesmo com uma resposta logo depois de escrita' do
+      mensagem = do_cliente(5.seconds.ago)
+      pelo_painel(2.seconds.ago)
 
       expect { AgentBotListener.instance.message_created(aviso_de(mensagem)) }.to have_enqueued_job(AgentBots::WebhookJob)
     end
