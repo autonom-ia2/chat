@@ -580,6 +580,25 @@ describe('useAudioAteOFim', () => {
       expect(t.audio.tocando.value).toBe(false);
     });
 
+    it('pausa e play pelo fone, minutos depois e ainda sem sinal: o minuto recomeça', async () => {
+      const t = await ouvindoAte(120);
+      sinalMudo();
+      await passar(3000);
+      await passar(10000);
+      t.el.pause();
+      await passar(120000);
+      await t.el.play();
+      t.avisar('play');
+      await passar(3000);
+      await passar(10000);
+      expect(t.audio.tocando.value).toBe(true);
+      redeVoltou();
+      await passar(3000);
+      t.carregar();
+      expect(t.estado.currentTime).toBe(120);
+      expect(t.audio.tocando.value).toBe(true);
+    });
+
     it('caiu de novo logo depois de voltar, no iPhone: espera no ponto, não volta ao começo', async () => {
       const t = await ouvindoAte(120);
       await t.falharNoIphone();

@@ -266,6 +266,7 @@ export const useAudioAteOFim = (player, dataUrl) => {
       return;
     }
     pararEspera();
+    esquecerQueda();
     tocando.value = false;
   };
 
