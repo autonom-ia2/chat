@@ -81,7 +81,7 @@ RSpec.describe Waha::ListaDeTransmissao do
 
     it 'a distribuição nova também é chamada' do
       inbox.update!(enable_auto_assignment: true)
-      account.enable_features!('assignment_v2')
+      inbox.account.enable_features!('assignment_v2')
       conversation.update!(assignee: nil, ai_assignee: robo)
       allow(AutoAssignment::AssignmentJob).to receive(:enqueue_for_inbox)
 
@@ -99,7 +99,7 @@ RSpec.describe Waha::ListaDeTransmissao do
 
     it 'a que estava aberta com o robô vai para alguém da equipe, se a caixa distribui sozinha' do
       inbox.update!(enable_auto_assignment: true)
-      account.disable_features!('assignment_v2')
+      inbox.account.disable_features!('assignment_v2')
       create(:inbox_member, inbox: inbox, user: agent)
       conversation.update!(assignee: nil, ai_assignee: robo)
       allow(OnlineStatusTracker).to receive(:get_available_users).and_return({ agent.id.to_s => 'online' })
