@@ -41,12 +41,21 @@ RSpec.describe 'A mensagem do WhatsApp entra uma vez só', type: :request do
   end
 
   it 'a foto entra mesmo que só o aviso de que ela faltou já esteja no painel, e uma vez só' do
-    aviso = mandar(source_id: '3EB0CC', content: 'Não foi possível baixar a foto')
+    aviso = create(:message, account: account, inbox: canal.inbox, conversation: conversa, message_type: :incoming, source_id: '3EB0CC',
+                             content_attributes: { Waha::RichNative::Inbound::MediaFailed::KEY => { 'kind' => 'image' } })
 
     primeira = com_foto
 
-    expect(primeira.id).not_to eq(aviso['id'])
+    expect(primeira).not_to eq(aviso)
     expect(com_foto).to eq(primeira)
+  end
+
+  it 'a foto que o atendente apagou não volta na entrega repetida' do
+    primeira = com_foto
+    delete "/api/v1/accounts/#{account.id}/conversations/#{conversa.display_id}/messages/#{primeira.id}", headers: conector.create_new_auth_token
+
+    expect(com_foto).to eq(primeira)
+    expect(primeira.reload.attachments.count).to eq(0)
   end
 
   it 'quando o arquivo não subiu na primeira, a repetida completa a mesma mensagem' do

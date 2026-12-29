@@ -39,9 +39,9 @@ module Waha::UmaVezSo
 
   # A que entrou só com o aviso de que o arquivo faltou não responde pela que traz o arquivo.
   def a_que_ja_existe(id)
-    iguais = Message.unscoped.where(inbox_id: @conversation.inbox_id, source_id: id)
-    iguais = iguais.where.associated(:attachments) if @attachments.present?
-    iguais.first
+    Message.unscoped.where(inbox_id: @conversation.inbox_id, source_id: id).find do |mensagem|
+      @attachments.blank? || !mensagem.content_attributes.to_h.key?(Waha::RichNative::Inbound::MediaFailed::KEY)
+    end
   end
 
   def do_conector?
