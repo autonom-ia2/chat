@@ -195,6 +195,18 @@ RSpec.describe Waha::Trazidas::JaNoPainel, :aggregate_failures do
       expect(trazer('K2', texto: 'Vocês cobrem vidro?').mensagem).to eq(viva)
     end
 
+    it 'a que traz outra hora escrita não é a que foi mandada quando ela chegou' do
+      chegou("Sim\n`🗓️ Hoje, 02 de dez. • 08:52 BRT`")
+
+      expect(trazer('K3', texto: 'Sim').nome).to eq('criada')
+    end
+
+    it 'três iguais bem depois, sem a hora original, foram mandadas de novo pelo cliente' do
+      [0, 20, 40].each { |segundos| chegou('Oi', atraso: 20.minutes + segundos.seconds) }
+
+      expect(trazer('J2', texto: 'Oi').nome).to eq('criada')
+    end
+
     it 'igual, sozinha e minutos depois pode ser outra: a que faltava entra' do
       depois = chegou('Oi', atraso: 5.minutes)
 

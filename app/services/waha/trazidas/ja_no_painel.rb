@@ -21,9 +21,11 @@ class Waha::Trazidas::JaNoPainel
   # Sem os bytes para comparar, só a que está colada.
   COLADA = 5.seconds
   COLADA_DO_PAINEL = 20.seconds
-  ATRASO = 1.hour
   TRES_SEGUIDAS = 2.minutes
   # Passados 10 minutos, o conector põe a hora original no fim do texto: "`🗓️ Hoje, 16 de nov. • 09:07 BRT`". O fuso é o dele.
+  # Sem texto, não tem onde pôr.
+  ATRASO_SEM_HORA = 11.minutes
+  ATRASO_SEM_TEXTO = 1.hour
   HORA_ORIGINAL = "\n`🗓️ ".freeze
   FUSO_DO_CONECTOR = 'America/Sao_Paulo'.freeze
   ATRASO_COM_HORA = 7.days
@@ -71,7 +73,8 @@ class Waha::Trazidas::JaNoPainel
   end
 
   def em_tres
-    iguais = atrasadas(ATRASO, limpo(texto)).select { |candidata| !do_painel?(candidata) && mesma_atrasada?(candidata) }
+    prazo = texto.blank? ? ATRASO_SEM_TEXTO : ATRASO_SEM_HORA
+    iguais = atrasadas(prazo, limpo(texto)).select { |candidata| !do_painel?(candidata) && mesma_atrasada?(candidata) }
     seguidas = iguais.each_cons(3).find { |primeira, _, terceira| terceira.created_at - primeira.created_at <= TRES_SEGUIDAS }
     a_unica(seguidas.to_a)
   end
@@ -81,13 +84,13 @@ class Waha::Trazidas::JaNoPainel
 
     data = @pacote.data.in_time_zone(FUSO_DO_CONECTOR)
     a_unica(atrasadas(ATRASO_COM_HORA, HORA_ORIGINAL).select do |candidata|
-      quando = candidata.content.rpartition(HORA_ORIGINAL).last
-      quando.include?(data.strftime(' %d de ')) && quando.include?(data.strftime(' %H:%M ')) && mesma_atrasada?(candidata)
+      escrito, _, quando = candidata.content.rpartition(HORA_ORIGINAL)
+      quando.include?(data.strftime(' %d de ')) && quando.include?(data.strftime(' %H:%M ')) && mesma_atrasada?(candidata, escrito)
     end)
   end
 
-  def mesma_atrasada?(candidata)
-    mesmo_texto?(candidata) && (faltou? ? do_tipo?(candidata) : mesmos_arquivos?(candidata))
+  def mesma_atrasada?(candidata, escrito = candidata.content)
+    mesmo_texto?(candidata, escrito) && (faltou? ? do_tipo?(candidata) : mesmos_arquivos?(candidata))
   end
 
   # Sem comparar o arquivo com o dela, só serve se todas forem cópias de uma: duas fotos seguidas são duas mensagens.
@@ -141,10 +144,10 @@ class Waha::Trazidas::JaNoPainel
   def texto = faltou? ? @pacote.texto : @nova.content
 
   # A que foi editada depois vale também pelos textos anteriores: o histórico pode trazer o original.
-  def mesmo_texto?(candidata)
+  def mesmo_texto?(candidata, atual = candidata.content)
     procurado = falhou?(candidata) ? @nova.content : texto
     anteriores = Array(candidata.content_attributes.to_h[Waha::RichNative::Edits::HISTORY_KEY]).pluck('content')
-    [candidata.content, *anteriores].any? { |escrito| forma(escrito, candidata) == forma(procurado, candidata) }
+    [atual, *anteriores].any? { |escrito| forma(escrito, candidata) == forma(procurado, candidata) }
   end
 
   def forma(escrito, candidata)
@@ -152,7 +155,7 @@ class Waha::Trazidas::JaNoPainel
   end
 
   def limpo(escrito)
-    AVISOS_DE_ORIGEM.reduce(escrito.to_s.partition(HORA_ORIGINAL).first.strip) { |resto, aviso| resto.delete_prefix(aviso) }.strip
+    AVISOS_DE_ORIGEM.reduce(escrito.to_s.strip) { |resto, aviso| resto.delete_prefix(aviso) }.strip
   end
 
   def mesmos_arquivos?(candidata)
