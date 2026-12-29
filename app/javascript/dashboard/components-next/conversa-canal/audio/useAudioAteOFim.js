@@ -21,8 +21,6 @@ const LINK_NOVO_MS = 60000;
 const PERGUNTAR_MS = 3000;
 const RESPOSTA_MS = 10000;
 const DESISTIR_MS = 60000;
-// Logo depois do erro, o Chrome pausa sozinho. Pausa que chega depois disto é da pessoa.
-const PAUSA_DO_NAVEGADOR_MS = 300;
 
 const comCarimbo = url => {
   try {
@@ -64,12 +62,21 @@ export const useAudioAteOFim = (player, dataUrl) => {
   // Medindo a duração de um arquivo gravado no navegador (ver aoCarregar).
   let medindo = false;
   let vigia = null;
-  // Esperando a rede voltar: { desde, noFim, pedido, relogio }.
+  // Perguntando pela rede: { parado, noFim, pausaDoNavegador, caiu, pedido, relogio }. `parado`: o áudio só não anda, e
+  // pode ser rede lenta; nos outros casos a carga já falhou.
   let espera = null;
   // A última carga já foi feita com o servidor respondendo. Falhou assim: não é a rede.
   let comRede = false;
-  // Fica mais abaixo; o darPlay também precisa dela.
+  // Desde quando falta rede, sem o áudio ter andado: o prazo é um só, mesmo com a rede indo e voltando.
+  let semRedeDesde = null;
+  // Andou, ou a pessoa mexeu: a próxima queda é outra.
+  const esquecerQueda = () => {
+    comRede = false;
+    semRedeDesde = null;
+  };
+  // Ficam mais abaixo, mas o que vem antes também precisa delas.
   let aoFalhar = null;
+  let vigiar = null;
 
   const darPlay = async () => {
     const pedido = endereco.value;
@@ -78,8 +85,8 @@ export const useAudioAteOFim = (player, dataUrl) => {
     } catch (erro) {
       // AbortError é só a pausa no meio do play. Recusa de um endereço já trocado não vale mais, e a de quem espera a
       // rede já foi tratada.
-      if (erro?.name === 'AbortError' || pedido !== endereco.value || espera)
-        return;
+      if (erro?.name === 'AbortError' || pedido !== endereco.value) return;
+      if (espera && !espera.parado) return;
       // O Safari recusa o play antes de avisar o erro da carga.
       if (erro?.name === 'NotSupportedError' && retomando) aoFalhar();
       else tocando.value = false;
@@ -105,12 +112,18 @@ export const useAudioAteOFim = (player, dataUrl) => {
 
   const renovar = () => {
     parouEm = atual.value;
-    comRede = false;
+    esquecerQueda();
     tocando.value = true;
     return trocarEndereco();
   };
 
   watch(link, trocarEndereco);
+
+  const pausar = () => {
+    pararEspera();
+    tocando.value = false;
+    player.value?.pause();
+  };
 
   const mudarVelocidade = nova => {
     velocidade.value = nova;
@@ -134,22 +147,27 @@ export const useAudioAteOFim = (player, dataUrl) => {
     );
     if (minha !== espera) return;
     clearTimeout(minha.relogio);
-    const passouDaHora = Date.now() - minha.desde > DESISTIR_MS;
+    const passouDaHora = Date.now() - semRedeDesde > DESISTIR_MS;
     if (!respondeu && !passouDaHora) {
       comRede = false;
+      minha.caiu = true;
       minha.relogio = setTimeout(perguntarPelaRede, PERGUNTAR_MS);
+    } else if (respondeu && !passouDaHora && minha.parado && !minha.caiu) {
+      // Tem rede, só está lenta: recomeçar atrasaria.
+      pararEspera();
+      vigiar();
     } else if (respondeu && !passouDaHora && !comRede) {
       comRede = true;
       trocarEndereco();
     } else {
-      pararEspera();
+      pausar();
       if (minha.noFim && comRede) terminar();
-      else tocando.value = false;
     }
   };
-  const esperarRede = ({ noFim = false } = {}) => {
+  const esperarRede = motivo => {
     pararEspera();
-    espera = { desde: Date.now(), noFim };
+    espera = { ...motivo };
+    semRedeDesde ??= Date.now();
     perguntarPelaRede();
   };
 
@@ -157,10 +175,12 @@ export const useAudioAteOFim = (player, dataUrl) => {
     parouEm !== null && Math.abs(atual.value - parouEm) < FOLGA;
 
   const aoEmpacar = () => {
+    if (!tocando.value || espera) return;
     const linkNovo = Date.now() - pedidoEm < LINK_NOVO_MS;
-    if (tocando.value && !espera && !linkNovo && !parouSemAndar()) renovar();
+    if (linkNovo || parouSemAndar()) esperarRede({ parado: true });
+    else renovar();
   };
-  const vigiar = () => {
+  vigiar = () => {
     clearTimeout(vigia);
     vigia = setTimeout(aoEmpacar, EMPACOU_MS);
   };
@@ -170,6 +190,8 @@ export const useAudioAteOFim = (player, dataUrl) => {
 
   const irPara = segundos => {
     atual.value = segundos;
+    if (espera) semRedeDesde = Date.now();
+    else esquecerQueda();
     if (player.value) player.value.currentTime = segundos;
     vigiar();
   };
@@ -184,15 +206,10 @@ export const useAudioAteOFim = (player, dataUrl) => {
       return;
     }
     parouEm = null;
+    esquecerQueda();
     tocando.value = true;
     el.playbackRate = velocidade.value;
     await darPlay();
-  };
-
-  const pausar = () => {
-    pararEspera();
-    tocando.value = false;
-    player.value?.pause();
   };
 
   const aoCarregar = () => {
@@ -200,6 +217,7 @@ export const useAudioAteOFim = (player, dataUrl) => {
     if (!el) return;
     const retomou = retomando;
     retomando = false;
+    pararEspera();
     el.playbackRate = velocidade.value;
     if (Number.isFinite(el.duration)) {
       duracao.value = el.duration;
@@ -226,16 +244,23 @@ export const useAudioAteOFim = (player, dataUrl) => {
     if (el.currentTime === atual.value) return;
     const andou = el.currentTime > atual.value;
     atual.value = el.currentTime;
-    if (andou && !parouSemAndar()) parouEm = null;
+    if (andou && !parouSemAndar()) {
+      parouEm = null;
+      esquecerQueda();
+    }
+    if (andou) pararEspera();
     vigiar();
   };
 
   const aoPausar = () => {
     const el = player.value;
-    // O aviso da fonte que falhou não vale: chega com o play da nova já dado (`paused` falso) ou no começo da espera
-    // pela rede. No fim do arquivo quem decide é o aoAcabar: pode ser o link que venceu.
+    // O aviso da fonte que falhou não vale: chega com o play da nova já dado (`paused` falso). No fim do arquivo quem
+    // decide é o aoAcabar: pode ser o link que venceu.
     if (!el?.paused || el.ended) return;
-    if (espera && Date.now() - espera.desde < PAUSA_DO_NAVEGADOR_MS) return;
+    if (espera?.pausaDoNavegador) {
+      espera.pausaDoNavegador = false;
+      return;
+    }
     pararEspera();
     tocando.value = false;
   };
@@ -248,9 +273,9 @@ export const useAudioAteOFim = (player, dataUrl) => {
     else renovar();
   };
 
-  aoFalhar = () => {
+  aoFalhar = evento => {
     // Já esperando, ou a conversa já saiu da tela.
-    if (espera || !player.value) return;
+    if ((espera && !espera.parado) || !player.value) return;
     const falhouAoRetomar = retomando;
     // Medindo, o `currentTime` é o pulo para o fim, não onde a pessoa estava.
     const pontoValido = !retomando && !medindo;
@@ -261,8 +286,10 @@ export const useAudioAteOFim = (player, dataUrl) => {
     if (pontoValido) {
       atual.value = player.value?.currentTime || atual.value;
     }
-    if (falhouAoRetomar || parouSemAndar()) esperarRede();
-    else renovar();
+    if (falhouAoRetomar || parouSemAndar()) {
+      // Depois de avisar o erro, o Chrome pausa sozinho. O Safari, que chega aqui pela recusa do play, não.
+      esperarRede({ pausaDoNavegador: Boolean(evento) });
+    } else renovar();
   };
 
   return {

@@ -383,14 +383,97 @@ describe('useAudioAteOFim', () => {
       expect(t.audio.tocando.value).toBe(true);
     });
 
-    it('pedido pendurado, sem resposta nem erro: tenta de novo', async () => {
-      const t = await ouvindoAte(120);
+    // O sinal some sem cortar nada: o pedido fica pendurado até alguém desistir dele.
+    const sinalMudo = () =>
       fetch.mockImplementation(
         (_url, { signal }) =>
           new Promise((_, recusar) => {
             signal.addEventListener('abort', () => recusar(signal.reason));
           })
       );
+
+    it('sinal mudo com o link ainda novo: a rede volta e ele segue', async () => {
+      const t = await ouvindoAte(120);
+      const parado = t.el.src;
+      sinalMudo();
+      await passar(3000);
+      await passar(10000);
+      expect(t.el.src).toBe(parado);
+      redeVoltou();
+      await passar(3000);
+      expect(t.el.src).not.toBe(parado);
+      t.carregar();
+      expect(t.estado.currentTime).toBe(120);
+      expect(t.audio.tocando.value).toBe(true);
+    });
+
+    it('a rede só está lenta: espera sem recomeçar o download', async () => {
+      const t = await ouvindoAte(120);
+      const endereco = t.el.src;
+      await passar(3000);
+      await passar(3000);
+      await passar(3000);
+      expect(t.el.src).toBe(endereco);
+      expect(t.audio.tocando.value).toBe(true);
+    });
+
+    it('voltou a andar sozinho durante a espera: não troca o endereço', async () => {
+      const t = await ouvindoAte(120);
+      const endereco = t.el.src;
+      sinalMudo();
+      await passar(3000);
+      await passar(10000);
+      redeVoltou();
+      t.andarAte(122);
+      await passar(2900);
+      t.andarAte(124);
+      await passar(2900);
+      expect(t.el.src).toBe(endereco);
+    });
+
+    it('a carga falha enquanto pergunta pela rede: espera e segue', async () => {
+      const t = await ouvindoAte(120);
+      sinalMudo();
+      await passar(3000);
+      semRede();
+      await cair(t);
+      expect(t.audio.tocando.value).toBe(true);
+      redeVoltou();
+      await passar(3000);
+      t.carregar();
+      expect(t.estado.currentTime).toBe(120);
+      expect(t.audio.tocando.value).toBe(true);
+    });
+
+    it('um minuto parado no mesmo ponto, mesmo com link novo: para de verdade', async () => {
+      const t = await ouvindoAte(120);
+      for (let i = 0; i < 60; i += 1) {
+        // eslint-disable-next-line no-await-in-loop
+        await passar(3000);
+      }
+      expect(t.audio.tocando.value).toBe(false);
+      expect(t.estado.paused).toBe(true);
+      expect(t.audio.atual.value).toBe(120);
+    });
+
+    it('a pessoa pula para outro ponto durante a espera: o minuto recomeça, e segue dali', async () => {
+      const t = await ouvindoAte(120);
+      semRede();
+      await cair(t);
+      await passar(55000);
+      t.audio.irPara(300);
+      await passar(30000);
+      expect(t.audio.tocando.value).toBe(true);
+      redeVoltou();
+      await passar(3000);
+      t.carregar();
+      expect(t.estado.currentTime).toBe(300);
+      expect(t.audio.tocando.value).toBe(true);
+    });
+
+    it('pedido pendurado, sem resposta nem erro: tenta de novo', async () => {
+      const t = await ouvindoAte(120);
+      sinalMudo();
       await cair(t);
       const parado = t.el.src;
       await passar(10000);
@@ -467,7 +550,6 @@ describe('useAudioAteOFim', () => {
       const t = await ouvindoAte(120);
       fetch.mockReturnValue(new Promise(() => {}));
       await cairNoIphone(t);
-      await passar(1000);
       t.el.pause();
       expect(t.audio.tocando.value).toBe(false);
     });
@@ -500,6 +582,32 @@ describe('useAudioAteOFim', () => {
       await t.audio.tocar();
       t.carregar();
       expect(t.estado.currentTime).toBe(120.5);
+    });
+
+    it('painel ocupado: a pausa do próprio Chrome chega atrasada e não cancela a espera', async () => {
+      const t = await ouvindoAte(120);
+      semRede();
+      await t.falharNoChrome();
+      t.avisar('error');
+      await passar(400);
+      t.el.pause();
+      expect(t.audio.tocando.value).toBe(true);
+    });
+
+    it('a rede vai e volta sem o áudio andar: o minuto é um só', async () => {
+      const t = await ouvindoAte(120);
+      semRede();
+      await cair(t);
+      await passar(39000);
+      redeVoltou();
+      await passar(3000);
+      semRede();
+      await t.falharNoChrome();
+      await passar(15000);
+      expect(t.audio.tocando.value).toBe(true);
+      await passar(9000);
+      expect(t.audio.tocando.value).toBe(false);
+      expect(t.audio.atual.value).toBe(120);
     });
 
     it('a aba dormiu durante a espera: não volta a tocar minutos depois', async () => {
