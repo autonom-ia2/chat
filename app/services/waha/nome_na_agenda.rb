@@ -29,8 +29,14 @@ class Waha::NomeNaAgenda
   def self.caixa_do_celular(contact, inbox)
     return inbox if inbox && sessao_de(inbox)
 
-    caixas = contact.contact_inboxes.includes(inbox: :channel).order(id: :desc).filter_map(&:inbox).select { |caixa| sessao_de(caixa) }
+    caixas = onde_conversou(contact).select { |caixa| sessao_de(caixa) }
     caixas.find { |caixa| new(contact: contact, inbox: caixa).conectado? } || caixas.first
+  end
+
+  # As caixas do contato, da conversa mais recente para a mais antiga.
+  def self.onde_conversou(contact)
+    ultima = contact.conversations.group(:inbox_id).maximum(:last_activity_at)
+    contact.contact_inboxes.includes(inbox: :channel).filter_map(&:inbox).sort_by { |caixa| [ultima[caixa.id].to_f, caixa.id] }.reverse
   end
 
   def self.caixas_com_celular(account)

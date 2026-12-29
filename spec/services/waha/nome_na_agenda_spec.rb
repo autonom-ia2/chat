@@ -113,6 +113,11 @@ describe Waha::NomeNaAgenda do
       expect(described_class.caixa_do_celular(contact, channel.inbox)).to eq(channel.inbox)
       expect(described_class.caixa_do_celular(contact, site)).to eq(recente)
 
+      create(:conversation, account: account, contact: contact, inbox: antiga)
+      expect(described_class.caixa_do_celular(contact, site)).to eq(antiga)
+      create(:conversation, account: account, contact: contact, inbox: recente).update!(last_activity_at: 1.hour.from_now)
+      expect(described_class.caixa_do_celular(contact, site)).to eq(recente)
+
       Waha::Conexao.create!(account: account, inbox: recente, conectada_em: 2.days.ago, caiu_em: 1.hour.ago)
       expect(described_class.caixa_do_celular(contact, site)).to eq(antiga)
     end

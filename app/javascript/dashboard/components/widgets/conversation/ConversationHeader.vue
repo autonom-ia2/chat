@@ -159,10 +159,12 @@ const aoFicar = useAoFicar();
 const conferirNomeDoContato = async () => {
   if (!currentContact.value?.id || !painelNovo.value) return;
   if (!canManageRelationshipRecords.value) return;
+  const { name: antes } = currentContact.value;
   const pedido = conferirNome(currentContact.value, props.chat.id);
   try {
     const { data } = await pedido;
-    if (aindaVale(pedido)) {
+    // O nome mudou enquanto o servidor respondia: o que está na tela é o mais novo.
+    if (aindaVale(pedido) && currentContact.value.name === antes) {
       store.dispatch('contacts/guardarNome', data.payload);
     }
   } catch {

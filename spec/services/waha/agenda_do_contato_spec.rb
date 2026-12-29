@@ -8,9 +8,10 @@ describe Waha::AgendaDoContato do
   let(:chat_id) { '5511913716185@c.us' }
   let(:chave) { "waha:agenda:sessao-1:#{chat_id}" }
   let(:falha) { "#{chave}:falha" }
+  let(:autor) { described_class.new(client: nil, session: 'sessao-1', contact: nil, chat_id: chat_id).send(:chave_do_autor) }
 
   def limpar_marcas
-    [chave, falha, "#{chave}:autor"].each { |marca| Redis::Alfred.delete(marca) }
+    [chave, falha, autor].each { |marca| Redis::Alfred.delete(marca) }
   end
 
   def garantir(contato = contact, **)
@@ -200,8 +201,26 @@ describe Waha::AgendaDoContato do
     garantir
     expect([agenda.origem('Lays Ferreira'), agenda.origem('Lays do Seguro')]).to eq(%i[nosso equipe])
 
+    limpar_marcas
     Redis::Alfred.set(chave, "s:#{agenda.send(:resumo, 'Lays Ferreira')}")
     expect(agenda.origem('Lays Ferreira')).to eq(:duvida)
+
+    # A marca antiga venceu sem nenhum envio no meio.
+    Redis::Alfred.delete(chave)
+    expect(agenda.origem('Lays Ferreira')).to eq(:duvida)
+  end
+
+  it 'o dono trocou o nome e depois voltou ao que era nosso: agora é dele, e não é regravado' do
+    na_agenda('')
+    garantir
+    contact.update!(name: 'Lays Souza')
+    na_agenda('Lays Loja')
+    garantir
+    contact.update!(name: 'Lays Lima')
+    na_agenda('Lays Ferreira')
+    garantir
+
+    expect(client).to have_received(:upsert_contact).once
   end
 
   it 'a marca venceu: o nome que nós gravamos continua nosso' do
@@ -210,6 +229,15 @@ describe Waha::AgendaDoContato do
     Redis::Alfred.delete(chave)
 
     expect(described_class.new(client: client, session: 'sessao-1', contact: contact).origem('Lays Ferreira')).to eq(:nosso)
+  end
+
+  it 'o motor gravou e a resposta não chegou: o nome é nosso, e o telefone não fica legível na marca que não vence' do
+    na_agenda('')
+    allow(client).to receive(:upsert_contact).and_raise(Waha::Client::Error, 'tempo esgotado')
+    garantir
+
+    expect(described_class.new(client: client, session: 'sessao-1', contact: contact).origem('Lays Ferreira')).to eq(:nosso)
+    expect(autor).not_to include(chat_id.delete('^0-9'))
   end
 
   it 'a falha do motor não apaga de quem é o nome: o que nós gravamos continua nosso e é atualizado depois' do

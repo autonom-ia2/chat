@@ -101,6 +101,16 @@ RSpec.describe 'Nome do contato no WhatsApp', type: :request do
     end
   end
 
+  it 'agenda vazia, já consultada: o nome de perfil que chegou depois completa o do painel, com "Desfazer" e sem outra consulta' do
+    abrir
+    contact.reload.update!(name: 'Marina', additional_attributes: { Whatsapp::PerfilDoContato::NOME => 'Marina Luz' })
+    liberar_a_vez
+    abrir
+
+    expect(corpo).to eq('sugestao' => nil, 'anterior' => 'Marina', 'nome' => 'Marina Luz')
+    expect(client).to have_received(:contact).once
+  end
+
   it 'conversa do site, sem nenhum WhatsApp do contato: o nome fica' do
     contact.update!(name: 'Marina', additional_attributes: { Whatsapp::PerfilDoContato::NOME => 'Marina Luz' })
     site = create(:conversation, account: account, contact: contact)

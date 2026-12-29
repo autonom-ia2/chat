@@ -2,7 +2,8 @@
 # "Usar este nome"; `anterior`, o que o "Desfazer" devolve. A tela nunca mostra erro nem espera por vaga no motor.
 #
 # O motor só é consultado pelo contato que ainda não tem resposta guardada (Waha::NomeNaAgenda::GUARDA) e cujo nome ninguém
-# escreveu no painel. Só a resposta de agora troca o nome: a guardada já foi usada quando chegou, e serve para mostrar. Os
+# escreveu no painel. Só a resposta de agora troca o nome: a guardada já foi usada quando chegou, e serve para mostrar, menos a
+# de agenda vazia, em que quem decide é o nome do perfil, que pode ter chegado depois pela caixa oficial. Os
 # outros celulares não são consultados daqui; sem a resposta guardada deles, fica a sugestão, e a próxima mensagem do cliente
 # confere todos (Waha::NomeDoContato).
 #
@@ -16,8 +17,9 @@ class Whatsapp::NomeNoPainel
 
   def perform
     agora = celular.consultar_para_o_painel if consultar?
-    acertar(agora) if agora || oficial_sem_celular?
-    { sugestao: nome_certo(agora || guardada).sugestao, anterior: Whatsapp::NomeTrocado.a_desfazer(@contact) }
+    leitura = agora || guardada
+    acertar(leitura) if agora || oficial_sem_celular? || (leitura && leitura.agenda.blank?)
+    { sugestao: nome_certo(leitura).sugestao, anterior: Whatsapp::NomeTrocado.a_desfazer(@contact) }
   end
 
   private

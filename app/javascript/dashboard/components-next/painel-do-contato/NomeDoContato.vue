@@ -29,7 +29,7 @@ const idDoErro = useId();
 const nome = computed(() => props.contact.name || props.contact.phone_number);
 
 const sugestao = ref('');
-// { nome: o que volta, automatica: a troca foi do servidor }
+// { nome: o que volta, novo: o que a pessoa pôs, automatica: a troca foi do servidor }
 const troca = ref(null);
 const rascunho = ref('');
 // 'usar', 'salvar' ou 'desfazer', enquanto o servidor responde.
@@ -70,9 +70,11 @@ const conferir = async () => {
     if (Date.now() - inicio > DEMOROU) aceitaToqueEm = Date.now() + SEM_TOQUE;
     guardar(data.payload);
     sugestao.value = data.sugestao || '';
-    troca.value = data.anterior
-      ? { nome: data.anterior, automatica: true }
-      : null;
+    if (data.anterior) {
+      troca.value = { nome: data.anterior, automatica: true };
+    } else if (troca.value?.novo !== data.payload.name) {
+      troca.value = null;
+    }
   } catch {
     // Sem a resposta, o nome fica como está.
   }
@@ -172,7 +174,7 @@ const salvar = async () => {
     return;
   }
   if (!(await pedir('salvar', () => gravar(novo)))) return;
-  troca.value = antes ? { nome: antes } : null;
+  troca.value = antes ? { nome: antes, novo: conhecido } : null;
   editando.value = false;
   ficouPraDepois = false;
   focar(lapis);
@@ -185,7 +187,7 @@ const usar = async () => {
     ContactAPI.usarNomeDoWhatsapp(props.contact.id, sugestao.value)
   );
   if (!pronto) return;
-  troca.value = antes ? { nome: antes } : null;
+  troca.value = antes ? { nome: antes, novo: conhecido } : null;
   focar(troca.value ? desfazerRef : lapis);
 };
 

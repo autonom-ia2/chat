@@ -61,6 +61,7 @@ const CONVERSA = {
 };
 
 const guardarNome = vi.fn();
+const nomeAtual = ref('Loja do Tonho');
 const montar = ({ aberto = false, largo = 900 } = {}) => {
   largura.valor = largo;
   configuracoes.valor = { is_contact_sidebar_open: aberto };
@@ -69,7 +70,7 @@ const montar = ({ aberto = false, largo = 900 } = {}) => {
     getters: {
       getSelectedChat: () => CONVERSA,
       getCurrentAccountId: () => 1,
-      'contacts/getContact': () => () => ({ id: 9, name: 'Loja do Tonho' }),
+      'contacts/getContact': () => () => ({ id: 9, name: nomeAtual.value }),
       'inboxes/getInbox': () => () => ({ id: 1 }),
       'inboxes/getInboxes': () => [{ id: 1 }],
     },
@@ -86,6 +87,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   esquecerConferencia();
   pode.editar = true;
+  nomeAtual.value = 'Loja do Tonho';
   ContactAPI.nomeNoWhatsapp.mockResolvedValue({
     data: { payload: { id: 9, name: 'Marina Duarte' } },
   });
@@ -106,6 +108,14 @@ it('quem não pode editar não consulta; resposta de antes de alguém mexer no n
   pode.editar = true;
   montar();
   esquecerConferencia();
+  await flushPromises();
+  expect(ContactAPI.nomeNoWhatsapp).toHaveBeenCalledTimes(1);
+  expect(guardarNome).not.toHaveBeenCalled();
+});
+
+it('outra pessoa desfez enquanto o servidor respondia: o nome desfeito não volta', async () => {
+  montar();
+  nomeAtual.value = 'Tonho';
   await flushPromises();
   expect(ContactAPI.nomeNoWhatsapp).toHaveBeenCalledTimes(1);
   expect(guardarNome).not.toHaveBeenCalled();

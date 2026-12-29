@@ -133,6 +133,31 @@ describe('sugestão do WhatsApp', () => {
     expect(botao(wrapper, 'Desfazer').exists()).toBe(true);
   });
 
+  it('resposta atrasada durante a segunda edição: cancelar não tira o "Desfazer" do nome que a pessoa escreveu', async () => {
+    let responder;
+    ContactAPI.nomeNoWhatsapp.mockReturnValueOnce(
+      new Promise(resolve => {
+        responder = resolve;
+      })
+    );
+    const { wrapper } = await montar();
+    await wrapper.find('[data-editar-nome]').trigger('click');
+    await wrapper.find('input').setValue('Marina');
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+    await wrapper.setProps({ contact: { ...TONHO, name: 'Marina' } });
+    ContactAPI.nomeNoWhatsapp.mockResolvedValue(resposta('Marina'));
+
+    await wrapper.find('[data-editar-nome]').trigger('click');
+    responder(resposta('Loja do Tonho'));
+    await flushPromises();
+    await botao(wrapper, 'Cancelar').trigger('click');
+    await flushPromises();
+
+    expect(ContactAPI.nomeNoWhatsapp).toHaveBeenCalledTimes(2);
+    expect(botao(wrapper, 'Desfazer').exists()).toBe(true);
+  });
+
   it('outro atendente desfez: o nome trocado não reaparece', async () => {
     ContactAPI.nomeNoWhatsapp.mockResolvedValueOnce(
       resposta('Marina Duarte', { anterior: 'Loja do Tonho' })

@@ -68,12 +68,16 @@ class Waha::AgendaDoContato
     [NOSSO, DO_DONO, ANTIGA].none? { |dono| marca == dono + resumo(nome) } && !falhou?
   end
 
-  # Quem pôs este nome na agenda: `:nosso`, `:equipe` ou `:duvida` (marca antiga).
+  # Quem pôs este nome na agenda: `:nosso`, `:equipe` ou `:duvida` (marca antiga). A dúvida fica guardada já na leitura: a marca
+  # antiga vence, e sem ela o nome passaria por escolha da equipe.
   def origem(na_agenda)
     marcas = [chave, chave_do_autor].map { |qual| ::Redis::Alfred.get(qual) }
     return :nosso if marcas.include?(NOSSO + resumo(na_agenda))
 
-    marcas.include?(ANTIGA + resumo(na_agenda)) ? :duvida : :equipe
+    return :equipe unless marcas.include?(ANTIGA + resumo(na_agenda))
+
+    lembrar_autor(ANTIGA, na_agenda)
+    :duvida
   end
 
   private
@@ -88,11 +92,13 @@ class Waha::AgendaDoContato
   def decidir
     na_agenda = nome_na_agenda
     autor = origem(na_agenda) if na_agenda.present?
-    lembrar_autor(ANTIGA, na_agenda) if autor == :duvida
+    # O dono pôs outro nome: o nosso saiu da agenda e, se um dia voltar, foi ele quem escreveu.
+    ::Redis::Alfred.delete(chave_do_autor) if autor == :equipe
     return marcar(DO_DONO) unless autor.nil? || autor == :nosso
 
-    salvar unless na_agenda == nome
+    # Antes de gravar: o motor pode salvar e a resposta não chegar, e o nome continua sendo nosso.
     lembrar_autor(NOSSO, nome)
+    salvar unless na_agenda == nome
     marcar(NOSSO)
   end
 
@@ -143,8 +149,9 @@ class Waha::AgendaDoContato
   end
 
   # Quem pôs o nome que está na agenda, à parte da marca do nome já decidido, que troca a cada nome novo do painel.
+  # Não vence: por isso o telefone entra só como resumo.
   def chave_do_autor
-    "#{chave}:autor"
+    "waha:agenda:autor:#{resumo("#{@session}:#{@chat_id}")}"
   end
 
   def chave
