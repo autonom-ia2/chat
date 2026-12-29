@@ -1,4 +1,4 @@
-import { ajustarVolume, FIM, ligarVoz } from '../ligarVoz';
+import { FIM, ligarVoz } from '../ligarVoz';
 
 const alvo = extra => {
   const ouvintes = {};
@@ -200,16 +200,14 @@ describe('ligarVoz', () => {
     expect(aoAcabar).toHaveBeenCalledWith(FIM.PAUSA);
   });
 
-  it('abaixa o volume e, onde o volume não muda, cala', () => {
-    ajustarVolume(som, 0.12);
-    expect(som).toMatchObject({ volume: 0.12, muted: false });
-
-    const doIphone = { muted: false };
-    Object.defineProperty(doIphone, 'volume', { get: () => 1, set: () => {} });
-    ajustarVolume(doIphone, 0.12);
-    expect(doIphone.muted).toBe(true);
-    ajustarVolume(doIphone, 1);
-    expect(doIphone.muted).toBe(false);
+  it('com som no microfone enquanto ele fala, o volume não muda', async () => {
+    const volumes = vi.fn();
+    Object.defineProperty(som, 'volume', { get: () => 1, set: volumes });
+    nivel = 0.1;
+    await ligar();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(volumes).not.toHaveBeenCalled();
+    expect(som.muted).toBe(false);
   });
 
   it('encerrou enquanto a sessão abria: fecha a que chegou e não toca nada', async () => {
@@ -244,11 +242,10 @@ describe('ligarVoz', () => {
     expect(aoAcabar).toHaveBeenCalledWith(FIM.CAIU);
   });
 
-  it('acabou com o volume abaixado: a próxima começa no volume normal, e o som de outra ligação fica', async () => {
+  it('acabou: solta o som desta ligação, e o de outra fica', async () => {
     const voz = await ligar();
-    ajustarVolume(som, 0.12);
     voz.encerrar();
-    expect(som).toMatchObject({ volume: 1, srcObject: null });
+    expect(som.srcObject).toBeNull();
 
     const antiga = await ligar();
     const daOutra = {};
