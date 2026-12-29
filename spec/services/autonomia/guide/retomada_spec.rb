@@ -323,7 +323,7 @@ RSpec.describe Autonomia::Guide::Retomada do
 
     it 'gravado e sem tempo para recomeçar: a pessoa lê que foi feito', :aggregate_failures do
       cair_antes_de_anotar
-      Redis::Alfred.zadd(described_class::ABERTOS, 7.minutes.ago.to_f, pedido)
+      Redis::Alfred.zadd(described_class::ABERTOS, 21.minutes.ago.to_f, pedido)
 
       rodar
 
@@ -390,7 +390,7 @@ RSpec.describe Autonomia::Guide::Retomada do
 
     it 'sem tempo para recomeçar: em vez de "Tentar de novo", a pessoa lê que não deu para saber', :aggregate_failures do
       cair_sem_registro
-      Redis::Alfred.zadd(described_class::ABERTOS, 7.minutes.ago.to_f, pedido)
+      Redis::Alfred.zadd(described_class::ABERTOS, 21.minutes.ago.to_f, pedido)
 
       rodar
 
@@ -595,7 +595,7 @@ RSpec.describe Autonomia::Guide::Retomada do
     end
 
     it 'sem tempo para recomeçar, a pessoa recebe o aviso com o que já foi feito', :aggregate_failures do
-      aberto_ha(7.minutes)
+      aberto_ha(21.minutes)
       cair_no_meio { criar_etiqueta('vip') }
       expect(Autonomia::Guide::Chat).to have_received(:new).once
 
@@ -608,7 +608,7 @@ RSpec.describe Autonomia::Guide::Retomada do
     end
 
     it 'o pedido que venceu sem resposta deixa de ser espera ao reabrir a conversa' do
-      aberto_ha(31.minutes)
+      aberto_ha(61.minutes)
       Redis::Alfred.delete(described_class.chave(pedido, :pergunta))
 
       vigiar

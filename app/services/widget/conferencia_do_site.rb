@@ -19,8 +19,8 @@ class Widget::ConferenciaDoSite
   POR_CANAL = 10
   POR_CONTA = 30
 
-  # Fora do Guia (`Guide::Acoes::FORA_DO_GUIA`): é encanamento da tela de conectar, e a resposta vem segundos depois.
-  FORA_DO_GUIA = ['POST inboxes/:inbox_id/conferencia_do_site', 'GET inboxes/:inbox_id/conferencia_do_site'].freeze
+  # Fora dos apps conectados (`Guide::SoNaTelaDosModulos`): é da tela de conectar, e a resposta vem segundos depois.
+  FORA_DOS_APPS = ['POST inboxes/:inbox_id/conferencia_do_site', 'GET inboxes/:inbox_id/conferencia_do_site'].freeze
 
   def initialize(web_widget)
     @web_widget = web_widget

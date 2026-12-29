@@ -57,6 +57,7 @@ class Autonomia::Guide::Desfazer
     ActiveRecord::Base.transaction do
       voltar_tudo(@execucao.mudancas.reorder(ordem: :desc).to_a)
       @execucao.update!(desfeita_em: Time.current, desfeita_por: @user, relatorio_desfazer: @relatorio)
+      ::Autonomia::Guide::PassoDoSim.desfeito(@execucao)
     end
   end
 
@@ -114,12 +115,21 @@ class Autonomia::Guide::Desfazer
     atual = linha(mudanca)
     return conflito(mudanca, 'missing') if atual.nil?
 
+    # A pessoa já pediu ao Guia para voltar (ou voltou na mão): está como era, não é conflito.
+    return voltou(mudanca) if como_era?(mudanca, atual)
+
     copias = COPIAS.fetch(mudanca.tabela, [])
     mexidos = (mudanca.depois.keys - CARIMBOS - copias).select { |coluna| mexido?(mudanca, coluna, atual) }
     return conflito(mudanca, 'changed_after', mexidos) if mexidos.any?
 
     recusa = restauracao_recusada(mudanca, atual) || gravar { escrever(mudanca, valores_de_antes(mudanca, atual).except(*copias)) }
     recusa ? conflito(mudanca, recusa) : voltou(mudanca)
+  end
+
+  def como_era?(mudanca, atual)
+    colunas = mudanca.antes.keys - CARIMBOS - COPIAS.fetch(mudanca.tabela, [])
+    antes = valores_de_antes(mudanca, atual)
+    colunas.any? && colunas.all? { |coluna| atual[coluna] == antes[coluna] }
   end
 
   def mexido?(mudanca, coluna, atual)
@@ -199,7 +209,7 @@ class Autonomia::Guide::Desfazer
 
   def conflito(mudanca, motivo, colunas = [], nome: nil)
     @relatorio['conflitos'] << { 'tipo' => mudanca.record_type, 'id' => mudanca.record_id,
-                                 'motivo' => motivo, 'campos' => colunas, 'nome' => nome,
+                                 'passo' => mudanca.passo, 'motivo' => motivo, 'campos' => colunas, 'nome' => nome,
                                  'texto' => texto_do_conflito(motivo, nome) }.compact
   end
 

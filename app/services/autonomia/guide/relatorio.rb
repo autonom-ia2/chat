@@ -24,7 +24,7 @@ class Autonomia::Guide::Relatorio
   def call(params)
     pedido = Pedido.new(account: @account, params: params)
     relatorio = pedido.tipo == 'ranking' ? Ranking.new(pedido).call : Serie.new(pedido).call
-    Saida.caber(desenhar(relatorio, pedido))
+    Saida.caber(desenhar(relatorio, pedido), parte: params['parte'])
   end
 
   private
@@ -46,6 +46,6 @@ class Autonomia::Guide::Relatorio
   def grafico_ausente(pedido)
     return 'O resumo é um número só e não tem gráfico. Para gráfico, peça serie ou ranking.' if pedido.tipo == 'resumo'
 
-    'Nenhum valor do período passa de zero, então não há gráfico. Diga isso em vez de listar os zeros.'
+    'Nenhum valor do período passa de zero, então não há gráfico.'
   end
 end

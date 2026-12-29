@@ -19,7 +19,16 @@ const props = defineProps({
     type: Number,
     required: true,
   },
+  // Os pedidos que o Guia já respondeu nesta conversa.
+  respondidos: {
+    type: Array,
+    default: () => [],
+  },
 });
+
+// #4082 — a leitura terminou e o Guia já responde por ela: leva o pedido em que a
+// resposta chega. `respondeu`: a resposta já está guardada, e o pedido venceu.
+const emit = defineEmits(['concluiu', 'respondeu']);
 
 const { t } = useI18n();
 const router = useRouter();
@@ -62,16 +71,24 @@ const diaMes = iso => {
   return dia && mes ? `${dia}/${mes}` : '';
 };
 
-const cabecalho = computed(() =>
-  t('AUTONOMIA_GUIDE.REVISAO.CABECALHO', {
-    titulo: revisao.value.titulo,
-    de: diaMes(revisao.value.de),
-    ate: diaMes(revisao.value.ate),
-  })
-);
+// Sem os dois dias (conversas que a IA separou de outro jeito), fica só o título.
+const cabecalho = computed(() => {
+  const { titulo, de, ate } = revisao.value;
+  if (!de || !ate) return titulo;
+  return t('AUTONOMIA_GUIDE.REVISAO.CABECALHO', {
+    titulo,
+    de: diaMes(de),
+    ate: diaMes(ate),
+  });
+});
 
 const categorias = computed(() => revisao.value?.categorias || []);
 const falhou = computed(() => status.value === 'falhou');
+// #4082 — a resposta do Guia já conta o que mais pesou: o cartão não repete, e fica
+// com a lista para abrir as conversas.
+const respondida = computed(() =>
+  props.respondidos.includes(revisao.value?.resposta)
+);
 // Número com separador de milhar ("1.200").
 const num = valor => Number(valor || 0).toLocaleString();
 // Depois de "Ler mais", o andamento diz também quantas foram escolhidas.
@@ -143,7 +160,7 @@ const desfecho = computed(() => {
 const NOMES_DA_CONCLUSAO = ['primeiro', 'segundo', 'terceiro'];
 const conclusao = computed(() => {
   const r = revisao.value;
-  if (status.value !== 'concluida') return null;
+  if (status.value !== 'concluida' || respondida.value) return null;
   const nomes = categorias.value
     .filter(c => !c.outros)
     .map(c => c.nome)
@@ -197,6 +214,8 @@ const buscar = async () => {
     falhaAoCarregar.value = '';
     errosSeguidos = 0;
     desatualizada.value = false;
+    if (data.conclusao) emit('concluiu', data.conclusao);
+    else if (data.resposta) emit('respondeu', data.resposta);
   } catch (error) {
     // Sem a revisão, ou sem volta (4xx): diz o que houve. Sem isto o cartão
     // seguiria girando "Lendo" para sempre.
@@ -263,7 +282,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div
-    class="rounded-lg border border-n-weak bg-n-alpha-1 p-3 flex flex-col gap-3"
+    class="rounded-xl border border-n-weak bg-n-solid-1 p-4 flex flex-col gap-3"
     data-revisao
   >
     <p
@@ -430,7 +449,11 @@ onBeforeUnmount(() => {
         }}
       </p>
       <!-- Os motivos já lidos ficam também enquanto lê mais 300. -->
-      <GuideRevisaoMotivos v-if="categorias.length" :revisao="revisao" />
+      <GuideRevisaoMotivos
+        v-if="categorias.length"
+        :revisao="revisao"
+        :sem-titulo="respondida"
+      />
       <!-- Só no limite de 300, depois dos motivos: quem pediu para parar não
       vê convite a continuar (mockup c2). -->
       <template v-if="ofereceLerMais">

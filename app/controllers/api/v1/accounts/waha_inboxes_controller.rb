@@ -78,8 +78,7 @@ class Api::V1::Accounts::WahaInboxesController < Api::V1::Accounts::BaseControll
   def reconnect
     return head :ok if desistiu_do_outro_numero?
 
-    sem_ver = ActiveModel::Type::Boolean.new.cast(params[:only_if_out]) || false
-    com_a_escolha_do_numero { Waha::Conexoes::PorQuemGerencia.new(@inbox).reconectar!(Current.user, sem_ver: sem_ver, refazer: true) }
+    com_a_escolha_do_numero { Waha::Conexoes::PorQuemGerencia.new(@inbox).reconectar!(Current.user, refazer: true, **como_religar) }
     render json: { status: 'connecting' }
   rescue Waha::Conexoes::SessaoDaCaixa::NaoConfere => e
     render_mismatch(e)

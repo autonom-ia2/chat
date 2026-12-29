@@ -58,6 +58,25 @@ describe('andamentoDoGuia', () => {
     expect(texto()).toBe('Você tem 12');
   });
 
+  it('a fala do Guia fica enquanto os passos mudam, até a próxima fala', () => {
+    const fala = () => andamentoDoPedido('p1').fala;
+    chegou({ fala: 'Vou olhar as vendas.' });
+    chegou({ etapa: 'ler_da_conta', sobre: 'crm/cards' });
+    chegou({ rodada: 2, etapa: 'juntando' });
+    expect(fala()).toBe('Vou olhar as vendas.');
+
+    chegou({ rodada: 2, fala: 'Achei 14.' });
+    andamentoDaBusca('p1', {
+      andamento: { rodada: 2, etapa: 'juntando', fala: 'Vou olhar as vendas.' },
+    });
+    expect(fala()).toBe('Achei 14.');
+  });
+
+  it('sem o cabo, a fala vem pela busca', () => {
+    andamentoDaBusca('p1', { andamento: { rodada: 1, fala: 'Vou olhar.' } });
+    expect(andamentoDoPedido('p1').fala).toBe('Vou olhar.');
+  });
+
   it('quando o Guia recomeça, o que a pessoa lia fica até o novo alcançar', () => {
     chegou({ de: 0, texto: 'Primeira' });
     chegou({ rodada: 2 });
@@ -80,6 +99,22 @@ describe('andamentoDoGuia', () => {
     });
 
     expect(andamentoDoPedido('p1').sobre).toBe('conversations');
+  });
+
+  it('o que já ficou pronto só cresce, pelo cabo ou pela busca', () => {
+    const total = () => andamentoDoPedido('p1').feitos?.total;
+    const feitos = quantos => ({ total: quantos, ultimos: ['Criei.'] });
+    andamentoDaBusca('p1', {
+      andamento: { rodada: 1, etapa: 'executar_acao', feitos: feitos(2) },
+    });
+    expect(total()).toBe(2);
+
+    chegou({ rodada: 2, feitos: feitos(3) });
+    andamentoDaBusca('p1', {
+      andamento: { rodada: 2, etapa: 'executar_acao', feitos: feitos(2) },
+    });
+    chegou({ rodada: 3, etapa: 'juntando' });
+    expect(total()).toBe(3);
   });
 
   it('a etapa diz a ferramenta e o que ela lê', () => {

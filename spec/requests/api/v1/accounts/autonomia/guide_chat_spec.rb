@@ -356,7 +356,7 @@ RSpec.describe 'Guia da Plataforma — pergunta em segundo plano', type: :reques
       end
 
       def vencer
-        Autonomia::Guide::Turno.find_by(pedido_id: id_da_tela).update!(created_at: 31.minutes.ago)
+        Autonomia::Guide::Turno.find_by(pedido_id: id_da_tela).update!(created_at: (Autonomia::Guide::Pedido::VALIDADE + 1.minute).ago)
         Redis::Alfred.delete("#{Autonomia::Guide::Pedido::PREFIXO}#{id_da_tela}")
       end
 
@@ -442,7 +442,7 @@ RSpec.describe 'Guia da Plataforma — pergunta em segundo plano', type: :reques
     # Ninguém gravou a falha, e o pedido venceu: não dá para saber até onde o Guia foi.
     it 'o trabalho que sumiu no meio não é refeito', :aggregate_failures do
       mandar
-      Autonomia::Guide::Turno.find_by(pedido_id: id_da_tela).update!(created_at: 31.minutes.ago)
+      Autonomia::Guide::Turno.find_by(pedido_id: id_da_tela).update!(created_at: (Autonomia::Guide::Pedido::VALIDADE + 1.minute).ago)
       Redis::Alfred.delete("#{Autonomia::Guide::Pedido::PREFIXO}#{id_da_tela}")
 
       expect { mandar }.not_to have_enqueued_job(Autonomia::Guide::ChatJob)

@@ -24,7 +24,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="flex flex-col gap-3 w-full">
+  <div class="flex flex-col gap-4 w-full">
     <p v-if="carregando" class="flex items-center gap-2 mb-0 text-n-slate-11">
       <span class="i-lucide-loader-circle animate-spin size-4 shrink-0" />
       {{ $t('AUTONOMIA_GUIDE.DONE.LOADING') }}

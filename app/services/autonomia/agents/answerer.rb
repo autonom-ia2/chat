@@ -83,7 +83,7 @@ module Autonomia
                      trust_instruction: false, audience: :customer, retrieval_query: nil, delivery: nil,
                      operador: nil, max_rodadas: 1, max_segundos: nil, feature: 'agente_resposta',
                      fixos: [], contexto_do_turno: nil, memoria: nil, prova: false, formato: FormatoDoComentario::CONVERSA,
-                     care_id: nil, uma_escrita_por_turno: false, vetores: nil, so_consulta: false)
+                     care_id: nil, uma_escrita_por_turno: false, esforco: Config::ANSWERER_REASONING_EFFORT, so_consulta: false, no_limite: nil)
         @agent = agent
         # #2918: nas rodadas das prontas e do contratado cujo modelo diz rodadas (`Contratados.rodadas`, #3273), a
         # ferramenta que escreve roda uma vez por turno (`RodadasDoTurno`).
@@ -100,9 +100,9 @@ module Autonomia
         # conversa (padrão), nada muda; no comentário, a regra do formato vai junto da regra do turno e nenhuma
         # ferramenta vai ao modelo.
         # #2487: e o cuidado do comentário (`care_id`), para a busca ler também o material só daquele post ou anúncio.
-        # #4082: e os vetores que quem chama já pagou neste turno (o Guia). nil: a busca paga o dela, como sempre.
         # #4165: e se é uma sugestão para a equipe, em que o agente só consulta (`Tools::SoConsulta`).
-        guardar_o_turno(formato, contexto_do_turno, care_id, vetores, so_consulta)
+        # #4082: e o esforço do raciocínio, que no Guia é outro (`Guide::Chat::ESFORCO`).
+        guardar_o_turno(formato, contexto_do_turno, care_id, so_consulta, esforco)
         @query = query.to_s
         # Quando a query composta embute contexto ANTES da pergunta real (ex.: copiloto chat com
         # transcrição), o truncamento do Retriever (que preserva o começo) cortaria a pergunta fora
@@ -140,8 +140,8 @@ module Autonomia
         # novo (outra página, outros campos, outro recurso). O default fica em 1
         # de propósito: subir isso para o Agente de Cotação, cujas ferramentas
         # são caras e assíncronas, é decisão que exige medição própria.
-        @max_rodadas = max_rodadas
-        @max_segundos = max_segundos
+        # `no_limite`: o que o modelo lê se as rodadas ou o tempo acabarem antes do trabalho (#4082).
+        @laco = { max_rodadas: max_rodadas, max_segundos: max_segundos, no_limite: no_limite }.compact
         # A etiqueta do custo na Gestão IA (#861). O Guia passa 'guia': com a do atendimento, o gasto
         # dele sumia dentro de "Assistente de respostas".
         @feature = feature
@@ -198,9 +198,9 @@ module Autonomia
       private
 
       # O formato da resposta, a regra do turno e o cuidado do comentário, conferidos juntos (FormatoDoComentario).
-      def guardar_o_turno(formato, contexto_do_turno, care_id, vetores, so_consulta)
-        @vetores = vetores
+      def guardar_o_turno(formato, contexto_do_turno, care_id, so_consulta, esforco)
         @so_consulta = so_consulta
+        @esforco = esforco
         @formato = FormatoDoComentario.conferido(formato)
         @contexto_do_turno = FormatoDoComentario.contexto_do_turno(contexto_do_turno, @formato)
         @care_id = FormatoDoComentario.cuidado_conferido(care_id, @formato)
@@ -337,7 +337,7 @@ module Autonomia
         return [] if @agent.knowledge_disabled? && @care_id.nil?
 
         # #2487: o turno normal chama a busca como sempre; só a resposta a um comentário passa o cuidado.
-        retriever = Retriever.new(**{ agent: @agent, care_id: @care_id, vetores: @vetores }.compact)
+        retriever = Retriever.new(**{ agent: @agent, care_id: @care_id }.compact)
         # #2850: sem o vetor da pergunta, aceita os trechos só pela palavra, sem distância. Quem decide se servem é o modelo:
         # a resposta que ele diz vir da base mantém a confiança declarada (decisão do Rodrigo, 09/11).
         com_fixos(retriever.retrieve(@retrieval_query, top_k: Config::ANSWER_TOP_K, por_palavra_sem_vetor: true))
@@ -386,10 +386,10 @@ module Autonomia
           instructions: @prompt.instructions,
           input: entrada_do_modelo,
           schema: campos_do_turno.reduce(schema_da_resposta) { |base, campo| campo.schema(base) },
-          reasoning_effort: Config::ANSWERER_REASONING_EFFORT,
+          reasoning_effort: @esforco,
           tools: answer_tools,
-          max_rodadas: @max_rodadas,
-          **{ max_segundos: @max_segundos, timeout: (PROVA_TIMEOUT_S if @prova), leitura: leitura_no_turno,
+          **@laco,
+          **{ timeout: (PROVA_TIMEOUT_S if @prova), leitura: leitura_no_turno,
               ouvinte: ouvinte_do_operador, primeira_ferramenta: @delivery&.volta&.ferramenta(answer_tools) }.compact
         ) { |calls| execute_tool_calls(calls).tap { |saidas| guardar_para_a_volta(saidas) } }
         insistir_na_volta(resposta_do_modelo(raw[:text]).tap { |parsed| campos_do_turno.each { |campo| campo.ler(parsed) } }) # #4148
@@ -487,6 +487,8 @@ module Autonomia
         tools.concat(Array(Crm::Ai::WebSearch.tools(sites: Contratados.sites_da_busca(@agent)))) if web_search_permitida?
         tools.concat(enabled_agent_tools.map(&:openai_schema))
         tools.concat(enabled_specialists.map(&:openai_schema))
+        # #4082: cada ferramenta do Guia (`operador`) leva o que ele diz a quem está esperando.
+        tools.map! { |tool| ::Autonomia::Guide::FalaNaFerramenta.em(tool) } if @operador
         tools.presence
       end
 
@@ -576,7 +578,7 @@ module Autonomia
           @operador.try(:comecar_chamada, call)
           output = executar_chamada(call, repetidas, tools_by_slug, specialists_by_function)
           registrar_chamada(call, output, inicio)
-          saida = output.to_s.truncate(Tools::Bound::MAX_OUTPUT_CHARS)
+          saida = output.to_s.truncate(tools_by_slug[call['name'].to_s]&.max_saida || Tools::Bound::MAX_OUTPUT_CHARS)
           # #1479: só a saída de ferramenta (HTTP, sistema) pode trazer endereço para o botão; a de especialista ou
           # ajudante não (pode repetir o que o cliente disse).
           (@saidas_do_turno ||= []) << saida if @interacao && ferramenta_do_sistema?(call, tools_by_slug, specialists_by_function)
@@ -814,7 +816,8 @@ module Autonomia
       # da resposta inteira grudava os parágrafos e desmontava as listas de toda resposta sem fonte.
       def sanitize_grounding_phrase(reply, used, grounded_by_instruction)
         text = reply.to_s
-        return reply if text.blank? || used.any? || grounded_by_instruction
+        # #4082: no Guia, a frase fica como ele escreveu e como já apareceu na tela.
+        return reply if text.blank? || used.any? || grounded_by_instruction || @operador
 
         GROUNDING_PHRASE_PATTERNS.reduce(text) do |acc, re|
           acc.gsub(re) { |frase| frase[frase.rstrip.length..].then { |fim| fim.include?("\n") ? fim : '' } }

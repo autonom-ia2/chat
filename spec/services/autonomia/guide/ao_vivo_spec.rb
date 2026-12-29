@@ -60,13 +60,53 @@ RSpec.describe Autonomia::Guide::AoVivo do
                          { 'rodada' => 2, 'etapa' => 'juntando' }, { 'rodada' => 3 }])
   end
 
-  # Texto que aparece e some assusta: o que o modelo diz antes de usar uma ferramenta não é a resposta.
-  it 'o comentário do modelo não vai para a tela' do
+  # #4082 — a pessoa espera segundos até a resposta: o que ele diz antes de consultar aparece na hora, no lugar do passo.
+  it 'o que o modelo diz antes de usar uma ferramenta sai inteiro, como fala, e segue com o passo', :aggregate_failures do
     ao_vivo.nova_rodada
     ao_vivo.nova_mensagem(comentario: true)
-    escrever('{"reply":"vou olhar"')
+    escrever('{"reply":"Vou olhar ', 'as vendas."', ',"confidence":1}')
+    ao_vivo.etapa('ler_da_conta', sobre: 'crm/cards')
 
-    expect(dados).to eq([{ 'rodada' => 1 }])
+    expect(dados.drop(1)).to eq([{ 'rodada' => 1, 'fala' => 'Vou olhar as vendas.' },
+                                 { 'rodada' => 1, 'etapa' => 'ler_da_conta', 'sobre' => 'crm/cards', 'fala' => 'Vou olhar as vendas.' }])
+    expect(na_busca['andamento']).to include('fala' => 'Vou olhar as vendas.', 'etapa' => 'ler_da_conta')
+    expect(registro.diagnostico['tempos']).to include('primeira_fala_ms')
+    expect(registro.diagnostico['tempos']).not_to have_key('primeira_palavra_ms')
+  end
+
+  it 'a frase aparece enquanto o modelo ainda escreve o resto do pedido', :aggregate_failures do
+    ao_vivo.nova_rodada
+    ao_vivo.ferramenta('executar_acao')
+    ao_vivo.argumentos('{"fala":"Vou criar ')
+    expect(dados.pluck('fala').compact).to be_empty
+    ao_vivo.argumentos('a etiqueta \\"VIP\\".","corpo_json":"{')
+    ao_vivo.ferramenta('executar_acao')
+    ao_vivo.argumentos('{"fala":"","corpo_json":""}')
+
+    expect(dados.pluck('fala').compact.uniq).to eq(['Vou criar a etiqueta "VIP".'])
+  end
+
+  it 'a frase que vem com a ferramenta sai na hora, uma por ida ao modelo', :aggregate_failures do
+    ao_vivo.nova_rodada
+    ao_vivo.dizer('Vou olhar as vendas.')
+    ao_vivo.dizer('Vou olhar as conversas.')
+    ao_vivo.dizer(nil)
+    ao_vivo.nova_rodada
+    ao_vivo.dizer('Agora, os motivos.')
+
+    expect(dados.pluck('fala').compact).to eq(['Vou olhar as vendas.', 'Agora, os motivos.'])
+    expect(na_busca['andamento']).to include('fala' => 'Agora, os motivos.')
+    expect(registro.diagnostico['tempos']).to include('primeira_fala_ms')
+  end
+
+  it 'depois da fala, a resposta começa do zero' do
+    ao_vivo.nova_rodada
+    ao_vivo.nova_mensagem(comentario: true)
+    escrever('{"reply":"Vou olhar."}')
+    ao_vivo.nova_mensagem
+    escrever('{"reply":"São 12."')
+
+    expect(dados.last).to eq('rodada' => 1, 'de' => 0, 'texto' => 'São 12.')
   end
 
   it 'quem está sem o cabo acha a etapa e o texto na busca, só enquanto o Guia trabalha', :aggregate_failures do
@@ -79,6 +119,21 @@ RSpec.describe Autonomia::Guide::AoVivo do
 
     Autonomia::Guide::Pedido.concluir(pedido, { text: 'Você tem 48.' })
     expect(na_busca).not_to have_key('andamento')
+  end
+
+  # #4082 — num trabalho longo, quem fecha o painel e volta vê o que ele está fazendo e o que já ficou pronto.
+  it 'mostra os últimos feitos e quantos são, e a busca os traz junto do passo de agora', :aggregate_failures do
+    ao_vivo.nova_rodada
+    ao_vivo.etapa('executar_acao')
+    ao_vivo.feitos(%w[um dois três quatro])
+    feitos = { 'total' => 4, 'ultimos' => %w[quatro três dois] }
+
+    expect(dados.last).to eq('rodada' => 1, 'feitos' => feitos)
+    expect(na_busca['andamento']).to eq('rodada' => 1, 'etapa' => 'executar_acao', 'feitos' => feitos)
+
+    ao_vivo.nova_rodada
+    ao_vivo.etapa('ler_da_conta', sobre: 'inboxes')
+    expect(na_busca['andamento']).to include('sobre' => 'inboxes', 'feitos' => feitos)
   end
 
   it 'o fim do pedido avisa a tela para buscar, na falha também', :aggregate_failures do

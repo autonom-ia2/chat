@@ -22,23 +22,22 @@ class Autonomia::Agents::Tools::Native::GuiaTela < Autonomia::Agents::Tools::Nat
     end
 
     def description
-      'Põe, abaixo da sua resposta, o botão que leva a pessoa até a tela certa. O mesmo botão sai do campo `telas` da ' \
-        'resposta final, sem esta chamada: prefira o campo, e a pessoa recebe a resposta antes. Chame só se precisar ' \
-        'saber, antes de responder, se a tela abre para ela. Não navega sozinha: a pessoa clica.'
+      'Confere se uma tela abre para a pessoa e põe o botão dela abaixo da resposta. O campo `telas` da resposta final faz o ' \
+        'mesmo sem gastar uma ida. Senha e chave de acesso a pessoa digita na tela, e assim não ficam guardadas na conversa.'
     end
 
     def params
       [
         { 'name' => 'tela', 'type' => 'string',
-          'description' => 'O nome da rota, exatamente como está no campo "rota" ou "nav_target" dos ' \
-                           'fluxos que você recebeu (ex.: "settings_inbox_show").' },
+          'description' => 'O nome da rota, como está no campo "rota" ou "nav_target" das explicações ' \
+                           '(ex.: "settings_inbox_show").' },
         { 'name' => 'parametros_json', 'type' => 'string', 'required' => false,
           'description' => 'Preenche os ":" do endereço da rota, como objeto JSON, com os nomes do ' \
                            'endereço: para ".../inboxes/:inboxId/:tab?", {"inboxId":"12","tab":"business-hours"}. ' \
-                           'O id da conta não precisa. Deixe vazio quando o endereço não tiver ":".' },
+                           'O id da conta não precisa.' },
         { 'name' => 'destaque', 'type' => 'string', 'required' => false,
           'description' => 'O campo "highlight" do fluxo, quando houver: o elemento da tela que fica ' \
-                           'em destaque depois do clique.' },
+                           'em destaque.' },
         { 'name' => 'rotulo', 'type' => 'string', 'required' => false,
           'description' => 'O nome curto da tela, como a pessoa vê no menu — com acento (ex.: "Caixas ' \
                            'de entrada", "Contatos", "Campanhas de WhatsApp Oficial"). Até 40 ' \
@@ -60,7 +59,7 @@ class Autonomia::Agents::Tools::Native::GuiaTela < Autonomia::Agents::Tools::Nat
 
     return ja_mostrada unless @operador.mostrar(destino.merge(rotulo: rotulo))
 
-    "Pronto: o botão para a tela já aparece logo abaixo da sua resposta. Não escreva o endereço nem um link.#{registros}"
+    "Pronto: o botão para a tela já aparece logo abaixo da sua resposta. Não escreva o endereço dela no texto.#{registros}"
   rescue ::Autonomia::Guide::Telas::Recusada => e
     e.message
   end

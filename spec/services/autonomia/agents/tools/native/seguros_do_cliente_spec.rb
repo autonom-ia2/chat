@@ -134,6 +134,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
 
     # #4204: o texto do ramo com que o agente nasceu também mandava passar para a equipe.
     it 'com a consulta no turno, as travas do texto do ramo não vão ao modelo; sem a opção, o pedido é o de sempre' do
+      freeze_time # o pedido leva a hora: a virada do minuto não é diferença
       opcao = Autonomia::Agents::OpcaoDoSeguro
       textos = Autonomia::Segmentos::Bloco::TEXTOS.select { |segmento, _| segmento.start_with?('seguros/') }.values
       expect(opcao::TRAVAS_DO_RAMO - textos.flat_map { |texto| texto.lines.map(&:strip) }).to be_empty

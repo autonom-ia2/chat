@@ -5,7 +5,7 @@
 # cancelada antes (decisão 10); se o calendário falhar, nada é apagado. Só administrador (também no EE: quem tem
 # contact_delete exclui o contato pelo DELETE de sempre, que mantém os cards sem dado pessoal) e com EXCLUIR digitado.
 #
-# Rota própria, e não um parâmetro no DELETE do contato: assim o Guia não a alcança (Autonomia::Guide::Acoes::SO_NA_TELA).
+# Rota própria, e não um parâmetro no DELETE do contato: assim um app conectado não a alcança (Guide::SoNaTelaDosModulos).
 #
 # GET preview: os cards do contato, para a janela perguntar "Apagar também os N cards deste contato?". Só o que a
 # janela mostra (funil, etapa, valor, desfecho e a reunião futura), sem título nem dado do cliente.

@@ -32,7 +32,7 @@ RSpec.describe Autonomia::Guide::PaginasSeguintes do
 
     expect(itens(texto).pluck('id')).to eq((1..34).to_a)
     expect(texto).to include('34 no total')
-    expect(texto).not_to include('Para ver o resto')
+    expect(texto).not_to include('O resto começa')
     expect(lidas).to eq([1, 2, 3, 4])
   end
 
@@ -46,7 +46,7 @@ RSpec.describe Autonomia::Guide::PaginasSeguintes do
   it 'sem o total, não diz quantos faltam', :aggregate_failures do
     plataforma_com(300, informa: false)
 
-    expect(ler).to include('NÃO está completa: não conte')
+    expect(ler).to include('NÃO está completa. O resto começa na página')
   end
 
   it 'o id lido numa página seguinte conta como lido' do
@@ -67,11 +67,21 @@ RSpec.describe Autonomia::Guide::PaginasSeguintes do
   end
 
   it 'para no limite e diz qual é a próxima página', :aggregate_failures do
+    stub_const("#{described_class}::MAX_PAGINAS", 6)
     plataforma_com(300)
     texto = ler
 
     expect(itens(texto).size).to eq(60)
-    expect(texto).to include('300 no total', 'páginas 1 a 6', 'NÃO está completa (faltam 240)', 'leia a página 7')
+    expect(texto).to include('300 no total', 'páginas 1 a 6', 'NÃO está completa (faltam 240)', 'começa na página 7')
+  end
+
+  it 'da página 7 em diante segue juntando, até a última', :aggregate_failures do
+    plataforma_com(100)
+    texto = ler({ 'page' => '7' })
+
+    expect(itens(texto).pluck('id')).to eq((61..100).to_a)
+    expect(lidas).to eq([7, 8, 9, 10])
+    expect(texto).not_to include('O resto começa')
   end
 
   it 'só junta página que cabe inteira', :aggregate_failures do
@@ -80,7 +90,7 @@ RSpec.describe Autonomia::Guide::PaginasSeguintes do
 
     expect(itens(texto).size % 10).to eq(0)
     expect(texto.length).to be <= 6_000
-    expect(texto).to include('Para ver o resto')
+    expect(texto).to include('O resto começa')
   end
 
   it 'a página que falha não perde o que já veio' do
@@ -92,19 +102,18 @@ RSpec.describe Autonomia::Guide::PaginasSeguintes do
     expect(itens(ler).size).to eq(10)
   end
 
-  it 'lê uma página só quando a pessoa pediu a página, ou não disse os campos nem o item', :aggregate_failures do
+  it 'lê uma página só quando ninguém disse os campos, ou o item veio com a página', :aggregate_failures do
     plataforma_com(34)
-    ler({ 'page' => '2' })
     ler(campos: nil)
     ler({ 'page' => '1' }, trecho: { item: '23' })
 
-    expect(lidas).to eq([2, 1, 1])
+    expect(lidas).to eq([1, 1])
   end
 
   it 'acha o item na página em que ele está, para ler a parte seguinte do texto', :aggregate_failures do
-    plataforma_com(34, extra: { about: "#{'a' * 4_400}fim do texto" })
+    plataforma_com(34, extra: { about: "#{'a' * 6_000}fim do texto" })
 
-    expect(ler(campos: %w[about], trecho: { item: '23', parte: '2' })).to include('fim do texto [parte 2 de 2]')
+    expect(ler(campos: %w[about], trecho: { item: '23', parte: '2' })).to include('fim do texto', 'parte 2 de 2')
     expect(lidas).to eq([1, 2, 3])
   end
 
@@ -117,6 +126,7 @@ RSpec.describe Autonomia::Guide::PaginasSeguintes do
   end
 
   it 'parou no limite sem achar o item: diz o que já leu e qual é a próxima página', :aggregate_failures do
+    stub_const("#{described_class}::MAX_PAGINAS", 6)
     plataforma_com(300)
     texto = ler(trecho: { item: '299' })
 

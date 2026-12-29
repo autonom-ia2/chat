@@ -24,7 +24,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::GuiaRevisarConversas do
     expect(Autonomia::Agents::Tools::Registry::DO_GUIA).to include(described_class)
     expect(Autonomia::Agents::Tools::Registry::DE_ATENDIMENTO).not_to include(described_class)
     expect(described_class.escreve?).to be(false)
-    expect(described_class.description.length).to be <= 400
+    expect(described_class.description.length).to be <= 520
   end
 
   it 'começa: cria a revisão, solta o job e põe o cartão no turno', :aggregate_failures do
@@ -33,7 +33,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::GuiaRevisarConversas do
     expect { chamar(semana.merge('titulo' => 'Revisão da semana')) }.to have_enqueued_job(Autonomia::Guide::RevisaoJob)
 
     revisao = Autonomia::Guide::Revisao.last
-    expect(revisao).to have_attributes(status: 'na_fila', titulo: 'Revisão da semana', limite: 300, user: admin)
+    expect(revisao).to have_attributes(status: 'na_fila', titulo: 'Revisão da semana', limite: 5_000, user: admin)
     expect(revisao.ids).to eq(escolhidas.map(&:id).reverse)
     expect(contexto.revisao).to eq({ 'id' => revisao.id, 'status' => 'na_fila' })
   end
@@ -129,12 +129,13 @@ RSpec.describe Autonomia::Agents::Tools::Native::GuiaRevisarConversas do
     expect(chamar({ 'de' => 'semana passada', 'ate' => '2026-11-23' })).to include('AAAA-MM-DD')
   end
 
-  it 'avisa a revisão em andamento na pergunta, e só enquanto ela anda', :aggregate_failures do
+  it 'avisa na pergunta a revisão em andamento e, por um dia, a que terminou', :aggregate_failures do
     conversa
     chamar(semana)
     expect(Autonomia::Guide::Revisoes::Aviso.bloco(account, admin)).to include('REVISÃO DE CONVERSAS EM ANDAMENTO', 'acao parar')
 
     chamar({ 'acao' => 'parar' })
-    expect(Autonomia::Guide::Revisoes::Aviso.bloco(account, admin)).to eq('')
+    expect(Autonomia::Guide::Revisoes::Aviso.bloco(account, admin)).to include('REVISÃO DE CONVERSAS PRONTA', 'acao ler')
+    travel_to(2.days.from_now) { expect(Autonomia::Guide::Revisoes::Aviso.bloco(account, admin)).to eq('') }
   end
 end

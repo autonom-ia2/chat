@@ -44,6 +44,21 @@ RSpec.describe Autonomia::Guide::Revisoes::Lote do
     expect(revisao.reload).to have_attributes(status: 'parada', lidas: 0, posicao: 0)
   end
 
+  it 'entre as partes de uma conversa comprida, diz se a revisão ainda anda', :aggregate_failures do
+    respostas = []
+    allow(revisor).to receive(:revisar) do |_conversa, &continua|
+      respostas << continua.call
+      Autonomia::Guide::Revisao.find(revisao.id).parar!
+      respostas << continua.call
+      raise Autonomia::Guide::Revisoes::Revisor::Interrompida
+    end
+
+    expect(described_class.new(revisao).rodar).to eq(described_class::FIM)
+    expect(respostas).to eq([true, false])
+    expect(revisao.reload).to have_attributes(status: 'parada', lidas: 0, falhas: 0, posicao: 0)
+    expect(revisao.custo.to_f).to eq(0.002)
+  end
+
   it 'guarda o gasto da conversa paga que terminou depois de a pessoa parar' do
     allow(revisor).to receive(:revisar) do
       Autonomia::Guide::Revisao.find(revisao.id).parar!

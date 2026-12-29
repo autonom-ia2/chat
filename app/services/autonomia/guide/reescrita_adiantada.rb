@@ -1,6 +1,6 @@
 # A pergunta da busca reescrita (`RetrievalQuery`) enquanto o resto do preparo anda (#4082, V2).
 #
-# É uma ida a um modelo pequeno, de até 3 s, que antes ficava em fila com o diagnóstico, a tela e os anexos. Agora começa
+# É uma ida a um modelo pequeno, de até 3 s, que antes ficava em fila com a tela e os anexos. Agora começa
 # junto com eles, e a resposta espera por ela só até ESPERA, contado do começo. Não chegou: a busca segue com a mensagem como
 # a pessoa escreveu, o mesmo caminho de quando a reescrita falha.
 #

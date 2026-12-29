@@ -13,7 +13,8 @@
 # existe e evita uma migration. Eles trazem só o que a resposta do turno já diz
 # (nomes e números do relatório), e é daqui que voltam ao reabrir a conversa.
 class Autonomia::Guide::Turno < ApplicationRecord
-  include Autonomia::Guide::LugarDaAcao
+  include ::Autonomia::Guide::CartaoRespondido
+  include ::Autonomia::Guide::CartoesDoTurno
 
   self.table_name = 'autonomia_guide_turns'
 
@@ -71,7 +72,7 @@ class Autonomia::Guide::Turno < ApplicationRecord
     # O desfecho do pedido, com o diagnóstico. Best-effort: a resposta sai pelo
     # `Pedido`, e uma falha aqui não pode segurá-la. Roda antes do `Pedido`
     # terminar: a pergunta seguinte (`ChatJob#encerrar`) já lê esta resposta no histórico.
-    # -> o `acao` que ficou, que pode ter recebido as que esperavam em outra fila (`TrocaNaFila`); nil se nada foi gravado.
+    # -> o `acao` que ficou, com os cartões de que tomou o lugar (`no_lugar_de`); nil se nada foi gravado.
     #
     # Falhou no meio (banco ocupado, trava vencida)? Nada ficou pela metade, e a segunda vez costuma dar certo: a pessoa nem
     # percebe.
@@ -106,8 +107,8 @@ class Autonomia::Guide::Turno < ApplicationRecord
 
       pelo_dado = ::Autonomia::Guide::RegistroDoPasso.fechar!(turno.execucao) ? pelo_feito(turno.execucao) : {}
       feito = turno.execucao ? { passos: turno.execucao.resumo['passos'] } : {}
-      acesso = turno.diagnostico.to_h.slice(::Autonomia::Guide::AcessoDoTurno::CHAVE)
-      turno.update!(status: FALHOU, diagnostico: acesso.merge(diagnostico), **feito, **pelo_dado,
+      guardado = turno.diagnostico.to_h.slice(::Autonomia::Guide::AcessoDoTurno::CHAVE, ::Autonomia::Guide::NaConversa::CHAVE)
+      turno.update!(status: FALHOU, diagnostico: guardado.merge(diagnostico), **feito, **pelo_dado,
                     **::Autonomia::Guide::SemConfirmar.new(turno).no_turno)
     rescue StandardError => e
       Rails.logger.warn("[autonomia][guide][turno] falhar pedido=#{pedido_id} #{e.class}")
@@ -126,16 +127,23 @@ class Autonomia::Guide::Turno < ApplicationRecord
     def gravar_o_desfecho(turno, dados, diagnostico)
       return if turno.nil?
 
-      na_vez_da_pessoa(turno.user_id) do
+      transaction do
         # Travado: a pergunta repetida pode estar levando o turno para outra conversa, e a fila vai com ele.
         turno.lock!
-        dados.merge!(::Autonomia::Guide::TrocaNaFila.no_desfecho(turno, dados))
+        dados[:acao] = no_lugar_dos_de_antes(turno, dados[:acao]) if dados[:acao].present?
         campos = desfecho(dados).reject { |campo, valor| campo == :execution_id && valor.nil? }
-        turno.update!(campos.merge(diagnostico: com_graficos(diagnostico, dados[:graficos])))
+        turno.update!(campos.merge(diagnostico: ::Autonomia::Guide::NaConversa.no_diagnostico(com_graficos(diagnostico, dados[:graficos]), dados)))
         ::Autonomia::Guide::FilaDeAcoes.guardar(turno, dados[:acao])
-        turno.conversa.turnos.da_mesma_pergunta(turno).select(&:acao).each(&:lembrar_a_que_saiu)
         dados[:acao]
       end
+    end
+
+    # O cartão que ainda perguntava a mesma coisa sai: vale o de baixo.
+    def no_lugar_dos_de_antes(turno, acao)
+      saiu = [acao, *acao.dig(:fila, :proximas)].flat_map do |nova|
+        ::Autonomia::Guide::CartoesAbertos.new(turno, acao: nova[:nome], dados: nova[:dados]).fechar_pedidos
+      end
+      saiu.empty? ? acao : acao.merge(no_lugar_de: saiu)
     end
 
     # O banco mostrou que foi feito: a pessoa lê isso no lugar da falha.
@@ -187,7 +195,8 @@ class Autonomia::Guide::Turno < ApplicationRecord
     ::Autonomia::Guide::Chat::Result.new(
       text: resposta, navigation: navegacoes.first, navigations: navegacoes, artigo: artigos.first, artigos: artigos,
       acao: acao_com_a_fila, execucao: feita, tarefa: tarefa_para_tela, graficos: graficos,
-      revisao: revisao_para_tela, available: status != FALHOU, retido: (true if status == RETIDO), escalate: false,
+      revisao: revisao_para_tela, na_conversa: na_conversa_para_tela,
+      available: status != FALHOU, retido: (true if status == RETIDO), escalate: false,
       do_servidor: diagnostico.to_h.values_at('erro', 'falha').any?(&:present?)
     )
   end
@@ -199,12 +208,12 @@ class Autonomia::Guide::Turno < ApplicationRecord
     acao_para_tela(::Autonomia::Guide::FilaDeAcoes.new(conversa.turnos.da_mesma_pergunta(self).order(:created_at, :id).to_a).proximas(self))
   end
 
-  # A ida e a volta deste turno, no formato do histórico do Guia. O aviso (#935) não tem pergunta, e o
-  # Guia lê o número dele para achar o sinal em `autonomia/avisos`.
+  # A ida e a volta deste turno, no formato do histórico do Guia. A resposta do fim de uma leitura em lote
+  # (`Revisoes::Conclusao`) e o aviso (#935) não têm pergunta, e o Guia lê o número dele para achar o sinal em `autonomia/avisos`.
   def mensagens
     return [{ role: 'assistant', content: "#{resposta}\n(aviso #{aviso_id})" }] if aviso_id
 
-    [{ role: 'user', content: pergunta }, ({ role: 'assistant', content: resposta } if resposta.present?)].compact
+    [({ role: 'user', content: pergunta } if pergunta.present?), ({ role: 'assistant', content: resposta } if resposta.present?)].compact
   end
 
   # O pedido da pergunta em que esta ação foi proposta, quando ela não foi a primeira (`FilaDeAcoes`).
@@ -214,9 +223,6 @@ class Autonomia::Guide::Turno < ApplicationRecord
 
   # O pedido da pergunta que propôs a ação deste turno.
   def da_pergunta = fila_de || pedido_id
-
-  # Sem toque da pessoa, ou sem desfecho conhecido.
-  def acao_aberta? = [nil, ACAO_COMECOU].include?(acao_estado)
 
   # O pedido que leu esta mensagem e respondeu por ela (status `junto`).
   def junto_de
@@ -241,34 +247,11 @@ class Autonomia::Guide::Turno < ApplicationRecord
   def para_tela(proximas: [])
     { 'pedido_id' => pedido_id, 'pergunta' => pergunta, 'anexos' => anexos, 'status' => status,
       'resposta' => resposta, 'navegacoes' => navegacoes, 'artigos' => artigos, 'acao' => acao_para_tela(proximas),
-      'acao_estado' => acao_estado, 'acao_resultado' => acao_resultado, 'execucao' => execucao_para_tela,
+      'acao_estado' => acao_estado || (ACAO_CANCELADA if respondida?), 'acao_resultado' => acao_resultado, 'acao_execucao' => feito_pelo_sim,
+      'execucao' => execucao_para_tela,
       'aviso_id' => aviso_id, 'tarefa' => tarefa_para_tela, 'junto_de' => junto_de, 'fora_do_ar' => fora_do_ar?,
-      'graficos' => graficos, 'revisao' => revisao_para_tela, 'criado_em' => created_at.iso8601 }
-  end
-
-  def acao_para_tela(proximas)
-    return acao.merge(mudou_de_conversa) if acao_estado == ACAO_CANCELADA && corrigida?
-
-    proximas.empty? ? acao : acao.merge('fila' => acao['fila'].to_h.merge('proximas' => proximas))
-  end
-
-  # #3158 — os gráficos do turno, para o painel redesenhar ao reabrir a conversa. -> Array ou nil.
-  def graficos
-    diagnostico.is_a?(Hash) ? diagnostico['graficos'].presence : nil
-  end
-
-  # #936 — a tarefa longa planejada neste turno: o cartão volta ao reabrir a conversa e busca o
-  # andamento em `GET tarefas/:id`.
-  def tarefa_para_tela
-    tarefa = ::Autonomia::Guide::Tarefa.where(turno_id: id).order(:id).last
-    tarefa && { 'id' => tarefa.id, 'status' => tarefa.status }
-  end
-
-  # #3158 (B8b) — a revisão de conversas começada neste turno: o cartão volta ao reabrir a conversa e acompanha
-  # em `GET guide/revisoes/:id`.
-  def revisao_para_tela
-    revisao = ::Autonomia::Guide::Revisao.where(turno_id: id).order(:id).last
-    revisao && { 'id' => revisao.id, 'status' => revisao.status }
+      'graficos' => graficos, 'revisao' => revisao_para_tela, 'na_conversa' => na_conversa_para_tela,
+      'criado_em' => created_at.iso8601 }
   end
 
   # O desfazer vale 5 dias; a conversa fica guardada sem prazo. Enquanto a

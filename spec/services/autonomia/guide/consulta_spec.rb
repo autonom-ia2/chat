@@ -120,7 +120,7 @@ RSpec.describe Autonomia::Guide::Consulta do
     it 'responde com o número recebido quando a plataforma não informa o total' do
       plataforma_responde('200', { payload: Array.new(100) { |i| { name: "Contato #{i}" } } }.to_json)
 
-      expect(consulta.ler('contacts')).to include('Diga quantos são')
+      expect(consulta.ler('contacts')).to include('estão todos aqui')
     end
 
     # Cada recurso chama o total dele de um jeito. Com só `count` e `all_count`,
@@ -164,7 +164,7 @@ RSpec.describe Autonomia::Guide::Consulta do
       plataforma_responde('200', { payload: [{ name: 'Comercial' }, { name: 'Suporte' }] }.to_json)
 
       expect(consulta.ler('inboxes')).not_to include('no total, com os filtros desta leitura')
-      expect(consulta.ler('inboxes')).not_to include('NÃO afirme')
+      expect(consulta.ler('inboxes')).not_to include('não informou o total')
     end
 
     # Medido em produção: uma caixa de entrada pesa ~3.000 bytes em 43 campos.
@@ -182,7 +182,7 @@ RSpec.describe Autonomia::Guide::Consulta do
       resposta = consulta.ler('inboxes')
 
       expect(resposta).to include('Caixa 0', 'Caixa 19')
-      expect(resposta).not_to include('NÃO afirme quantos são')
+      expect(resposta).not_to include('não informou o total')
     end
 
     # O que some é o que não distingue um item do outro: vazio e texto longo.

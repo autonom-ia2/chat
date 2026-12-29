@@ -20,6 +20,8 @@ class Autonomia::Agents::Tools::Native::GuiaRelatorioAtendimento < Autonomia::Ag
       'relatorio_de_atendimento'
     end
 
+    def max_saida = ::Autonomia::Agents::Tools::Native::GuiaLeitura::MAX_SAIDA
+
     # #861 — o que pode ir para o registro de diagnóstico, com valor.
     def args_registraveis
       %w[tipo metrica por de ate]
@@ -29,7 +31,7 @@ class Autonomia::Agents::Tools::Native::GuiaRelatorioAtendimento < Autonomia::Ag
       'Números da tela Relatórios (conversas, resolvidas, mensagens, tempos de resposta e de resolução), no fuso ' \
         'da conta. resumo = o total do período; serie = por dia, semana ou mês; ranking = por agente, caixa, ' \
         'etiqueta ou time. Com grafico, devolve o marcador [grafico:N] para pôr na resposta. Notas de satisfação ' \
-        'continuam com ler_da_conta.'
+        'estão em ler_da_conta.'
     end
 
     def params
@@ -43,9 +45,11 @@ class Autonomia::Agents::Tools::Native::GuiaRelatorioAtendimento < Autonomia::Ag
         { 'name' => 'de', 'type' => 'string', 'description' => 'Primeiro dia, AAAA-MM-DD.' },
         { 'name' => 'ate', 'type' => 'string', 'description' => 'Último dia, incluído, AAAA-MM-DD.' },
         { 'name' => 'agrupar', 'type' => 'string', 'enum' => Autonomia::Guide::Relatorio::Pedido::AGRUPAR.keys,
-          'required' => false, 'description' => 'Só na serie. Acima de 31 pontos agrupa no período seguinte.' },
+          'required' => false, 'description' => 'Só na serie. Com grafico, acima de 31 pontos agrupa no período seguinte.' },
         { 'name' => 'grafico', 'type' => 'boolean', 'required' => false,
-          'description' => 'Só quando a pessoa pedir gráfico ou quando ele explicar melhor que o texto.' }
+          'description' => 'Desenha o gráfico destes números.' },
+        { 'name' => 'parte', 'type' => 'string', 'required' => false,
+          'description' => 'Qual parte ler, quando o relatório diz que veio em partes.' }
       ]
     end
   end

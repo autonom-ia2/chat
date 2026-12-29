@@ -9,8 +9,8 @@
 # - Carteira::MeusSeguros::Modelo: o modelo da Meta para fora das 24 horas;
 # - Carteira::MeusSeguros::LinkNovo: o link que não abre mais vira outro, pelo WhatsApp do próprio segurado.
 module Carteira::MeusSeguros
-  # Mandar mensagem a um cliente é da pessoa: o Guia mostra onde, e não faz.
-  SO_NA_TELA_DO_GUIA = {
+  # Um app conectado não manda este link ao cliente nem o cancela.
+  SO_NA_TELA_DOS_APPS = {
     'POST relacionamentos/pessoas/:id/meus_seguros' => 'meus_seguros',
     'DELETE relacionamentos/pessoas/:id/meus_seguros' => 'meus_seguros'
   }.freeze

@@ -13,13 +13,11 @@
 #
 # Três coisas que este arquivo não negocia:
 #
-# 1. **O que não tem volta pede confirmação; o resto tem desfazer.** Desde a
-#    #855 o Guia executa direto e anota tudo para desfazer por 5 dias
-#    (`Diario`, `Desfazer`). As ações de `SEM_DESFAZER` continuam passando por
-#    `descrever` e pelo clique em Confirmar.
-# 2. **A proposta nasce só do que a pessoa escreveu.** Nome de contato, de funil
-#    ou texto de conversa que o Guia leu na conta entram como dado e nunca viram
-#    ordem — a montagem do pedido é feita em EscolhaDaAcao, a partir da mensagem.
+# 1. **O pedido da pessoa já é a autorização** (Rodrigo, 25/12/2026, #4085). O Guia faz na
+#    hora, com ou sem volta, e o que tem volta fica anotado para desfazer por 5 dias
+#    (`Diario`, `Desfazer`). `descrever` monta o cartão só da ideia que é dele.
+# 2. **Só a pessoa que conversa com o Guia dá ordem.** Nome de contato, de funil ou
+#    texto de conversa que ele leu na conta entram como dado e nunca viram pedido.
 # 3. **Nada é executado por HTTP para nós mesmos.** O pedido roda na mesma
 #    thread, pela pilha do Rails: ver `ChamadaInterna`, e o porquê lá.
 class Autonomia::Guide::Acoes
@@ -42,46 +40,36 @@ class Autonomia::Guide::Acoes
   # - o caminho é montado com o id da conta dela, sempre;
   # - tudo o que muda no banco fica anotado para desfazer por 5 dias (#855).
   #
-  # O que o desfazer NÃO alcança, decidido com o Rodrigo em 02/10/2026: o que sai da plataforma (mensagem, ligação,
-  # campanha, inclusive o WhatsApp oficial, que a Meta cobra do cliente), o que troca credencial em uso e o que grava em
-  # lote ou num job, fora da requisição, onde o caderno não chega. Para estas, a pessoa confirma antes. A lista, com o
-  # motivo de cada uma, mora em lib/operator_guide/classes-das-acoes.yml (#4085). Apagar contato saiu para SO_NA_TELA
-  # (#2096, 23/10).
+  # O que o desfazer NÃO alcança: o que sai da plataforma (mensagem, ligação, campanha), o que troca credencial em uso e o que
+  # grava em lote ou num job, fora da requisição, onde o caderno não chega. O Guia faz do mesmo jeito quando a pessoa pede, e
+  # diz que não volta. A lista, com o motivo de cada uma, mora em lib/operator_guide/classes-das-acoes.yml.
   SEM_DESFAZER = ::Autonomia::Guide::ClassesDasAcoes::CONFIRMA
 
-  # O que só a pessoa faz, na tela, e por isso nem entra no catálogo (nem com confirmação). #1586: o aceite do dono
-  # para o sistema criar modelos da Meta vale pelo texto exato do aviso que a tela mostra e o registro grava; uma
-  # proposta do Guia não mostra esse texto. Vale para o catálogo e para o formato (`Formatos::RotasDeEscrita`).
-  # A chave é a resposta que o Guia dá ao pedido (autonomia.guide.only_on_screen.*), com o caminho da tela.
-  # #2096: excluir de vez (card, funil e os cards do contato) exige que a pessoa digite a confirmação; uma proposta do Guia
-  # a preencheria sozinha. Excluir o contato também só na tela (decisão do Rodrigo, 23/10): com a flag crm_arquivados,
-  # ela anonimiza os cards dele e cancela as reuniões futuras, com aviso ao cliente.
-  # #2894: apagar as pessoas marcadas na Lista de Relacionamentos é excluir contato, em lote: também só na tela
-  # (`Relacionamentos::Apagar::SO_NA_TELA_DO_GUIA`).
-  # #2858 F7 (revisor, 12/11): o Experimente da vitrine e a leitura do pedido dele (`FerramentasProntas::SO_NA_TELA_DO_GUIA`).
-  # #2897: guardar e tirar o PDF de um seguro é envio de arquivo, e o link do PDF é assinado: os três só na tela
-  # (`Carteira::Pdf::SO_NA_TELA_DO_GUIA`). As listas dos módulos se juntam em `SoNaTelaDosModulos`.
-  SO_NA_TELA = { 'POST whatsapp_template_consent' => 'whatsapp_template_consent', 'DELETE contacts/:id' => 'contact_delete' }
-               .merge(['POST crm/cards/permanent_delete', 'POST crm/pipelines/:id/permanent_delete',
-                       'POST crm/contacts/:contact_id/permanent_delete'].index_with('crm_permanent_delete'))
-               .merge(::Autonomia::Guide::SoNaTelaDosModulos::ACOES).freeze
+  # O que só a mão da pessoa faz (arquivo do aparelho, senha, login no provedor, microfone): o Guia leva até lá.
+  EXIGE_A_MAO = ::Autonomia::Guide::ExigeAMao::ACOES
 
   # O que é encanamento do painel, não ação de quem usa: nem entra no catálogo nem tem formato. #1841: o registro
   # de erro do navegador; o Guia chamando isso só gravaria linha falsa no log de diagnóstico.
   # #3119: as rotas que o upgrade 4.19.1 trouxe para recursos sem uso ficam fora como antes dele (ver o módulo).
   # #3326: trazer as conversas do período desconectado (ver o módulo).
-  # #3408: a lupa dentro da conversa (ver o serviço).
-  # #3502, #3508, #3512 e #3564: a ligação da caixa WAHA pelo painel (ver Autonomia::Guide::LigacoesWaha).
-  # #3930: conferir o código do chat no site, parte da tela de conectar (ver o serviço).
-  FORA_DO_GUIA = ['POST client_errors', *::Autonomia::Guide::RotasDoUpgradeFora::ACOES, *::Waha::Trazidas::FORA_DO_GUIA,
-                  *::SearchService::MensagensDaConversa::FORA_DO_GUIA, *::Autonomia::Guide::LigacoesWaha::ACOES,
-                  *::Autonomia::PlanosDeAgente::Cobranca::FORA_DO_GUIA, *::Widget::ConferenciaDoSite::FORA_DO_GUIA].freeze
+  # #3502: o que acontece dentro de uma ligação em andamento, no navegador de quem fala (ver Autonomia::Guide::LigacoesWaha).
+  ENCANAMENTO = ['POST client_errors', *::Autonomia::Guide::RotasDoUpgradeFora::ACOES, *::Waha::Trazidas::FORA_DO_GUIA,
+                 *::Autonomia::Guide::LigacoesWaha::DURANTE_A_LIGACAO].freeze
 
-  def self.fora_do_catalogo?(acao) = SO_NA_TELA.key?(acao.to_s) || FORA_DO_GUIA.include?(acao.to_s)
+  def self.fora_do_catalogo?(acao) = so_na_tela?(acao) || ENCANAMENTO.include?(acao.to_s)
+
+  # O que não se lê. Fazer e ler são listas diferentes: o que só a mão da pessoa faz, o Guia ainda vê (#4082).
+  def self.fora_da_leitura?(recurso) = ::Autonomia::Guide::ForaDaLeitura.include?(recurso)
+
+  def self.so_na_tela?(acao) = lista_so_na_tela.key?(acao.to_s)
+
+  # Os apps conectados têm a deles (`Mcp::Plataforma::Acoes`).
+  def self.lista_so_na_tela = EXIGE_A_MAO
+  def self.textos_da_tela = 'by_hand'
 
   # O que só se faz na tela: a resposta diz onde, em vez de "isto o Guia não faz" (também em `formato_da_acao`).
   def self.so_na_tela(acao)
-    I18n.t("autonomia.guide.only_on_screen.#{SO_NA_TELA.fetch(acao.to_s)}")
+    I18n.t("autonomia.guide.#{textos_da_tela}.#{lista_so_na_tela.fetch(acao.to_s)}")
   end
 
   # `mensagem` é para a pessoa (a tela do clique mostra); `dica` e `aviso` são
@@ -110,27 +98,24 @@ class Autonomia::Guide::Acoes
     end.uniq.sort
   end
 
-  # O que a execução DIRETA (sem clique) recusa — ação fora do catálogo,
-  # identificador faltando e o que não tem volta — recusado
-  # ANTES de abrir a execução, para a lista "Feito pelo Guia" não ganhar um turno
-  # vazio. O que não tem volta fica aqui, e não só na ferramenta (#856): qualquer
-  # caminho que execute pelo turno passa por este ponto, e a confirmação não
-  # pode depender de quem chamou lembrar dela.
+  # O que a execução recusa — ação fora do catálogo, permissão, identificador faltando e
+  # corpo errado — recusado ANTES de abrir a execução, para a lista "Feito pelo Guia"
+  # não ganhar um turno vazio.
   def conferir!(acao, dados)
     garantir_permitida!(acao, dados)
-    raise Recusada, traduzir('needs_confirmation') unless desfazivel?(acao, dados)
-
     montar_caminho(acao, dados)
     conferir_corpo!(acao, dados)
   end
 
-  # Tem desfazer? Então o Guia executa direto; se não, a pessoa confirma. Sem `dados`, responde pela
-  # ação só (o formato da ação não tem corpo); com eles, também pelo que o corpo faz.
-  # O corpo também conta pelo esquema: o que cai num nó `x-sem-volta` (regra que manda mensagem) confirma.
-  def desfazivel?(acao, dados = nil)
-    # O que o pedido faz também pode não ter volta: ligar o Decisor, ajustar automação ligada, trocar credencial (PeloQueFaz).
-    SEM_DESFAZER.exclude?(acao.to_s) &&
-      !::Autonomia::Guide::PeloQueFaz.sem_volta?(@account, acao.to_s, dados, dados && conferencia(acao, dados))
+  # O caderno alcança o que esta ação faz? Os apps conectados perguntam também pelo que o corpo faz (`dados`).
+  def desfazivel?(acao, _dados = nil) = SEM_DESFAZER.exclude?(acao.to_s)
+
+  # O que falta na campanha antes de mandar (número, público, mensagem, uma hora que ainda vai chegar); nil quando está inteira.
+  def o_que_falta(acao, dados)
+    return unless ::Autonomia::Guide::CartaoDaCampanha::LEITORES.key?(acao.to_s)
+
+    descricao = descrever(acao, dados)
+    descricao[:conserto] || ({ falta: traduzir('campanha.conserto.hora.falta') } if descricao[:vencida])
   end
 
   # O texto que a pessoa lê ANTES de confirmar. Sem isso não há confirmação
@@ -160,7 +145,8 @@ class Autonomia::Guide::Acoes
       **::Autonomia::Guide::ValoresLegiveis.new(
         account: @account, account_user: @account_user, acao: acao, dados: dados, conferencia: conferencia
       ).para_tela,
-      aviso: verbo_de(acao) == DESTRUTIVO ? traduzir('irreversible') : aviso_do_pedido(acao, dados) }
+      tem_desfazer: desfazivel?(acao),
+      aviso: apaga_de_vez?(acao) ? traduzir('irreversible') : aviso_do_pedido(acao, dados) }
   end
 
   # Executa pela API da conta, como o usuário: se a
@@ -169,11 +155,11 @@ class Autonomia::Guide::Acoes
     garantir_permitida!(acao, dados)
     caminho = montar_caminho(acao, dados)
     conferencia = conferir_corpo!(acao, dados)
-    ao_ligar = aviso_ao_ligar(acao, dados, conferencia)
+    de_antes = aviso_de_antes(acao, dados, conferencia)
     saiu = true
     resposta = requisitar(verbo_de(acao), caminho, conferencia.corpo)
 
-    return concluida(acao, dados, resposta, conferencia, ao_ligar) if sucesso?(resposta)
+    return concluida(acao, dados, resposta, conferencia, de_antes) if sucesso?(resposta)
 
     ::Autonomia::Guide::RecusaDaPlataforma.new(acao, resposta).resultado
   rescue Recusada
@@ -191,21 +177,25 @@ class Autonomia::Guide::Acoes
 
   private
 
+  def apaga_de_vez?(acao) = verbo_de(acao) == DESTRUTIVO && !desfazivel?(acao)
+
   # O que este pedido faz além do que a frase diz, ou nil.
   def aviso_do_pedido(acao, dados)
     ::Autonomia::Guide::MotorNovo.new(@account, @user).aviso(acao, dados) ||
       ::Autonomia::Guide::RenovacaoGanha.aviso(@account, acao, dados, { user: @user, account: @account, account_user: @account_user })
   end
 
-  def aviso_ao_ligar(acao, dados, conferencia)
-    ::Autonomia::Guide::LigaComEnvio.aviso(@account, acao.to_s, dados.merge(corpo: conferencia.corpo))
+  # O fato que se lê antes de executar e vai junto do "feito": depois, a automação já está ligada e a conversa já é de outro.
+  def aviso_de_antes(acao, dados, conferencia)
+    ::Autonomia::Guide::LigaComEnvio.aviso(@account, acao.to_s, dados.merge(corpo: conferencia.corpo)) ||
+      ::Autonomia::Guide::ForaDaCaixa.aviso(@account, @user, acao, dados[:caminho], conferencia.valores)
   end
 
-  def concluida(acao, dados, resposta, conferencia, ao_ligar)
+  def concluida(acao, dados, resposta, conferencia, de_antes)
     registro = identificador(resposta)
     auditar(acao, dados, registro)
     descartadas = ::Autonomia::Guide::Formatos::Retorno.new(acao, resposta).descartadas(conferencia)
-    avisos = [descartadas, relido(acao, dados, resposta, conferencia), ao_ligar]
+    avisos = [descartadas, relido(acao, dados, resposta, conferencia), de_antes]
     Resultado.new(ok: true, mensagem: traduzir('done'), registro: registro, corpo: resposta.corpo, aviso: avisos.compact.join(' ').presence)
   end
 
@@ -228,7 +218,7 @@ class Autonomia::Guide::Acoes
   def pela_ficha? = true
 
   def garantir_permitida!(acao, dados = nil)
-    raise Recusada, so_na_tela(acao) if SO_NA_TELA.key?(acao.to_s)
+    raise Recusada, self.class.so_na_tela(acao) if self.class.so_na_tela?(acao)
     raise Recusada, traduzir('unknown_action') unless catalogo.include?(acao.to_s)
 
     # #2889: sem a porta da Automação, ninguém mexe no motor novo pelo Guia (MotorNovo#recusa), nem quem administra.
@@ -274,8 +264,6 @@ class Autonomia::Guide::Acoes
   end
 
   def corpo_de(dados) = (dados[:corpo] || {}).to_h
-
-  def so_na_tela(acao) = self.class.so_na_tela(acao)
 
   def traduzir(chave, **valores)
     I18n.t("autonomia.guide.#{chave}", **valores)

@@ -183,6 +183,49 @@ describe('autonomiaGuide store — conversa guardada', () => {
     expect(store.messages[1].pedidoId).toBe('p1');
   });
 
+  // #4082 — a leitura em lote terminou e o Guia respondeu sozinho.
+  it('a resposta que ninguém perguntou entra sem balão vazio, e espera se ainda não veio', () => {
+    const semPergunta = extra =>
+      turno({ pedido_id: 'fim', pergunta: '', ...extra });
+    const textos = () => store.messages.map(m => m.message.content);
+
+    store.hidratar(
+      { id: 9, turnos: [turno(), semPergunta({ resposta: 'É o preço.' })] },
+      avisos
+    );
+    expect(textos()).toEqual(['quantos funis?', 'São 3.', 'É o preço.']);
+
+    const pendente = store.hidratar(
+      {
+        id: 9,
+        turnos: [turno(), semPergunta({ status: 'pending', resposta: null })],
+      },
+      avisos
+    );
+    expect(pendente).toBe('fim');
+    expect(textos()).toEqual(['quantos funis?', 'São 3.']);
+  });
+
+  it('a resposta da leitura que falhou não repete a última coisa que a pessoa pediu', () => {
+    store.hidratar(
+      {
+        id: 9,
+        turnos: [
+          turno({ pergunta: 'mova os cards' }),
+          turno({
+            pedido_id: 'fim',
+            pergunta: '',
+            status: 'failed',
+            resposta: null,
+          }),
+        ],
+      },
+      { ...avisos, daLeitura: 'RESPONDA COM O QUE LEU' }
+    );
+
+    expect(store.messages.at(-1).repetir).toBe('RESPONDA COM O QUE LEU');
+  });
+
   it('retida e falha mostram o aviso da tela, e a pendente volta para buscar', () => {
     const pendente = store.hidratar(
       {
@@ -758,6 +801,54 @@ describe('autonomiaGuide store — conversa guardada', () => {
         expect(naTela()).toHaveLength(3);
       }
     );
+
+    // #4085 — a pessoa respondeu escrevendo ou falando.
+    it('a respondida na conversa para de perguntar, e a próxima entra', () => {
+      store.addAssistantMessage({
+        content: 'Confira.',
+        acao: acao(1, proximas),
+        pedidoId: 'p1',
+      });
+
+      store.pararDePerguntar(['p1']);
+
+      expect(store.messages[0].acao.respondida).toBe(true);
+      expect(naTela()).toEqual([
+        ['p1', 'ação 1', 'cancelada'],
+        ['p2', 'ação 2', 'aguardando'],
+      ]);
+      expect(store.messages[1].acao.respondida).toBeUndefined();
+    });
+
+    it('a que ainda esperava a vez sai da fila, e a da vez continua', () => {
+      store.addAssistantMessage({
+        content: 'Confira.',
+        acao: acao(1, proximas),
+        pedidoId: 'p1',
+      });
+
+      store.pararDePerguntar(['p2']);
+      expect(naTela()).toEqual([['p1', 'ação 1', 'aguardando']]);
+
+      store.marcarAcao(store.messages[0].id, 'feita');
+      expect(naTela().at(-1)).toEqual(['p3', 'ação 3', 'aguardando']);
+    });
+
+    it('respondida com o toque a caminho: vale o desfecho do toque', () => {
+      store.addAssistantMessage({
+        content: 'Confira.',
+        acao: acao(1, proximas),
+        pedidoId: 'p1',
+      });
+      const [primeira] = store.messages;
+      store.marcarAcao(primeira.id, 'executando');
+
+      store.pararDePerguntar(['p1']);
+      expect(naTela()).toEqual([['p1', 'ação 1', 'executando']]);
+
+      store.marcarAcao(primeira.id, 'cancelada');
+      expect(naTela().at(-1)).toEqual(['p2', 'ação 2', 'aguardando']);
+    });
 
     it.each(['executando', 'aguardando'])('%s não chama a próxima', estado => {
       store.addAssistantMessage({

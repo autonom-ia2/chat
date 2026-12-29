@@ -34,6 +34,13 @@ RSpec.describe Autonomia::Guide::BotoesDaResposta do
       expect(schema[:required]).to eq(Autonomia::Agents::PromptBuilder::ANSWER_SCHEMA[:schema][:required] + %w[telas artigos])
     end
 
+    it 'pede o nome do cliente já com o link da conversa, no endereço desta conta', :aggregate_failures do
+      cabecalho = Autonomia::Guide::Cabecalho.call(account: conta, role: 'administrator', route_context: 'home', route_params: {})
+
+      expect(schema.dig(:properties, :reply, :description)).to include('[Renata Bastos](endereço)', 'CONTEXTO INTERNO')
+      expect(cabecalho).to include("/app/accounts/#{conta.id}/conversations/CONVERSATION_ID")
+    end
+
     # O modo estrito da OpenAI recusa o pedido inteiro quando falta um campo em `required`.
     it 'cumpre o modo estrito e diz quais são as telas de um registro', :aggregate_failures do
       item = schema.dig(:properties, :telas, :items)

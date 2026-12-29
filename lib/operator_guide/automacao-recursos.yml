@@ -739,7 +739,7 @@ fora:
   - motivo: >-
       Trazer minha lista (#2896): a pessoa envia a planilha, confere o que foi lido e traz pela tela. Enviar e trazer
       gravam em lote, num job; colunas, respostas e linhas só valem dentro dessa conferência. Desfazer uma lista
-      trazida apaga pessoas e esvazia campos em lote, também num job. No Guia, as dez escritas pedem confirmação e não
+      trazida apaga pessoas e esvazia campos em lote, também num job. No Guia, as dez escritas não
       têm desfazer (classes-das-acoes.yml).
     recursos:
       - relacionamentos/trazer/leituras
@@ -749,7 +749,7 @@ fora:
   - motivo: >-
       Carteira de seguros (#2897): corrigir um seguro, marcar como cancelado e voltar a ativo mudam o dado de um cliente
       que a corretora confere com a apólice na mão; nesta entrega é ação de pessoa, na gaveta do seguro, não passo de
-      automação. Guardar e tirar o PDF nem chegam ao catálogo: só se fazem na tela (Acoes::SO_NA_TELA).
+      automação. Guardar e tirar o PDF também ficam de fora.
     recursos:
       - relacionamentos/seguros
   - motivo: >-
@@ -763,8 +763,8 @@ fora:
       - relacionamentos/seguros/apolices_novas
   - motivo: >-
       Seu seguro em palavras simples (#2899, E6.6): guardar o texto ajustado é ação de pessoa, na gaveta do seguro. Escrever
-      o texto chama IA paga e mandar o texto fala com o cliente; as duas só se fazem pelo clique na tela, nunca como
-      passo de automação, e por isso não chegam ao catálogo (Acoes::SO_NA_TELA).
+      o texto chama IA paga e mandar o texto fala com o cliente; as duas são pedido de pessoa, nunca como
+      passo de automação.
     recursos:
       - relacionamentos/seguros/palavras
   - motivo: >-
@@ -855,3 +855,30 @@ fora:
       próprias automações e campanhas. Quem ajusta é a pessoa, na tela; automação que muda o próprio freio não é uso.
     recursos:
       - ritmo_de_envio
+  - motivo: >-
+      Pedido de pessoa (#4085): apagar de vez, começar ou parar uma cobrança, autorizar gasto com a Meta, login da
+      seguradora, PDF e busca de seguros, e mandar a proposta ou o link dos seguros. O Guia faz quando a pessoa pede, e nada
+      disto se repete sozinho como passo de automação.
+    recursos:
+      - relacionamentos/apagar
+      - relacionamentos/pessoas/meus_seguros
+      - relacionamentos/pessoas/seguros_de_fora
+      - relacionamentos/seguros/pdf
+      - relacionamentos/seguros/pdf_conferencias
+      - relacionamentos/seguros/pdf_leituras
+      - relacionamentos/seguros/propostas
+      - relacionamentos/trazer/seguros/buscas
+      - relacionamentos/trazer/seguros/itens
+      - relacionamentos/trazer/seguros/leituras
+      - conversations/seguro_com_a_equipe
+      - autonomia/agents/acesso_da_seguradora
+      - autonomia/agents/plano
+      - autonomia/insurance/oferta
+      - autonomia/insurance/plano
+      - autonomia/prospecting/oferta
+      - autonomia/prospecting/plano
+      - crm/cards/permanent_deletions
+      - crm/contacts/permanent_deletions
+      - crm/pipelines/permanent_deletions
+      - inboxes/conferencia_do_site
+      - whatsapp_template_consents

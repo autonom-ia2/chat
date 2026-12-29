@@ -1,15 +1,23 @@
 require 'rails_helper'
 
-# O pedido da `relatorio_de_atendimento` (#3158): quando a série troca de agrupamento.
+# O pedido da `relatorio_de_atendimento` (#3158): quando a série do gráfico troca de agrupamento.
 RSpec.describe Autonomia::Guide::Relatorio::Pedido do
   let(:account) { create(:account) }
 
-  def pedido(primeiro, ultimo, agrupar: 'dia')
+  def pedido(primeiro, ultimo, agrupar: 'dia', grafico: true)
     described_class.new(account: account, params: { 'tipo' => 'serie', 'metrica' => 'resolutions_count',
-                                                    'de' => primeiro, 'ate' => ultimo, 'agrupar' => agrupar })
+                                                    'de' => primeiro, 'ate' => ultimo, 'agrupar' => agrupar, 'grafico' => grafico })
   end
 
   describe 'agrupamento da série' do
+    # #4082 — só o gráfico precisa caber na tela: o Guia lê todos os dias que pediu.
+    it 'sem gráfico, fica como foi pedido', :aggregate_failures do
+      resultado = pedido('2026-01-01', '2026-08-05', grafico: false)
+
+      expect(resultado.agrupar).to eq('dia')
+      expect(resultado).not_to be_reagrupado
+    end
+
     it 'até 31 dias fica por dia' do
       expect(pedido('2026-01-01', '2026-01-31').agrupar).to eq('dia')
     end

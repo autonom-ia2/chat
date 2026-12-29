@@ -58,7 +58,7 @@ RSpec.describe Autonomia::Guide::Consulta do
     resposta = consulta.ler('contacts')
 
     expect(resposta).to include('Contato 0')
-    expect(resposta).to include('no total').or include('NÃO afirme um total')
+    expect(resposta).to include('no total').or include('não informou o total')
   end
 
   # O que sustenta tudo acima: a lista manda o que identifica, e o detalhe de um
@@ -243,8 +243,8 @@ RSpec.describe Autonomia::Guide::Consulta do
 
     resposta = consulta.ler('labels')
 
-    expect(resposta).to include('Diga quantos são')
-    expect(resposta).not_to include('NÃO afirme um total')
+    expect(resposta).to include('estão todos aqui')
+    expect(resposta).not_to include('não informou o total')
   end
 
   # Único caso vivo de lista embrulhada dentro de outra chave

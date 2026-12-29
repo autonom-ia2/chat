@@ -23,7 +23,7 @@ class Autonomia::Guide::LeituraPedida
 
   # As leituras com alguma palavra em comum com a que não existe, as mais parecidas primeiro.
   def parecidas
-    return [] if @catalogo.include?(@recurso) || ::Autonomia::Guide::Acoes.fora_do_catalogo?("GET #{@recurso}")
+    return [] if @catalogo.include?(@recurso) || ::Autonomia::Guide::ForaDaLeitura.include?(@recurso)
 
     palavras = palavras_de(@recurso)
     @catalogo.map { |nome| [nome, (palavras_de(nome) & palavras).size] }.reject { |_nome, comuns| comuns.zero? }

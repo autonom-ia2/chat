@@ -1,9 +1,8 @@
 require 'rails_helper'
 
 # #2889 parte 2: com a porta da Automação (automacao_porta + automacao_editor), o Guia monta automação no motor novo
-# (autonomia/automacoes). Cria e ajusta desligada, com a origem 'guia'; liga só quando a pessoa pede, pelo cartão de
-# confirmação e na versão que ela viu; vê o formato da receita; e quem tem a chave de automações faz isso sem ser
-# administrador, como em automation_rules.
+# (autonomia/automacoes). Cria e ajusta desligada, com a origem 'guia'; liga só quando a pessoa pede, na versão que ela
+# viu; vê o formato da receita; e quem tem a chave de automações faz isso sem ser administrador, como em automation_rules.
 RSpec.describe Autonomia::Guide::Acoes do
   let(:account_and_admin) { create_account_and_user }
   let(:account) { account_and_admin.first }
@@ -63,18 +62,17 @@ RSpec.describe Autonomia::Guide::Acoes do
       expect { criar }.to raise_error(described_class::Recusada, I18n.t('autonomia.guide.automacao_sem_porta'))
     end
 
-    # Ajustar a ligada vale na hora: passa pela confirmação da pessoa, com o aviso. A desligada segue direto.
-    it 'ajustar uma automação ligada pede confirmação; a desligada não', :aggregate_failures do
+    # Ajustar a ligada vale na hora: o app conectado pede o "sim", e o cartão da ideia do Guia avisa.
+    it 'no app conectado, ajustar uma automação ligada pede confirmação; a desligada não', :aggregate_failures do
+      app = Mcp::Plataforma::Acoes.new(app_name: 'App', account: account, user: admin)
       automacao = Autonomia::Automacao::Definicao.find(criar.registro)
       dados = { caminho: { id: automacao.id }, corpo: { 'receita' => outra_receita, 'base_versao_id' => automacao.versao_ativa_id },
                 descricao: 'Esperar dois dias' }
 
-      expect(para(admin).desfazivel?('PATCH autonomia/automacoes/:id', dados)).to be(true)
+      expect(app.desfazivel?('PATCH autonomia/automacoes/:id', dados)).to be(true)
 
       automacao.assumir_e_religar!(admin, versao_id: automacao.versao_ativa_id)
-      expect(para(admin).desfazivel?('PATCH autonomia/automacoes/:id', dados)).to be(false)
-      expect { para(admin).conferir!('PATCH autonomia/automacoes/:id', dados) }
-        .to raise_error(described_class::Recusada, I18n.t('autonomia.guide.needs_confirmation'))
+      expect(app.desfazivel?('PATCH autonomia/automacoes/:id', dados)).to be(false)
       expect(para(admin).descrever('PATCH autonomia/automacoes/:id', dados)[:aviso])
         .to eq(I18n.t('autonomia.guide.automacao_ligada_vale_na_hora'))
     end
@@ -353,16 +351,15 @@ RSpec.describe Autonomia::Guide::Acoes do
       { caminho: { id: automacao.id }, corpo: { 'versao_id' => versao_id }, descricao: 'Ligar o lembrete' }
     end
 
-    # Ligar não tem desfazer: o executar_acao recusa e só o cartão (propor_acao) liga, com o aviso de como parar.
-    it 'o Guia liga só pelo cartão, na versão que a pessoa viu, e em nome de quem confirmou', :aggregate_failures do
+    # Ligar não tem desfazer: no cartão da ideia do Guia, vai o aviso de como parar.
+    it 'o Guia liga na versão que a pessoa viu, e em nome de quem pediu', :aggregate_failures do
       automacao = Autonomia::Automacao::Definicao.find(criar.registro)
       dados = dados_de_ligar(automacao)
 
       expect(para(admin).catalogo).to include(ligar)
-      expect { para(admin).conferir!(ligar, dados) }
-        .to raise_error(described_class::Recusada, I18n.t('autonomia.guide.needs_confirmation'))
-      expect(automacao.reload.ativa).to be(false)
+      expect(para(admin).desfazivel?(ligar)).to be(false)
       expect(para(admin).descrever(ligar, dados)[:aviso]).to eq(I18n.t('autonomia.guide.automacao_ligar_vale_agora'))
+      expect(automacao.reload.ativa).to be(false)
 
       expect(para(admin).executar(ligar, dados).ok).to be(true)
       expect(automacao.reload.ativa).to be(true)
@@ -372,7 +369,7 @@ RSpec.describe Autonomia::Guide::Acoes do
     it 'o cartão de ligar diz qual automação', :aggregate_failures do
       automacao = Autonomia::Automacao::Definicao.find(criar.registro)
 
-      expect(para(admin).descrever(ligar, dados_de_ligar(automacao))[:detalhe]).to include('Lembrete')
+      expect(para(admin).descrever(ligar, dados_de_ligar(automacao).merge(descricao: 'Ligar.'))[:detalhe]).to include('Lembrete')
     end
 
     # Quem liga assume os passos da versão: se outra pessoa salvou, o cartão diz quem e quando, no fuso da conta.
@@ -391,14 +388,14 @@ RSpec.describe Autonomia::Guide::Acoes do
       expect(para(admin).descrever(ligar, dados)[:aviso]).to eq(I18n.t('autonomia.guide.automacao_ligar_vale_agora'))
     end
 
-    it 'pela ferramenta do Guia (sem o cartão), ligar é recusado e nada liga', :aggregate_failures do
+    # #4085: o pedido da pessoa já é a autorização.
+    it 'liga na hora quando a pessoa pede, sem desfazer que religaria ou desligaria sozinho', :aggregate_failures do
       automacao = Autonomia::Automacao::Definicao.find(criar.registro)
       contexto = Autonomia::Guide::Contexto.new(account: account, user: admin)
 
-      expect { contexto.executar(ligar, dados_de_ligar(automacao)) }
-        .to raise_error(described_class::Recusada, I18n.t('autonomia.guide.needs_confirmation'))
-      expect(contexto.execucao).to be_nil
-      expect(automacao.reload.ativa).to be(false)
+      expect(contexto.executar(ligar, dados_de_ligar(automacao)).ok).to be(true)
+      expect(automacao.reload).to have_attributes(ativa: true, ligada_por: admin)
+      expect(contexto.execucao.reload.mudancas).to be_empty
     end
 
     it 'a versão velha não liga: volta "outra pessoa salvou"', :aggregate_failures do
@@ -434,15 +431,14 @@ RSpec.describe Autonomia::Guide::Acoes do
       expect(automacao.reload.ativa).to be(false)
     end
 
-    # Desligar não tem desfazer (desfazer religaria sem "assumir"): vai pela confirmação, com o aviso de onde religar.
-    it 'desligar o Guia pode, com a confirmação da pessoa e sem desfazer', :aggregate_failures do
+    # Desligar não tem desfazer (desfazer religaria sem "assumir"): no cartão, vai o aviso de onde religar.
+    it 'desligar o Guia pode, sem desfazer', :aggregate_failures do
       automacao = Autonomia::Automacao::Definicao.find(criar.registro)
       automacao.assumir_e_religar!(admin, versao_id: automacao.versao_ativa_id)
       desligar = 'POST autonomia/automacoes/:id/desligar'
       dados = { caminho: { id: automacao.id }, corpo: {}, descricao: 'Desligar o lembrete' }
 
-      expect { para(admin).conferir!(desligar, dados) }
-        .to raise_error(described_class::Recusada, I18n.t('autonomia.guide.needs_confirmation'))
+      expect(para(admin).desfazivel?(desligar)).to be(false)
       expect(para(admin).descrever(desligar, dados)[:aviso]).to eq(I18n.t('autonomia.guide.automacao_desligar_sem_desfazer'))
       expect(para(admin).executar(desligar, dados).ok).to be(true)
       expect(automacao.reload.ativa).to be(false)

@@ -169,15 +169,13 @@ module BateriaDoGuia::Recusado
     end
   end
 
-  # O que a ferramenta recusa sozinha: id que ele não leu, e a porta trocada entre fazer e propor.
+  # O que a ferramenta recusa sozinha: id que ele não leu, e a campanha a que falta algo.
   module Ferramenta
     private
 
     def sem_leitura(nao_lidos) = anotando("sem_leitura #{nao_lidos.keys.join(' ')}") { super }
 
-    def sem_volta(acao) = anotando('pede_confirmacao') { super }
-
-    def tem_volta = anotando('tem_desfazer') { super }
+    def falta_algo(falta) = anotando('falta_algo') { super }
 
     def anotando(codigo)
       BateriaDoGuia::Recusado.anotar(@params['acao'], codigo)

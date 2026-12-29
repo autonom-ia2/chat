@@ -109,22 +109,10 @@ class Autonomia::Guide::Telas
       nome, endereco = campo(bloco, 'rota').to_s.delete('`').split(' - ', 2).map(&:strip)
       next if nome.blank? || endereco.blank?
 
-      tela = telas[nome] ||= parametros_do(endereco).merge(destaques: [], papeis: papeis_do(campo(bloco, 'gate')))
+      tela = telas[nome] ||= parametros_do(endereco).merge(destaques: [], papeis: ::Autonomia::Guide::Gate.papeis(campo(bloco, 'gate')))
       destaque = campo(bloco, 'highlight').to_s.delete('`').strip
       tela[:destaques] |= [destaque] if destaque.present?
     end
-  end
-
-  # O gate que o gerador escreve a partir do `meta.permissions` da rota:
-  #   feature flag `inbox_management`; papel `administrator` ou `inbox_view`
-  # Sem `papel`, a tela não restringe perfil.
-  MARCA_DO_PAPEL = 'papel '.freeze
-
-  def papeis_do(gate)
-    trecho = gate.to_s.split(';').map(&:strip).find { |parte| parte.start_with?(MARCA_DO_PAPEL) }
-    return [] if trecho.nil?
-
-    trecho.delete_prefix(MARCA_DO_PAPEL).split(' ou ').map { |papel| papel.delete('`').strip }.reject(&:empty?)
   end
 
   def campo(bloco, nome)

@@ -37,6 +37,58 @@ describe('GuideAoVivo', () => {
     expect(frase(wrapper)).toBe('AUTONOMIA_GUIDE.STEP.READ_ACCOUNT');
   });
 
+  it('o que o Guia contou aparece no lugar do passo, e a próxima fala troca', async () => {
+    const fala = 'Vou olhar as vendas perdidas deste mês.';
+    const wrapper = montar({ fala, etapa: 'ler_da_conta', sobre: 'crm/cards' });
+    expect(frase(wrapper)).toBe(fala);
+
+    await passo(wrapper, { fala, etapa: 'juntando' }, 1000);
+    expect(frase(wrapper)).toBe(fala);
+
+    await passo(wrapper, { fala: 'Achei 14. Vejo os motivos.' }, 1000);
+    expect(frase(wrapper)).toBe('Achei 14. Vejo os motivos.');
+  });
+
+  // Num trabalho de vários minutos, a mesma frase parada pareceria travada.
+  it('passado um tempo sem fala nova, a tela volta a seguir os passos', async () => {
+    const fala = 'Vou arrumar a sua conta.';
+    const wrapper = montar({ fala, etapa: 'ler_da_conta', sobre: 'inboxes' });
+
+    await passo(wrapper, { fala, etapa: 'executar_acao' }, 14000);
+    expect(frase(wrapper)).toBe(fala);
+
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(frase(wrapper)).toBe('AUTONOMIA_GUIDE.STEP.CHANGE');
+
+    await passo(wrapper, { fala: 'Falta uma caixa.', etapa: 'juntando' }, 1000);
+    expect(frase(wrapper)).toBe('Falta uma caixa.');
+  });
+
+  it('mostra o que já ficou pronto, e quantos mais', async () => {
+    const wrapper = montar({ etapa: 'executar_acao' });
+    expect(wrapper.find('[data-feitos]').exists()).toBe(false);
+
+    await passo(
+      wrapper,
+      {
+        etapa: 'executar_acao',
+        feitos: {
+          total: 5,
+          ultimos: ['Criei a C.', 'Criei a B.', 'Criei a A.'],
+        },
+      },
+      0
+    );
+    expect(wrapper.findAll('[data-feitos] li').map(li => li.text())).toEqual([
+      'Criei a C.',
+      'Criei a B.',
+      'Criei a A.',
+    ]);
+    expect(wrapper.find('[data-feitos]').text()).toContain('READY_MORE');
+    expect(wrapper.find('[data-feitos]').text()).toContain('READY_CAN_CLOSE');
+    expect(wrapper.emitted('cresceu')).toBeTruthy();
+  });
+
   it('cada frase fica 1 segundo, e a última é a que vale', async () => {
     const wrapper = montar({ etapa: 'ler_anexo' });
 
@@ -46,6 +98,13 @@ describe('GuideAoVivo', () => {
 
     await vi.advanceTimersByTimeAsync(800);
     expect(frase(wrapper)).toBe('AUTONOMIA_GUIDE.STEP.PUT_TOGETHER');
+  });
+
+  // A frase nova pode ocupar mais linhas: sem o aviso, ela ficava atrás do campo.
+  it('a frase trocou: avisa a conversa, que rola até ela', async () => {
+    const wrapper = montar(null);
+    await passo(wrapper, { fala: 'Vou olhar as vendas perdidas.' }, 1000);
+    expect(wrapper.emitted('cresceu')).toHaveLength(1);
   });
 
   it('o texto surge correndo no lugar da etapa, e avisa que cresceu', async () => {

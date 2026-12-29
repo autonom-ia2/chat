@@ -18,7 +18,9 @@ import {
   usePedidoPendente,
 } from 'dashboard/composables/useGuiaPedido';
 
-vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: key => key }) }));
+vi.mock('vue-i18n', () => ({
+  useI18n: () => ({ t: key => key, locale: { value: 'pt_BR' } }),
+}));
 // Espião estável: `useRouter()` roda de novo a cada teste, e um `vi.fn()`
 // novo a cada chamada não deixaria como afirmar QUAL rota o clique pediu.
 const { routerPush, routerReplace, rotaAtual, abrirGuia, aoNavegar } =
@@ -95,6 +97,7 @@ vi.mock('dashboard/api/autonomiaGuide', () => ({
     recusarAcao: vi.fn(() => Promise.resolve()),
     enviarArquivo: vi.fn(),
     transcrever: vi.fn(),
+    revisao: vi.fn(() => new Promise(() => {})),
     // #861 — sem conversa guardada, a não ser no teste que diz o contrário.
     conversaAtual: vi.fn(() => Promise.resolve({ data: {} })),
     conversa: vi.fn(),
@@ -138,9 +141,8 @@ const ACAO = {
 };
 
 // `t` é substituível (revisão #637 do PR): a maioria dos testes só precisa da CHAVE de volta, mas
-// o teste de interpolação do rótulo (`AUTONOMIA_GUIDE.GO_TO_SCREEN_NAMED`) precisa do texto FINAL,
-// com `{rotulo}`/`{titulo}`/`{numero}` substituídos — senão duas chaves diferentes ("Ir para: X" e
-// "Ir para a tela 2") virariam a mesma string e o teste não provaria nada.
+// o teste do nome no botão precisa do texto FINAL, com `{titulo}`/`{numero}` substituídos — senão
+// "Ir para a tela 2" sairia só como a chave e o teste não provaria nada.
 const mountGuide = ({ t = key => key } = {}) =>
   mount(AutonomiaGuideContainer, {
     attachTo: document.body,
@@ -161,7 +163,7 @@ const interpolar = (modelo, params) =>
 // que os testes de interpolação usam — duplicar aqui é o preço de testar o texto final sem montar
 // o vue-i18n de verdade.
 const MENSAGENS_PT = {
-  'AUTONOMIA_GUIDE.GO_TO_SCREEN_NAMED': 'Ir para: {rotulo}',
+  'AUTONOMIA_GUIDE.GO_TO_SCREEN': 'Ir para a tela',
   'AUTONOMIA_GUIDE.GO_TO_SCREEN_NUMBERED': 'Ir para a tela {numero}',
   'AUTONOMIA_GUIDE.READ_ARTICLE_NAMED': 'Ler: {titulo}',
 };
@@ -170,7 +172,7 @@ const tComInterpolacao = (chave, params) =>
   interpolar(MENSAGENS_PT[chave] || chave, params);
 
 // Comparação EXATA, não `includes` (revisão #637 do PR): com `includes`, o botão
-// "AUTONOMIA_GUIDE.GO_TO_SCREEN_NAMED" passaria também num `findByLabel(wrapper,
+// "AUTONOMIA_GUIDE.GO_TO_SCREEN_NUMBERED" passaria também num `findByLabel(wrapper,
 // 'AUTONOMIA_GUIDE.GO_TO_SCREEN')" — são chaves diferentes, e o teste não pegaria o rótulo trocado.
 const findByLabel = (wrapper, chave) =>
   wrapper.findAll('button').find(botao => botao.text() === chave);
@@ -425,6 +427,97 @@ describe('AutonomiaGuideContainer', () => {
     expect(wrapper.get('[data-sem-desfazer]').text()).toBe(
       'AUTONOMIA_GUIDE.ACTION_CARD.NO_UNDO_AFTER_NO'
     );
+  });
+
+  // #4085 — o que o Desfazer alcança não assusta antes do "Sim", e depois dele o
+  // cartão vira "O que eu fiz", no mesmo lugar.
+  describe('a ação que volta', () => {
+    const descricao = {
+      frase: 'Criar a etiqueta vip.',
+      detalhe: 'Aparece no menu: Sim',
+      tem_desfazer: true,
+    };
+    const feito = (extra = {}) => ({
+      id: 9,
+      passos: [{ acao: 'POST labels', frase: descricao.frase, ok: true }],
+      pendencias: [],
+      desfazivel: true,
+      desfeita_em: null,
+      expira_em: '2026-12-30T12:00:00Z',
+      criada_em: '2026-12-25T12:00:00Z',
+      relatorio: null,
+      ...extra,
+    });
+    const abrir = async (dados = {}) => {
+      useAutonomiaGuideStore().addAssistantMessage({
+        content: 'Posso criar uma etiqueta.',
+        acao: { nome: 'POST labels', dados: {}, descricao },
+        pedidoId: 'p1',
+        ...dados,
+      });
+      wrapper = mountGuide();
+      await flushPromises();
+    };
+    const tocar = async rotulo => {
+      await findByLabel(wrapper, rotulo).trigger('click');
+      await flushPromises();
+    };
+
+    it('não diz que não tem volta, nem antes nem depois do "Não"', async () => {
+      await abrir();
+      expect(wrapper.find('[data-sem-desfazer]').exists()).toBe(false);
+
+      await tocar('AUTONOMIA_GUIDE.ACTION.CANCEL');
+      expect(wrapper.get('[data-sem-desfazer]').text()).toBe(
+        'AUTONOMIA_GUIDE.ACTION_CARD.AFTER_NO'
+      );
+    });
+
+    it('depois do "Sim", mostra o que foi feito com o Desfazer', async () => {
+      AutonomiaGuideAPI.executarAcao.mockResolvedValue({
+        data: { mensagem: 'Pronto, feito.', execucao: feito() },
+      });
+      await abrir();
+      await tocar('AUTONOMIA_GUIDE.ACTION.CONFIRM');
+
+      expect(wrapper.find('[data-cartao-acao]').exists()).toBe(false);
+      const cartao = wrapper.getComponent({ name: 'GuideExecucao' });
+      expect(cartao.text()).toContain(descricao.frase);
+      expect(findByLabel(wrapper, 'AUTONOMIA_GUIDE.DONE.UNDO')).toBeTruthy();
+      expect(wrapper.text()).not.toContain('Pronto, feito.');
+      expect(wrapper.text()).not.toContain(descricao.detalhe);
+      // O botão tocado sumiu: quem usa teclado segue dali.
+      expect(document.activeElement).toBe(cartao.element);
+    });
+
+    it('na conversa reaberta, continua no lugar do cartão', async () => {
+      await abrir({ acaoEstado: 'feita', acaoExecucao: feito() });
+
+      expect(wrapper.find('[data-cartao-acao]').exists()).toBe(false);
+      expect(findByLabel(wrapper, 'AUTONOMIA_GUIDE.DONE.UNDO')).toBeTruthy();
+    });
+
+    it('sem ter o que desfazer, fica o cartão com o resultado', async () => {
+      await abrir({ acaoEstado: 'feita', acaoResultado: 'Pronto, feito.' });
+
+      expect(wrapper.get('[data-cartao-acao]').text()).toContain(
+        'Pronto, feito.'
+      );
+    });
+
+    it('desfeita em outro lugar, o cartão acompanha', async () => {
+      await abrir({ acaoEstado: 'feita', acaoExecucao: feito() });
+      useAutonomiaGuideStore().atualizarExecucao(
+        feito({
+          desfazivel: false,
+          desfeita_em: '2026-12-25T13:00:00Z',
+          relatorio: { desfeitas: 1, conflitos: [] },
+        })
+      );
+      await flushPromises();
+
+      expect(findByLabel(wrapper, 'AUTONOMIA_GUIDE.DONE.UNDO')).toBeFalsy();
+    });
   });
 
   // #4085 — ligada a automação, o cartão continua dizendo como parar.
@@ -802,493 +895,106 @@ describe('AutonomiaGuideContainer', () => {
       await flushPromises();
       expect(findByLabel(wrapper, semPublico.rotulo)).toBeFalsy();
     });
+  });
 
-    // #4212 — em vez de tocar em "Escolher outra hora", ela escreve a hora nova.
-    describe('a mesma ação volta corrigida, com a que esperava', () => {
-      const PROXIMA = {
-        pedido_id: 'p2',
-        nome: 'apagar_etiqueta',
-        dados: { id: 3 },
-        descricao: { frase: 'Vou apagar a etiqueta antiga.' },
-        fila: { posicao: 2, total: 2 },
-      };
-      const fila = { posicao: 1, total: 2, proximas: [PROXIMA] };
-      const CORRIGIDA = {
-        ...CAMPANHA,
-        descricao: { frase: 'Mandar amanhã às 15h.' },
-        no_lugar_de: ['p1'],
-        fila,
-      };
-      const cartoes = () => wrapper.findAll('[data-cartao-acao]');
-      const conferir = async () => {
-        await flushPromises();
-        expect(cartoes()).toHaveLength(2);
-        expect(cartoes()[0].findAll('button')).toHaveLength(0);
-        expect(cartoes()[0].classes('border-n-amber-7')).toBe(false);
-        // Ela não disse "Não" a este.
-        expect(cartoes()[0].text()).not.toContain(
-          'AUTONOMIA_GUIDE.ACTION.CANCELLED'
-        );
-        expect(cartoes()[1].text()).toContain('Mandar amanhã às 15h.');
-
-        AutonomiaGuideAPI.executarAcao.mockResolvedValue({
-          data: { mensagem: 'Agendada.' },
-        });
-        const relogio = depois();
-        await findByLabel(wrapper, 'AUTONOMIA_GUIDE.ACTION.CONFIRM').trigger(
-          'click'
-        );
-        await flushPromises();
-        relogio.mockRestore();
-
-        expect(cartoes()).toHaveLength(3);
-        expect(cartoes()[2].text()).toContain('Vou apagar a etiqueta antiga.');
-        expect(cartoes()[2].findAll('button').length).toBeGreaterThan(0);
-        expect(AutonomiaGuideAPI.recusarAcao).not.toHaveBeenCalled();
-      };
-
-      it('na hora', async () => {
-        await tocarTarde({ fila });
-        const store = useAutonomiaGuideStore();
-        store.addUserMessage('Amanhã às 15h');
-        store.addAssistantMessage({
-          content: 'Confira.',
-          acao: CORRIGIDA,
-          pedidoId: 'p3',
-        });
-        expect(store.messages.find(m => m.pedidoId === 'p1')).toMatchObject({
-          acaoEstado: 'cancelada',
-          acaoSubstituida: true,
-          acao: { fila: { proximas: [] } },
-        });
-
-        await conferir();
+  // #4085 — o cartão é a ideia do Guia. Em vez de tocar nele, a pessoa escreve.
+  describe('a pessoa responde ao cartão na conversa', () => {
+    const PROXIMA = {
+      pedido_id: 'p2',
+      nome: 'apagar_etiqueta',
+      dados: { id: 3 },
+      descricao: { frase: 'Vou apagar a etiqueta antiga.' },
+      fila: { posicao: 2, total: 2 },
+    };
+    const fila = { posicao: 1, total: 2, proximas: [PROXIMA] };
+    const NOVA = {
+      ...ACAO,
+      descricao: { frase: 'Vou criar o funil Pós-venda.' },
+    };
+    const cartoes = () => wrapper.findAll('[data-cartao-acao]');
+    const pergunta = cartao => cartao.classes('border-n-amber-7');
+    const responder = async (resposta, acao = ACAO) => {
+      useAutonomiaGuideStore().addAssistantMessage({
+        content: 'Posso criar?',
+        acao,
+        pedidoId: 'p1',
       });
+      pedidoAberto();
+      AutonomiaGuideAPI.resposta.mockResolvedValue({ data: resposta });
+      wrapper = mountGuide();
+      await perguntar(wrapper, 'pode criar');
+      await esperarUmaBusca();
+      await flushPromises();
+    };
+    const paradoSemRecusa = cartao => {
+      expect(pergunta(cartao)).toBe(false);
+      expect(cartao.findAll('button')).toHaveLength(0);
+      // Ela não disse "Não" a este.
+      expect(cartao.text()).not.toContain('AUTONOMIA_GUIDE.ACTION.CANCELLED');
+    };
 
-      it('ao reabrir a conversa', async () => {
-        const turno = (pedidoId, pergunta, acao, estado = null) => ({
-          pedido_id: pedidoId,
-          pergunta,
+    it.each([
+      ['respondeu', { status: 'done', available: true, text: 'Pronto.' }],
+      ['ficou sem texto', { status: 'done', available: true, retido: true }],
+      ['falhou depois de fazer', { status: 'failed' }],
+    ])('o Guia fez na hora e %s: o cartão para', async (_, resposta) => {
+      await responder({ ...resposta, cartoes_respondidos: ['p1'] });
+
+      expect(cartoes()).toHaveLength(1);
+      paradoSemRecusa(cartoes()[0]);
+      expect(AutonomiaGuideAPI.executarAcao).not.toHaveBeenCalled();
+      expect(AutonomiaGuideAPI.recusarAcao).not.toHaveBeenCalled();
+    });
+
+    it('a próxima da fila aparece', async () => {
+      await responder(
+        {
           status: 'done',
-          resposta: 'Confira.',
-          acao,
-          acao_estado: estado,
-        });
-        const antiga = {
-          ...CAMPANHA,
-          descricao: { frase: 'Mandar às 10h.', conserto },
-          fila: { posicao: 1, total: 2 },
-        };
-        useAutonomiaGuideStore().hidratar({
-          id: 9,
-          turnos: [
-            turno('p1', 'Manda e apaga', antiga, 'cancelada'),
-            turno('p3', 'Amanhã às 15h', CORRIGIDA),
-          ],
-        });
-        wrapper = mountGuide();
-
-        await conferir();
-      });
-
-      // A aba ficou aberta com o cartão antigo; a correção foi pedida em outra.
-      it('o toque numa aba atrasada não manda nada e traz o cartão novo', async () => {
-        await tocarTarde({ fila });
-        useAutonomiaGuideStore().definirConversa(9);
-        const turno = (pedidoId, acao, estado = null) => ({
-          pedido_id: pedidoId,
-          pergunta: `Pergunta ${pedidoId}`,
-          status: 'done',
-          resposta: 'Confira.',
-          acao,
-          acao_estado: estado,
-        });
-        AutonomiaGuideAPI.conversa.mockResolvedValueOnce({
-          data: {
-            id: 9,
-            turnos: [
-              turno(
-                'p1',
-                { ...CAMPANHA, fila: { posicao: 1, total: 2 } },
-                'cancelada'
-              ),
-              turno('p3', CORRIGIDA),
-            ],
-          },
-        });
-        AutonomiaGuideAPI.executarAcao.mockRejectedValueOnce({
-          response: {
-            status: 409,
-            data: {
-              acao_estado: 'corrigida',
-              error: 'Isto mudou.',
-              conversa_id: 9,
-            },
-          },
-        });
-        const relogio = depois();
-        await findByLabel(wrapper, conserto.mesmo_assim).trigger('click');
-        await flushPromises();
-        relogio.mockRestore();
-
-        expect(AutonomiaGuideAPI.conversa).toHaveBeenCalledExactlyOnceWith(9);
-        await conferir();
-      });
-
-      it('a que esperava voltou completa: ela não aparece de novo na fila antiga', async () => {
-        const store = useAutonomiaGuideStore();
-        store.addAssistantMessage({
-          content: 'Confira.',
-          acao: { ...CAMPANHA, descricao: { frase: 'Mandar hoje.' }, fila },
-          pedidoId: 'p1',
-        });
-        store.addAssistantMessage({
-          content: 'Confira.',
-          acao: {
-            nome: 'apagar_etiqueta',
-            dados: { id: 3 },
-            descricao: { frase: 'Vou apagar a etiqueta certa.' },
-            no_lugar_de: ['p2'],
-          },
-          pedidoId: 'p3',
-        });
-        wrapper = mountGuide();
-        await flushPromises();
-        AutonomiaGuideAPI.executarAcao.mockResolvedValue({
-          data: { mensagem: 'Agendada.' },
-        });
-        expect(cartoes()[0].findAll('button').length).toBeGreaterThan(0);
-        await findByLabel(
-          cartoes()[0],
-          'AUTONOMIA_GUIDE.ACTION.CONFIRM'
-        ).trigger('click');
-        await flushPromises();
-
-        expect(cartoes()).toHaveLength(2);
-        expect(cartoes()[1].text()).toContain('Vou apagar a etiqueta certa.');
-        expect(wrapper.text()).not.toContain('Vou apagar a etiqueta antiga.');
-      });
-
-      it('a antiga foi confirmada antes: a corrigida chega parada, sem perguntar', async () => {
-        useAutonomiaGuideStore().addAssistantMessage({
-          content: 'Confira.',
-          acao: {
-            ...CAMPANHA,
-            descricao: { frase: 'Mandar amanhã às 15h.' },
-            ja_foi: true,
-          },
-          pedidoId: 'p3',
-        });
-        wrapper = mountGuide();
-        await flushPromises();
-
-        expect(cartoes()[0].classes('border-n-amber-7')).toBe(false);
-        expect(cartoes()[0].text()).toContain(
-          'AUTONOMIA_GUIDE.ACTION.ALREADY_SENT'
-        );
-        expect(cartoes()[0].text()).not.toContain(
-          'AUTONOMIA_GUIDE.ACTION.CANCELLED'
-        );
-        // O botão diz o que faz: ela não toca achando que muda a hora.
-        expect(cartoes()[0].text()).toContain(
-          'AUTONOMIA_GUIDE.ACTION.AGAIN_NO_UNDO'
-        );
-        expect(
-          findByLabel(wrapper, 'AUTONOMIA_GUIDE.ACTION.SEND_AGAIN')
-        ).toBeTruthy();
-      });
-
-      it('a parada leva à campanha que já existe, e mandar as duas fica embaixo', async () => {
-        useAutonomiaGuideStore().addAssistantMessage({
-          content: 'Confira.',
-          acao: {
-            ...CAMPANHA,
-            descricao: { frase: 'Mandar amanhã às 15h.', volta: 'Dá.' },
-            ja_foi: true,
-            onde_ver: { route_name: 'campaigns_journey_index', params: {} },
-          },
-          pedidoId: 'p3',
-        });
-        wrapper = mountGuide();
-        await flushPromises();
-
-        const botoes = cartoes()[0].findAll('button');
-        expect(botoes.map(botao => botao.text())).toEqual([
-          'AUTONOMIA_GUIDE.ACTION.SEE_CAMPAIGN',
-          'AUTONOMIA_GUIDE.ACTION.SEND_AGAIN',
-        ]);
-        // Agendada dá para cancelar: não assusta.
-        expect(cartoes()[0].text()).not.toContain('AGAIN_NO_UNDO');
-        await botoes[0].trigger('click');
-        expect(routerPush).toHaveBeenCalledWith(
-          expect.objectContaining({ name: 'campaigns_journey_index' })
-        );
-        expect(AutonomiaGuideAPI.executarAcao).not.toHaveBeenCalled();
-      });
-
-      describe('duas paradas', () => {
-        const parada = (frase, posicao) => ({
-          ...CAMPANHA,
-          descricao: { frase },
-          ja_foi: true,
-          onde_ver: { route_name: 'campaigns_journey_index', params: {} },
-          fila: { posicao, total: 2 },
-        });
-        const chegar = () => {
-          const primeira = parada('Mandar o Natal.', 1);
-          primeira.fila.proximas = [
-            { ...parada('Mandar o Ano Novo.', 2), pedido_id: 'p4' },
-          ];
-          useAutonomiaGuideStore().addAssistantMessage({
-            content: 'Confira.',
-            acao: primeira,
-            pedidoId: 'p3',
-          });
-        };
-
-        it('aparecem juntas, cada uma com os botões dela', async () => {
-          chegar();
-          wrapper = mountGuide();
-          await flushPromises();
-
-          expect(cartoes()).toHaveLength(2);
-          expect(cartoes()[1].text()).toContain('Mandar o Ano Novo.');
-          cartoes().forEach(cartao =>
-            expect(cartao.findAll('button').map(botao => botao.text())).toEqual(
-              [
-                'AUTONOMIA_GUIDE.ACTION.SEE_CAMPAIGN',
-                'AUTONOMIA_GUIDE.ACTION.SEND_AGAIN',
-              ]
-            )
-          );
-        });
-
-        // Cada fala começa 900 abaixo da anterior.
-        const medir = () => {
-          const conversa = wrapper.find('[role="log"]').element;
-          Object.defineProperties(conversa, {
-            scrollHeight: { value: 5000 },
-            clientHeight: { value: 500 },
-          });
-          vi.spyOn(
-            Element.prototype,
-            'getBoundingClientRect'
-          ).mockImplementation(function medida() {
-            if (this === conversa) return { top: 0, bottom: 500 };
-            const falas = [...conversa.querySelectorAll('[data-fala]')];
-            const top = 900 * (falas.indexOf(this) + 1) - conversa.scrollTop;
-            return { top, bottom: top + 800 };
-          });
-          return conversa;
-        };
-        afterEach(() => vi.restoreAllMocks());
-
-        it('a conversa chega no começo da primeira, e o toque nela não a tira do lugar', async () => {
-          wrapper = mountGuide();
-          await flushPromises();
-          const conversa = medir();
-          chegar();
-          await flushPromises();
-          expect(conversa.scrollTop).toBe(884);
-
-          AutonomiaGuideAPI.executarAcao.mockResolvedValueOnce({
-            data: { acao_estado: 'feita', mensagem: 'Pronto.' },
-          });
-          await cartoes()[0].findAll('button')[1].trigger('click');
-          await flushPromises();
-          expect(AutonomiaGuideAPI.executarAcao).toHaveBeenCalledOnce();
-          expect(conversa.scrollTop).toBe(884);
-        });
-
-        it('aberta pelo histórico, com o mesmo tamanho da anterior, também', async () => {
-          const store = useAutonomiaGuideStore();
-          store.addUserMessage('um');
-          store.addAssistantMessage({ content: 'dois' });
-          store.addUserMessage('três');
-          wrapper = mountGuide();
-          await flushPromises();
-          const conversa = medir();
-          const proximas = [
-            { ...parada('Mandar o Ano Novo.', 2), pedido_id: 'p4' },
-          ];
-          const acao = parada('Mandar o Natal.', 1);
-          store.hidratar({
-            id: 7,
-            turnos: [
-              {
-                pedido_id: 'p3',
-                status: 'done',
-                pergunta: 'manda as duas',
-                resposta: 'Confira.',
-                acao: { ...acao, fila: { ...acao.fila, proximas } },
-              },
-            ],
-          });
-          await flushPromises();
-          expect(cartoes()).toHaveLength(2);
-          expect(conversa.scrollTop).toBe(884);
-        });
-
-        it('atrás da que a pessoa acabou de responder, o desfecho dela continua à vista', async () => {
-          const store = useAutonomiaGuideStore();
-          const primeira = {
-            ...CAMPANHA,
-            descricao: { frase: 'Mandar a Páscoa.' },
-            fila: {
-              posicao: 1,
-              total: 3,
-              proximas: [2, 3].map(posicao => ({
-                ...parada(`Mandar a ${posicao}.`, posicao),
-                pedido_id: `f${posicao}`,
-              })),
-            },
-          };
-          store.addAssistantMessage({
-            content: 'Confira.',
-            acao: primeira,
-            pedidoId: 'f1',
-          });
-          wrapper = mountGuide();
-          await flushPromises();
-          const conversa = medir();
-          conversa.scrollTop = 900;
-          AutonomiaGuideAPI.executarAcao.mockResolvedValueOnce({
-            data: { acao_estado: 'feita', mensagem: 'Pronto.' },
-          });
-          await findByLabel(wrapper, 'AUTONOMIA_GUIDE.ACTION.CONFIRM').trigger(
-            'click'
-          );
-          await flushPromises();
-          expect(cartoes()).toHaveLength(3);
-          // A segunda fala vai de 1800 a 2600: entra o preciso, e não o fim da conversa (5000).
-          expect(conversa.scrollTop).toBe(2116);
-        });
-      });
-
-      it('o toque no cartão que mudou de conversa abre a conversa nova', async () => {
-        const store = useAutonomiaGuideStore();
-        store.definirConversa(9);
-        store.addAssistantMessage({
-          content: 'Confira.',
-          acao: { ...CAMPANHA, descricao: { frase: 'Mandar hoje.' } },
-          pedidoId: 'p1',
-        });
-        wrapper = mountGuide();
-        await flushPromises();
-        AutonomiaGuideAPI.conversa.mockResolvedValue({
-          data: { id: 12, turnos: [] },
-        });
-        AutonomiaGuideAPI.executarAcao.mockRejectedValueOnce({
-          response: {
-            status: 409,
-            data: { acao_estado: 'corrigida', conversa_id: 12 },
-          },
-        });
-        await findByLabel(wrapper, 'AUTONOMIA_GUIDE.ACTION.CONFIRM').trigger(
-          'click'
-        );
-        await flushPromises();
-        expect(AutonomiaGuideAPI.conversa).toHaveBeenCalledExactlyOnceWith(12);
-      });
-
-      it.each([
-        [12, 'MOVED', ['AUTONOMIA_GUIDE.ACTION.SEE_NEW_CARD']],
-        [null, 'MOVED_GONE', []],
-        [
-          null,
-          'MOVED_DONE',
-          ['AUTONOMIA_GUIDE.ACTION.SEE_CAMPAIGN'],
-          { route_name: 'campaigns_journey_index', params: {} },
-        ],
-      ])(
-        'reaberto, o que mudou de conversa (%s) diz %s, sem o "Sim"',
-        async (id, frase, botoes, ondeVer) => {
-          useAutonomiaGuideStore().addAssistantMessage({
-            content: 'Confira.',
-            acao: {
-              ...CAMPANHA,
-              mudou: { conversa_id: id, onde_ver: ondeVer },
-            },
-            acaoEstado: 'cancelada',
-            pedidoId: 'p1',
-          });
-          wrapper = mountGuide();
-          await flushPromises();
-          expect(cartoes()[0].find('[data-mudou]').text()).toBe(
-            `AUTONOMIA_GUIDE.ACTION.${frase}`
-          );
-          expect(
-            cartoes()[0]
-              .findAll('button')
-              .map(botao => botao.text())
-          ).toEqual(botoes);
-        }
+          available: true,
+          text: 'Pronto.',
+          cartoes_respondidos: ['p1'],
+        },
+        { ...ACAO, fila }
       );
 
-      it('a parada cuja hora passou no toque pergunta como as outras, também depois do "Não"', async () => {
-        useAutonomiaGuideStore().addAssistantMessage({
-          content: 'Confira.',
-          acao: { ...CAMPANHA, ja_foi: true },
-          pedidoId: 'p3',
-        });
-        AutonomiaGuideAPI.executarAcao.mockRejectedValueOnce({
-          response: {
-            status: 422,
-            data: {
-              acao_estado: 'hora_passou',
-              error: conserto.falta,
-              descricao: { frase: 'Mandar às 10h.', conserto },
-            },
-          },
-        });
-        AutonomiaGuideAPI.recusarAcao.mockResolvedValue({});
-        wrapper = mountGuide();
-        await flushPromises();
-        const relogio = depois();
-        await findByLabel(wrapper, 'AUTONOMIA_GUIDE.ACTION.SEND_AGAIN').trigger(
-          'click'
-        );
-        await flushPromises();
-        relogio.mockRestore();
-        expect(findByLabel(wrapper, conserto.rotulo)).toBeTruthy();
+      expect(cartoes()).toHaveLength(2);
+      paradoSemRecusa(cartoes()[0]);
+      expect(cartoes()[1].text()).toContain('Vou apagar a etiqueta antiga.');
+      expect(pergunta(cartoes()[1])).toBe(true);
+    });
 
-        const maisTarde = vi
-          .spyOn(Date, 'now')
-          .mockReturnValue(Date.now() + 5000);
-        await findByLabel(wrapper, conserto.nao).trigger('click');
-        await flushPromises();
-        maisTarde.mockRestore();
-
-        expect(cartoes()[0].text()).toContain(
-          'AUTONOMIA_GUIDE.ACTION.CANCELLED'
-        );
-        expect(cartoes()[0].text()).not.toContain(
-          'AUTONOMIA_GUIDE.ACTION.ALREADY_SENT'
-        );
+    it('o cartão novo toma o lugar do antigo', async () => {
+      await responder({
+        status: 'done',
+        available: true,
+        text: 'Confira.',
+        acao: { ...NOVA, no_lugar_de: ['p1'] },
       });
 
-      it('parada e ainda falta algo: diz por que parou, sem pergunta nem botão', async () => {
-        useAutonomiaGuideStore().addAssistantMessage({
-          content: 'Confira.',
-          acao: {
-            ...CAMPANHA,
-            descricao: {
-              frase: 'Mandar amanhã às 15h.',
-              conserto: { falta: 'Falta o número.', rotulo: 'Escolher' },
-            },
-            ja_foi: true,
-          },
-          pedidoId: 'p3',
-        });
-        wrapper = mountGuide();
-        await flushPromises();
+      expect(cartoes()).toHaveLength(2);
+      paradoSemRecusa(cartoes()[0]);
+      expect(cartoes()[1].text()).toContain('Vou criar o funil Pós-venda.');
+      expect(pergunta(cartoes()[1])).toBe(true);
+    });
 
-        expect(cartoes()[0].text()).toContain(
-          'AUTONOMIA_GUIDE.ACTION.ALREADY_SENT'
-        );
-        expect(cartoes()[0].text()).not.toContain('Falta o número.');
-        expect(cartoes()[0].findAll('button')).toHaveLength(0);
+    it('reaberta a conversa, ele continua parado', async () => {
+      useAutonomiaGuideStore().hidratar({
+        id: 9,
+        turnos: [
+          {
+            pedido_id: 'p1',
+            pergunta: 'cria um funil',
+            status: 'done',
+            resposta: 'Posso criar?',
+            acao: { ...ACAO, respondida: true },
+            acao_estado: 'cancelada',
+          },
+        ],
       });
+      wrapper = mountGuide();
+      await flushPromises();
+
+      paradoSemRecusa(cartoes()[0]);
     });
   });
 
@@ -2113,13 +1819,15 @@ describe('AutonomiaGuideContainer', () => {
     wrapper = mountGuide();
     await flushPromises();
 
-    // Revisão #637 do PR: sem título de seção para os botões de tela — o texto de
-    // cada botão já diz "Ir para", repetir isso acima deles seria redundante.
+    // Revisão #637 do PR: sem título de seção para os botões de tela — o nome e a
+    // seta já dizem que cada um leva a uma tela.
     expect(wrapper.text()).not.toContain('AUTONOMIA_GUIDE.GO_TO_SECTION');
     expect(wrapper.text()).toContain('AUTONOMIA_GUIDE.READ_SECTION');
     const irPara = wrapper
       .findAll('button')
-      .filter(b => b.text().includes('AUTONOMIA_GUIDE.GO_TO_SCREEN_NAMED'));
+      .filter(b =>
+        ['Etiquetas', 'Nova caixa', 'Primeiros passos'].includes(b.text())
+      );
     const ler = wrapper
       .findAll('button')
       .filter(b => b.text().includes('AUTONOMIA_GUIDE.READ_ARTICLE_NAMED'));
@@ -2139,8 +1847,23 @@ describe('AutonomiaGuideContainer', () => {
     await flushPromises();
 
     expect(wrapper.text()).not.toContain('AUTONOMIA_GUIDE.READ_SECTION');
-    expect(findByLabel(wrapper, 'AUTONOMIA_GUIDE.GO_TO_SCREEN')).toBeTruthy();
+    expect(findByLabel(wrapper, 'Etiquetas')).toBeTruthy();
     expect(findByLabel(wrapper, 'AUTONOMIA_GUIDE.READ_ARTICLE')).toBeTruthy();
+  });
+
+  // #4082 — o botão tem o nome que o Guia cita na resposta; sem nome, a frase de sempre.
+  it.each([
+    ['com nome', 'TELA_A', 'Etiquetas'],
+    ['sem nome', 'TELA_SEM_ROTULO', 'Ir para a tela'],
+  ])('names the only screen button (%s)', async (_, tela, botao) => {
+    useAutonomiaGuideStore().addAssistantMessage({
+      content: 'Aqui está.',
+      navigations: [{ TELA_A, TELA_SEM_ROTULO }[tela]],
+    });
+    wrapper = mountGuide({ t: tComInterpolacao });
+    await flushPromises();
+
+    expect(findByLabel(wrapper, botao)).toBeTruthy();
   });
 
   // Backend antigo (deploy blue/green, #636): manda só o campo singular
@@ -2156,19 +1879,19 @@ describe('AutonomiaGuideContainer', () => {
         navigation: TELA_A,
       },
     });
-    wrapper = mountGuide();
+    wrapper = mountGuide({ t: tComInterpolacao });
 
     await perguntar(wrapper, 'onde ficam as etiquetas?');
     await esperarUmaBusca();
     await flushPromises();
 
-    expect(findByLabel(wrapper, 'AUTONOMIA_GUIDE.GO_TO_SCREEN')).toBeTruthy();
+    expect(findByLabel(wrapper, 'Etiquetas')).toBeTruthy();
   });
 
   // Revisão #637 do PR: o rótulo chega no botão de verdade, interpolado — não
   // só a chave de tradução. Sem rótulo (TELA_B), o botão fica numerado pela
   // posição entre as telas VÁLIDAS, não pela posição na lista original.
-  it('shows the screen label on the "Ir para" button, interpolated, and numbers the ones without a label', async () => {
+  it('shows only the screen label on the button, and numbers the ones without a label', async () => {
     const store = useAutonomiaGuideStore();
     store.addAssistantMessage({
       content: 'Aqui.',
@@ -2177,18 +1900,14 @@ describe('AutonomiaGuideContainer', () => {
     wrapper = mountGuide({ t: tComInterpolacao });
     await flushPromises();
 
-    expect(findByLabel(wrapper, 'Ir para: Etiquetas')).toBeTruthy();
+    expect(findByLabel(wrapper, 'Etiquetas')).toBeTruthy();
     expect(findByLabel(wrapper, 'Ir para a tela 2')).toBeTruthy();
   });
 
   // #4083 — o servidor não confirmou uma ação: o botão diz o que a pessoa vai ver.
   it.each([
     ['sozinha', [], ['Ver a conversa com Rita']],
-    [
-      'com outra tela',
-      ['TELA_A'],
-      ['Ver a conversa com Rita', 'Ir para: Etiquetas'],
-    ],
+    ['com outra tela', ['TELA_A'], ['Ver a conversa com Rita', 'Etiquetas']],
   ])('uses the server button text as is (%s)', async (_, outras, botoes) => {
     const store = useAutonomiaGuideStore();
     store.addAssistantMessage({
@@ -2237,7 +1956,7 @@ describe('AutonomiaGuideContainer', () => {
       findByLabel(wrapper, texto).element.parentElement.style.display !==
         'none';
     expect(aVista('Ver o card de Rita')).toBe(fica);
-    expect(aVista('Ir para: Etiquetas')).toBe(false);
+    expect(aVista('Etiquetas')).toBe(false);
 
     observar.unmount();
     aoLado.remove();
@@ -2260,10 +1979,10 @@ describe('AutonomiaGuideContainer', () => {
       content: 'Aqui.',
       navigations: [TELA_A, recusada],
     });
-    wrapper = mountGuide();
+    wrapper = mountGuide({ t: tComInterpolacao });
     await flushPromises();
 
-    expect(findByLabel(wrapper, 'AUTONOMIA_GUIDE.GO_TO_SCREEN')).toBeTruthy();
+    expect(findByLabel(wrapper, 'Etiquetas')).toBeTruthy();
     expect(wrapper.text()).not.toContain('Fantasma');
   });
 
@@ -2276,10 +1995,7 @@ describe('AutonomiaGuideContainer', () => {
     wrapper = mountGuide();
     await flushPromises();
 
-    const botoes = wrapper
-      .findAll('button')
-      .filter(b => b.text().includes('AUTONOMIA_GUIDE.GO_TO_SCREEN_NAMED'));
-    await botoes[1].trigger('click');
+    await findByLabel(wrapper, 'Nova caixa').trigger('click');
 
     expect(routerPush).toHaveBeenCalledWith({
       name: 'settings_inbox_new',
@@ -3935,6 +3651,164 @@ describe('AutonomiaGuideContainer — conversa guardada', () => {
     expect(useAutonomiaGuideStore().messages[1].message.content).toBe(
       'Chegou.'
     );
+  });
+
+  // #4082 — a leitura em lote terminou: a resposta chega sem ninguém perguntar.
+  it('a leitura terminou: espera a resposta do Guia e a mostra uma vez só', async () => {
+    conversaGuardada([
+      turno({ revisao: { id: 3, status: 'rodando' }, resposta: 'Lendo.' }),
+    ]);
+    AutonomiaGuideAPI.resposta.mockResolvedValue({
+      data: { status: 'done', available: true, text: 'É o preço.' },
+    });
+    wrapper = mountGuide();
+    await flushPromises();
+    const cartao = wrapper.findComponent({ name: 'GuideRevisao' });
+
+    cartao.vm.$emit('concluiu', 'fim');
+    await flushPromises();
+    await esperarUmaBusca();
+    await flushPromises();
+    cartao.vm.$emit('concluiu', 'fim');
+    await flushPromises();
+    await esperarUmaBusca();
+
+    expect(AutonomiaGuideAPI.resposta).toHaveBeenCalledTimes(1);
+    expect(AutonomiaGuideAPI.resposta).toHaveBeenCalledWith('fim');
+    expect(
+      useAutonomiaGuideStore().messages.map(m => m.message.content)
+    ).toEqual([expect.any(String), 'Lendo.', 'É o preço.']);
+    expect(cartao.props('respondidos')).toContain('fim');
+  });
+
+  it('voltou horas depois de a leitura terminar: a resposta guardada aparece, e a conversa é relida até a rede deixar', async () => {
+    const lendo = turno({
+      revisao: { id: 3, status: 'concluida' },
+      resposta: 'Lendo.',
+    });
+    conversaGuardada([lendo]);
+    AutonomiaGuideAPI.conversa.mockRejectedValueOnce(new Error('rede'));
+    AutonomiaGuideAPI.conversa.mockResolvedValueOnce({
+      data: {
+        id: 7,
+        turnos: [
+          lendo,
+          turno({ pedido_id: 'fim', pergunta: '', resposta: 'É o preço.' }),
+        ],
+      },
+    });
+    wrapper = mountGuide();
+    await flushPromises();
+    wrapper
+      .findComponent({ name: 'GuideRevisao' })
+      .vm.$emit('respondeu', 'fim');
+    await flushPromises();
+    await vi.advanceTimersByTimeAsync(5000);
+    await flushPromises();
+    wrapper
+      .findComponent({ name: 'GuideRevisao' })
+      .vm.$emit('respondeu', 'fim');
+    await flushPromises();
+
+    expect(AutonomiaGuideAPI.conversa).toHaveBeenCalledTimes(2);
+    expect(AutonomiaGuideAPI.conversa).toHaveBeenCalledWith(7);
+    expect(
+      useAutonomiaGuideStore().messages.map(m => m.message.content)
+    ).toEqual(['quantos funis?', 'Lendo.', 'É o preço.']);
+  });
+
+  it('escolheu um de dois WhatsApps escrevendo: o outro continua no cartão de cima', async () => {
+    const caixa = id => ({ id, name: `Loja ${id}`, via: 'gestor' });
+    const cartao = (...ids) => ({ tipo: 'whatsapp', caixas: ids.map(caixa) });
+    conversaGuardada([
+      turno({ na_conversa: cartao(1, 2) }),
+      turno({ pedido_id: 'p2', na_conversa: cartao(1) }),
+    ]);
+    wrapper = mountGuide();
+    await flushPromises();
+
+    const cartoes = wrapper
+      .findAllComponents({ name: 'GuideNaConversa' })
+      .map(um => um.props('cartao'));
+    expect(cartoes.map(um => um.caixas.map(({ id }) => id))).toEqual([
+      [2],
+      [1],
+    ]);
+    expect(cartoes[0].reaberta).toBe(true);
+  });
+
+  it('a resposta da leitura falhou: tentar de novo não repete o último pedido da pessoa', async () => {
+    conversaGuardada([
+      turno({ revisao: { id: 3, status: 'rodando' }, resposta: 'Lendo.' }),
+    ]);
+    AutonomiaGuideAPI.resposta.mockResolvedValue({
+      data: { status: 'failed' },
+    });
+    wrapper = mountGuide();
+    await flushPromises();
+    wrapper.findComponent({ name: 'GuideRevisao' }).vm.$emit('concluiu', 'fim');
+    await flushPromises();
+    await esperarUmaBusca();
+    await flushPromises();
+
+    expect(useAutonomiaGuideStore().messages.at(-1).repetir).toContain(
+      'REVISAO.RESPONDER'
+    );
+    expect(
+      wrapper.findComponent({ name: 'GuideRevisao' }).props('respondidos')
+    ).not.toContain('fim');
+  });
+
+  it('a resposta da leitura falhou depois de o Guia mexer na conta: o cartão segue com os motivos', async () => {
+    conversaGuardada([
+      turno({ revisao: { id: 3, status: 'rodando' }, resposta: 'Lendo.' }),
+    ]);
+    AutonomiaGuideAPI.resposta.mockResolvedValue({
+      data: {
+        status: 'failed',
+        execucao: { id: 9, passos: [{ frase: 'Criei.', ok: true }] },
+      },
+    });
+    wrapper = mountGuide();
+    await flushPromises();
+    wrapper.findComponent({ name: 'GuideRevisao' }).vm.$emit('concluiu', 'fim');
+    await flushPromises();
+    await esperarUmaBusca();
+    await flushPromises();
+
+    expect(useAutonomiaGuideStore().messages.at(-1).repetir).toBeNull();
+    expect(
+      wrapper.findComponent({ name: 'GuideRevisao' }).props('respondidos')
+    ).not.toContain('fim');
+  });
+
+  it('com uma pergunta em curso, a resposta da leitura espera a vez', async () => {
+    conversaGuardada([
+      turno({ revisao: { id: 3, status: 'rodando' }, resposta: 'Lendo.' }),
+    ]);
+    pedidoAberto();
+    AutonomiaGuideAPI.resposta.mockImplementation(id =>
+      Promise.resolve({
+        data: { status: 'done', available: true, text: `resposta ${id}` },
+      })
+    );
+    wrapper = mountGuide();
+    await flushPromises();
+    await perguntar(wrapper, 'e hoje?');
+    wrapper.findComponent({ name: 'GuideRevisao' }).vm.$emit('concluiu', 'fim');
+    await flushPromises();
+    expect(AutonomiaGuideAPI.resposta).not.toHaveBeenCalledWith('fim');
+
+    await esperarUmaBusca();
+    await flushPromises();
+    await esperarUmaBusca();
+    await flushPromises();
+
+    expect(
+      useAutonomiaGuideStore()
+        .messages.slice(-2)
+        .map(m => m.message.content)
+    ).toEqual(['resposta pedido-1', 'resposta fim']);
   });
 
   it('a ação que esperava confirmação volta com os botões, e confirmar guarda o desfecho', async () => {

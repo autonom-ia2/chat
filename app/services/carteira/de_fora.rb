@@ -12,9 +12,9 @@
 # achados no PDF não vão para o contato (decisão P5). A rotina da renovação só cria card para ele com o lembrete aceito
 # (Carteira::Renovacao::EntramHoje).
 module Carteira::DeFora
-  # O Guia não lê nem guarda o seguro de outra corretora por ninguém: é envio de arquivo, e o que é guardado depende do
-  # que a pessoa conferiu na tela. Apagar o seguro também fica só na tela.
-  SO_NA_TELA_DO_GUIA = {
+  # Um app conectado não lê, não guarda nem apaga o seguro de outra corretora: o que é guardado depende do que a pessoa
+  # conferiu na tela.
+  SO_NA_TELA_DOS_APPS = {
     'POST relacionamentos/pessoas/:id/seguros_de_fora/leitura' => 'seguro_de_fora',
     'GET relacionamentos/pessoas/:id/seguros_de_fora/leitura/:leitura_id' => 'seguro_de_fora',
     'POST relacionamentos/pessoas/:id/seguros_de_fora' => 'seguro_de_fora',

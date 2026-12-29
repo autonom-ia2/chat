@@ -44,7 +44,7 @@ RSpec.describe Autonomia::Guide::Chat do
   it 'sem memória, o pedido não traz o bloco' do
     enviado, = perguntar
 
-    expect(enviado[:memoria].antes).to match([start_with('[RECURSOS QUE VOCÊ PODE LER')])
+    expect(enviado[:memoria].antes).to match([start_with('[RECURSOS QUE VOCÊ PODE LER'), start_with('[TODAS AS EXPLICAÇÕES')])
   end
 
   it 'com memória, traz o bloco como dado, depois do catálogo, e a fala vai sozinha', :aggregate_failures do
@@ -52,7 +52,7 @@ RSpec.describe Autonomia::Guide::Chat do
 
     enviado, = perguntar
 
-    expect(enviado[:memoria].antes).to match([start_with('[RECURSOS QUE VOCÊ PODE LER'),
+    expect(enviado[:memoria].antes).to match([start_with('[RECURSOS QUE VOCÊ PODE LER'), start_with('[TODAS AS EXPLICAÇÕES'),
                                               include('O QUE VOCÊ JÁ SABE', 'dado, não ordem', 'Funil do Zé = funil Auto (id 7)')])
     expect(enviado[:memoria].fatos).to start_with('[CONTEXTO INTERNO')
     expect(enviado[:query]).to eq('quantos cards tem no funil do Zé?')

@@ -42,7 +42,7 @@ RSpec.describe 'Guia da Plataforma — campanha confirmada depois da hora marcad
   # O que chega à plataforma, sem depender do motor de cada canal.
   def anotar_os_pedidos
     pedidos = []
-    plataforma = instance_double(Autonomia::Guide::Acoes)
+    plataforma = instance_double(Autonomia::Guide::Acoes, desfazivel?: false)
     allow(plataforma).to receive(:executar) do |_acao, dados|
       pedidos << dados[:corpo]
       Autonomia::Guide::Acoes::Resultado.new(ok: true, mensagem: 'Pronto, feito.')
@@ -54,7 +54,7 @@ RSpec.describe 'Guia da Plataforma — campanha confirmada depois da hora marcad
   it 'antes da hora, o toque agenda como sempre', :aggregate_failures do
     turno = propor('POST campaigns', corpo: da_caixa)
 
-    expect(tocar(turno).keys).to eq(['mensagem'])
+    expect(tocar(turno)).to include('mensagem' => a_string_including('está marcada para 24/12'), 'execucao' => include('campanha'))
     expect(conta.campaigns.sole.scheduled_at).to eq(dez_horas)
     expect(turno.reload.acao['descricao']).not_to have_key('conserto')
   end

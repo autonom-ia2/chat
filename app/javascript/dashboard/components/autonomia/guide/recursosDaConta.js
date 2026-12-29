@@ -195,6 +195,7 @@ const RECURSOS = {
   ctwa_tracked_links: { telas: ['campaigns'] },
   brand_kits: { telas: ['campaigns'] },
   brand_kit_imports: { telas: ['campaigns'] },
+  whatsapp_template_consent: { telas: ['campaigns', 'settings/templates'] },
   whatsapp_template_suggestions: { telas: ['campaigns', 'settings/templates'] },
   ritmo_de_envio: { telas: ['campaigns'] },
   portals: { telas: ['portals'] },

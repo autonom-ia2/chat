@@ -178,8 +178,20 @@
     "controller": "api/v1/accounts/autonomia/agents/passagem#show",
     "parametros": []
   },
+  "autonomia/agents/:agent_id/plano": {
+    "controller": "api/v1/accounts/autonomia/agents/plano#show",
+    "parametros": []
+  },
+  "autonomia/agents/:agent_id/plano/historico": {
+    "controller": "api/v1/accounts/autonomia/agents/plano#historico",
+    "parametros": []
+  },
   "autonomia/agents/:agent_id/sources": {
     "controller": "api/v1/accounts/autonomia/agents/sources#index",
+    "parametros": []
+  },
+  "autonomia/agents/:agent_id/sources/:source_id/file": {
+    "controller": "api/v1/accounts/autonomia/agents/source_files#show",
     "parametros": []
   },
   "autonomia/agents/:agent_id/tools": {
@@ -306,6 +318,10 @@
     "controller": "api/v1/accounts/autonomia/ferramentas_prontas#index",
     "parametros": []
   },
+  "autonomia/ferramentas_prontas/experimentar/:pedido": {
+    "controller": "api/v1/accounts/autonomia/ferramentas_prontas#acompanhar",
+    "parametros": []
+  },
   "autonomia/ferramentas_prontas/sugestoes": {
     "controller": "api/v1/accounts/autonomia/ferramentas_prontas#sugestoes",
     "parametros": [
@@ -344,6 +360,18 @@
       "from",
       "to"
     ]
+  },
+  "autonomia/insurance/oferta": {
+    "controller": "api/v1/accounts/autonomia/insurance/oferta#show",
+    "parametros": []
+  },
+  "autonomia/insurance/plano": {
+    "controller": "api/v1/accounts/autonomia/insurance/plano#show",
+    "parametros": []
+  },
+  "autonomia/insurance/plano/historico": {
+    "controller": "api/v1/accounts/autonomia/insurance/plano#historico",
+    "parametros": []
   },
   "autonomia/insurance/quote_agent": {
     "controller": "api/v1/accounts/autonomia/insurance/quote_agent#show",
@@ -422,6 +450,18 @@
     "parametros": [
       "lead_ids"
     ]
+  },
+  "autonomia/prospecting/oferta": {
+    "controller": "api/v1/accounts/autonomia/prospecting/oferta#show",
+    "parametros": []
+  },
+  "autonomia/prospecting/plano": {
+    "controller": "api/v1/accounts/autonomia/prospecting/plano#show",
+    "parametros": []
+  },
+  "autonomia/prospecting/plano/historico": {
+    "controller": "api/v1/accounts/autonomia/prospecting/plano#historico",
+    "parametros": []
   },
   "autonomia/prospecting/searches": {
     "controller": "api/v1/accounts/autonomia/prospecting/searches#index",
@@ -521,6 +561,10 @@
       "status",
       "until"
     ]
+  },
+  "calls/agora": {
+    "controller": "api/v1/accounts/calls#agora",
+    "parametros": []
   },
   "campaign_imports": {
     "controller": "api/v1/accounts/campaign_imports#index",
@@ -1192,6 +1236,13 @@
       "updated_within"
     ]
   },
+  "conversations/:conversation_id/busca": {
+    "controller": "api/v1/accounts/conversations/busca#show",
+    "parametros": [
+      "antes_de",
+      "q"
+    ]
+  },
   "conversations/:conversation_id/comentario": {
     "controller": "api/v1/accounts/conversations/comentario#show",
     "parametros": []
@@ -1223,6 +1274,14 @@
   },
   "conversations/:conversation_id/pessoas_do_grupo": {
     "controller": "api/v1/accounts/conversations/pessoas_do_grupo#show",
+    "parametros": []
+  },
+  "conversations/:conversation_id/seguro_com_a_equipe": {
+    "controller": "api/v1/accounts/conversations/seguro_com_a_equipe#show",
+    "parametros": []
+  },
+  "conversations/:conversation_id/seguro_com_a_equipe/arquivos": {
+    "controller": "api/v1/accounts/conversations/seguro_com_a_equipe#arquivos",
     "parametros": []
   },
   "conversations/:id": {
@@ -2179,6 +2238,10 @@
     "controller": "api/v1/accounts/conference#token",
     "parametros": []
   },
+  "inboxes/:inbox_id/conferencia_do_site": {
+    "controller": "api/v1/accounts/inboxes/conferencia_do_site#show",
+    "parametros": []
+  },
   "inboxes/:inbox_id/csat_template": {
     "controller": "api/v1/accounts/inbox_csat_templates#show",
     "parametros": []
@@ -2559,6 +2622,10 @@
     "controller": "api/v1/accounts/relacionamentos/pessoas/seguros_de_fora#arquivos",
     "parametros": []
   },
+  "relacionamentos/pessoas/:id/seguros_de_fora/leitura/:leitura_id": {
+    "controller": "api/v1/accounts/relacionamentos/pessoas/seguros_de_fora#leitura",
+    "parametros": []
+  },
   "relacionamentos/pessoas/:pessoa_id/fidelidade": {
     "controller": "api/v1/accounts/relacionamentos/fidelidade#show",
     "parametros": []
@@ -2615,6 +2682,14 @@
   },
   "relacionamentos/seguros/:id/palavras": {
     "controller": "api/v1/accounts/relacionamentos/seguros/palavras#show",
+    "parametros": []
+  },
+  "relacionamentos/seguros/:id/pdf": {
+    "controller": "api/v1/accounts/relacionamentos/seguros/pdf#show",
+    "parametros": []
+  },
+  "relacionamentos/seguros/:id/pdf/leitura/:leitura_id": {
+    "controller": "api/v1/accounts/relacionamentos/seguros/pdf_leituras#show",
     "parametros": []
   },
   "relacionamentos/seguros/contagens": {
@@ -2846,9 +2921,206 @@
     "controller": "api/v1/accounts/tela_inicial#resumo",
     "parametros": []
   },
+  "v2/live_reports/conversation_metrics": {
+    "controller": "api/v2/accounts/live_reports#conversation_metrics",
+    "parametros": [
+      "group_by",
+      "team_id"
+    ]
+  },
+  "v2/live_reports/grouped_conversation_metrics": {
+    "controller": "api/v2/accounts/live_reports#grouped_conversation_metrics",
+    "parametros": [
+      "group_by",
+      "team_id"
+    ]
+  },
+  "v2/reports": {
+    "controller": "api/v2/accounts/reports#index",
+    "parametros": [
+      "business_hours",
+      "group_by",
+      "id",
+      "metric",
+      "since",
+      "timezone_offset",
+      "type",
+      "until"
+    ]
+  },
+  "v2/reports/agents": {
+    "controller": "api/v2/accounts/reports#agents",
+    "parametros": []
+  },
+  "v2/reports/bot_metrics": {
+    "controller": "api/v2/accounts/reports#bot_metrics",
+    "parametros": [
+      "since",
+      "until"
+    ]
+  },
+  "v2/reports/bot_summary": {
+    "controller": "api/v2/accounts/reports#bot_summary",
+    "parametros": [
+      "business_hours",
+      "group_by",
+      "id",
+      "since",
+      "timezone_offset",
+      "type",
+      "until"
+    ]
+  },
+  "v2/reports/conversation_traffic": {
+    "controller": "api/v2/accounts/reports#conversation_traffic",
+    "parametros": [
+      "timezone_offset"
+    ]
+  },
+  "v2/reports/conversations": {
+    "controller": "api/v2/accounts/reports#conversations",
+    "parametros": [
+      "page",
+      "type",
+      "user_id"
+    ]
+  },
+  "v2/reports/conversations_summary": {
+    "controller": "api/v2/accounts/reports#conversations_summary",
+    "parametros": []
+  },
+  "v2/reports/drilldown": {
+    "controller": "api/v2/accounts/reports#drilldown",
+    "motivos": [
+      "params inteiro repassado a Reports::DrilldownTimestampValidator.valid?"
+    ]
+  },
+  "v2/reports/first_response_time_distribution": {
+    "controller": "api/v2/accounts/reports#first_response_time_distribution",
+    "parametros": [
+      "since",
+      "until"
+    ]
+  },
+  "v2/reports/inbox_label_matrix": {
+    "controller": "api/v2/accounts/reports#inbox_label_matrix",
+    "parametros": [
+      "inbox_ids",
+      "label_ids",
+      "since",
+      "until"
+    ]
+  },
+  "v2/reports/inboxes": {
+    "controller": "api/v2/accounts/reports#inboxes",
+    "parametros": []
+  },
+  "v2/reports/labels": {
+    "controller": "api/v2/accounts/reports#labels",
+    "parametros": []
+  },
+  "v2/reports/outgoing_messages_count": {
+    "controller": "api/v2/accounts/reports#outgoing_messages_count",
+    "parametros": [
+      "group_by",
+      "since",
+      "until"
+    ]
+  },
+  "v2/reports/summary": {
+    "controller": "api/v2/accounts/reports#summary",
+    "parametros": [
+      "business_hours",
+      "group_by",
+      "id",
+      "since",
+      "timezone_offset",
+      "type",
+      "until"
+    ]
+  },
+  "v2/reports/teams": {
+    "controller": "api/v2/accounts/reports#teams",
+    "parametros": []
+  },
+  "v2/summary_reports/agent": {
+    "controller": "api/v2/accounts/summary_reports#agent",
+    "parametros": [
+      "business_hours",
+      "since",
+      "until"
+    ]
+  },
+  "v2/summary_reports/channel": {
+    "controller": "api/v2/accounts/summary_reports#channel",
+    "parametros": [
+      "business_hours",
+      "since",
+      "until"
+    ]
+  },
+  "v2/summary_reports/inbox": {
+    "controller": "api/v2/accounts/summary_reports#inbox",
+    "parametros": [
+      "business_hours",
+      "since",
+      "until"
+    ]
+  },
+  "v2/summary_reports/label": {
+    "controller": "api/v2/accounts/summary_reports#label",
+    "parametros": [
+      "business_hours",
+      "since",
+      "until"
+    ]
+  },
+  "v2/summary_reports/team": {
+    "controller": "api/v2/accounts/summary_reports#team",
+    "parametros": [
+      "business_hours",
+      "since",
+      "until"
+    ]
+  },
+  "v2/year_in_review": {
+    "controller": "api/v2/accounts/year_in_reviews#show",
+    "parametros": [
+      "year"
+    ]
+  },
   "vendas_no_direct": {
     "controller": "api/v1/accounts/vendas_no_direct#index",
     "parametros": []
+  },
+  "waha_calls/:id/colegas": {
+    "controller": "api/v1/accounts/waha_calls#colegas",
+    "parametros": []
+  },
+  "waha_calls/ativa": {
+    "controller": "api/v1/accounts/waha_calls#ativa",
+    "parametros": [
+      "tocando"
+    ]
+  },
+  "waha_calls/chave": {
+    "controller": "api/v1/accounts/waha_calls#chave",
+    "parametros": [
+      "inbox_id"
+    ]
+  },
+  "waha_calls/destino": {
+    "controller": "api/v1/accounts/waha_calls#destino",
+    "parametros": [
+      "contact_id",
+      "conversation_id"
+    ]
+  },
+  "waha_calls/musica": {
+    "controller": "api/v1/accounts/waha_calls#musica",
+    "parametros": [
+      "inbox_id"
+    ]
   },
   "waha_inboxes/:inbox_id/connection": {
     "controller": "api/v1/accounts/waha_inboxes#connection",

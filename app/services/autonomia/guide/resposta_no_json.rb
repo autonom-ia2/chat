@@ -2,15 +2,15 @@
 #
 # O modelo responde num JSON em que `reply` é o primeiro campo (`PromptBuilder::ANSWER_SCHEMA`), e ele chega cortado em
 # qualquer ponto: no meio de uma palavra, de um `\n` ou de um emoji. Aqui sai só o texto novo, já decodificado; o que
-# ainda não dá para ler espera o próximo pedaço.
+# ainda não dá para ler espera o próximo pedaço. `campo`: `reply`, ou o que as ferramentas trazem primeiro (`FalaNaFerramenta`).
 class Autonomia::Guide::RespostaNoJson
-  CAMPO = '"reply"'.freeze
   # `\n` tem dois caracteres; `\u00e7`, seis; um emoji são dois `\u` seguidos.
   ESCAPE = 2
   ESCAPE_UNICODE = 6
   METADE_DE_PAR = (0xD800..0xDBFF)
 
-  def initialize
+  def initialize(campo = 'reply')
+    @campo = "\"#{campo}\""
     @resto = +''
     @dentro = false
     @fim = false
@@ -33,10 +33,10 @@ class Autonomia::Guide::RespostaNoJson
 
   private
 
-  # Descarta até a aspa que abre o texto de `reply`. -> se já chegou lá.
+  # Descarta até a aspa que abre o texto do campo. -> se já chegou lá.
   def entrar
-    campo = @resto.index(CAMPO)
-    abre = campo && @resto.index('"', campo + CAMPO.length)
+    campo = @resto.index(@campo)
+    abre = campo && @resto.index('"', campo + @campo.length)
     return false if abre.nil?
 
     @resto = @resto[(abre + 1)..]

@@ -57,8 +57,8 @@ module Carteira::ComAEquipe
   # O que está em andamento há mais tempo que isto parou no meio: a faixa oferece tentar de novo.
   TETO = 20.minutes
 
-  # Quem decide é quem está vendo a conversa.
-  SO_NA_TELA_DO_GUIA = {
+  # Um app conectado não decide por quem está vendo a conversa.
+  SO_NA_TELA_DOS_APPS = {
     'GET conversations/:conversation_id/seguro_com_a_equipe' => 'seguro_com_a_equipe',
     'POST conversations/:conversation_id/seguro_com_a_equipe' => 'seguro_com_a_equipe',
     'POST conversations/:conversation_id/seguro_com_a_equipe/clientes' => 'seguro_com_a_equipe',

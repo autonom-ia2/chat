@@ -17,8 +17,7 @@ class Autonomia::Agents::Tools::Native::GuiaEsquecer < Autonomia::Agents::Tools:
     end
 
     def description
-      'Apaga uma anotação do bloco "O QUE VOCÊ JÁ SABE", pelo número (#), quando a pessoa pedir para ' \
-        'esquecer ou disser que ela está errada. Não muda nada na conta.'
+      'Apaga uma anotação do bloco "O QUE VOCÊ JÁ SABE", pelo número (#).'
     end
 
     def params
@@ -35,7 +34,7 @@ class Autonomia::Agents::Tools::Native::GuiaEsquecer < Autonomia::Agents::Tools:
 
     memoria.destroy!
     @operador.esquecida(memoria.id)
-    "Apaguei a anotação ##{memoria.id}. Diga à pessoa, numa frase curta, que esqueceu."
+    "Apaguei a anotação ##{memoria.id}."
   end
 
   private

@@ -9,7 +9,8 @@ class Autonomia::Guide::Relatorio::Pedido
   POR = { 'conta' => 'account', 'agente' => 'agent', 'caixa' => 'inbox', 'etiqueta' => 'label', 'time' => 'team' }.freeze
   AGRUPAR = { 'dia' => 'day', 'semana' => 'week', 'mes' => 'month' }.freeze
   METRICAS = Reports::ReportMetricRegistry::METRICS.keys.map(&:to_s).freeze
-  # A série vai para um gráfico de colunas no painel de 320 px: acima disto, agrupa no período seguinte.
+  # O gráfico de colunas cabe num painel de 320 px: com ele, acima disto a série agrupa no período seguinte. Sem gráfico, vêm
+  # todos os pontos.
   MAX_PONTOS = 31
 
   # `fim` é a meia-noite depois do último dia.
@@ -86,12 +87,12 @@ class Autonomia::Guide::Relatorio::Pedido
     raise Autonomia::Guide::Relatorio::Recusado, 'de e ate precisam ser datas no formato AAAA-MM-DD.'
   end
 
-  # Até 31 dias por dia; acima disso por semana; acima de 31 semanas por mês. As semanas contam como o banco
+  # Com gráfico: até 31 dias por dia; acima disso por semana; acima de 31 semanas por mês. As semanas contam como o banco
   # agrupa (`date_trunc`, semana começando na segunda): um período que começa numa quinta abre uma semana a mais.
   # Não há agrupamento acima de mês: uma série mensal de mais de 31 meses passa de 31 pontos.
   def agrupamento(pedido)
     grupo = escolha(pedido, AGRUPAR.keys, 'agrupar')
-    return grupo unless tipo == 'serie'
+    return grupo unless tipo == 'serie' && grafico?
 
     dias = (@ate - @de).to_i + 1
     novo = grupo

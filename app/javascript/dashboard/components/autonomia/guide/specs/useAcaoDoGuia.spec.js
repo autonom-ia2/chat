@@ -202,6 +202,15 @@ describe('useAcaoDoGuia, sem saber se a ação foi feita', () => {
     ).toEqual([false, true, false]);
   });
 
+  // #4085 — a aba atrasada ainda mostra o botão. Nenhum toque nele vale, e ela não espera à toa.
+  it('já respondida na conversa: o segundo toque também para na hora', async () => {
+    AutonomiaGuideAPI.executarAcao.mockRejectedValue(desfecho('cancelada'));
+    const item = tocar({ acaoEstado: 'cancelada' });
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(item.acaoEstado).toBe('cancelada');
+    expect(AutonomiaGuideAPI.executarAcao).toHaveBeenCalledOnce();
+  });
+
   describe('o "Não" quando a pessoa já disse "Sim" em outra aba', () => {
     const recusar = () => {
       store.addAssistantMessage({

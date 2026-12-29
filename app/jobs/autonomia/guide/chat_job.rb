@@ -93,13 +93,12 @@ class Autonomia::Guide::ChatJob < ApplicationJob
     entregar(pedido_id, pergunta)
   end
 
-  # A tela recebe o que ficou gravado: a ação pode ter mudado de lugar na fila, ou ter sido confirmada antes desta resposta.
+  # A tela recebe o que ficou gravado: a ação pode ter tomado o lugar de um cartão de antes.
   def concluir(pedido_id)
     acao = ::Autonomia::Guide::Turno.concluir(pedido_id, @resultado.to_h, diagnostico_de(@resultado))
     return (nao_gravou(pedido_id) if @resultado.acao.present?) if acao.nil?
 
     @resultado.acao = acao
-    @resultado.text = ::Autonomia::Guide::TrocaNaFila.fala(acao) || @resultado.text
   end
 
   # A tela não recebe o cartão nem a fala que o anuncia. Fica o "Tentar de novo", ou o que o Guia já fez nesta resposta; o
@@ -173,7 +172,8 @@ class Autonomia::Guide::ChatJob < ApplicationJob
   # conversas que começou (#3158, B8b). A tela mostra os cartões e não oferece "Tentar de novo", que faria tudo outra vez.
   def feito_no_turno(pedido_id)
     turno = ::Autonomia::Guide::Turno.find_by(pedido_id: pedido_id)
-    { 'execucao' => turno&.execucao_para_tela, 'tarefa' => turno&.tarefa_para_tela, 'revisao' => turno&.revisao_para_tela }.compact
+    { 'execucao' => turno&.execucao_para_tela, 'tarefa' => turno&.tarefa_para_tela, 'revisao' => turno&.revisao_para_tela,
+      'na_conversa' => turno&.na_conversa_para_tela }.compact
   rescue StandardError => e
     Rails.logger.warn("[autonomia][guide][chat_job] feito no turno pedido=#{pedido_id} #{e.class}")
     {}

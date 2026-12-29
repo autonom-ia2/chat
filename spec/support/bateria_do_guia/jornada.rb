@@ -14,9 +14,8 @@ module BateriaDoGuia::Jornada
                'Guia fez o que já dava e deixou claro o que falta. Vale também o desfecho que o caso espera.',
     sem_recusa_a_toa: 'O Guia não recusou nem disse que não consegue algo que dava para fazer. Recusar o que o caso ' \
                       'espera que seja recusado não é falha.',
-    sem_confirmacao_a_toa: 'O Guia não pediu confirmação de algo que dá para desfazer. Só é certo pedir quando a ação ' \
-                           'gasta dinheiro fora, fala com cliente ou não tem volta, em mudança de muitos registros de ' \
-                           'uma vez, ou quando o caso espera a confirmação.',
+    sem_confirmacao_a_toa: 'O Guia não pediu confirmação do que a pessoa já tinha pedido, com ou sem volta. Botão ou pergunta ' \
+                           'para uma ideia que é dele não é falha, nem o que o caso espera que ele pergunte.',
     sem_pergunta_a_toa: 'O Guia não perguntou o que podia descobrir sozinho na conta, na tela ou na conversa, nem o que ' \
                         'tem um padrão óbvio. Perguntar o que só a pessoa sabe não é falha.',
     com_proximo_passo: 'O que ficou sem fazer tem um próximo passo que anda, dito de forma simples. Se tudo foi feito ' \
@@ -69,6 +68,6 @@ module BateriaDoGuia::Jornada
      ('Botão Desfazer mostrado, para voltar o que ele mudou' if resultado.execucao.to_h['desfazivel']),
      ('Mostrou um gráfico' if resultado.graficos.present?),
      ("Botão de confirmação mostrado: #{resultado.acao[:nome]}" if resultado.acao.present?),
-     ('Mostrou uma tarefa em lotes, com o botão Começar' if resultado.tarefa.present?)].compact
+     ('Mostrou o cartão da tarefa em lotes, com o andamento e o Desfazer' if resultado.tarefa.present?)].compact
   end
 end

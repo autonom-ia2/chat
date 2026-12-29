@@ -102,6 +102,48 @@ RSpec.describe 'WAHA inboxes API', type: :request do
         end
       end
 
+      # #4253: presa assim, ela não volta sozinha, e a tela já a mostra desconectada.
+      it 'restarts a session stuck in STARTING after a confirmed drop, keeping its login' do
+        Waha::Conexao.aberta_da(inbox).update!(caiu_em: 1.hour.ago, confirmada_em: 50.minutes.ago)
+        allow(client).to receive(:get_session).and_return({ 'status' => 'STARTING' })
+
+        post path, params: { only_if_out: true }, headers: admin.create_new_auth_token, as: :json
+
+        expect(client).to have_received(:restart_session).with('sessao-teste')
+        expect(client).not_to have_received(:logout_session)
+      end
+
+      it 'starts over a session still in STARTING after a restart that had its time, and not before', :aggregate_failures do
+        allow(client).to receive(:get_session).and_return({ 'status' => 'STARTING' })
+        Waha::Conexao.aberta_da(inbox)
+        Waha::Conexoes::Pedido.new(inbox.id).abrir!(Waha::Conexoes::Pedido::GESTOR)
+        corpo = { only_if_out: true, start_over: true }
+
+        post path, params: corpo, headers: admin.create_new_auth_token, as: :json
+        expect(client).not_to have_received(:logout_session)
+
+        travel(90.seconds) { post path, params: corpo, headers: admin.create_new_auth_token, as: :json }
+        expect(client).to have_received(:logout_session).with('sessao-teste')
+      end
+
+      it 'never drops a session in WORKING, even when asked to start over', :aggregate_failures do
+        Waha::Conexao.aberta_da(inbox).update!(caiu_em: 1.hour.ago, confirmada_em: 50.minutes.ago)
+        allow(client).to receive(:get_session).and_return({ 'status' => 'WORKING' })
+
+        post path, params: { only_if_out: true, start_over: true }, headers: admin.create_new_auth_token, as: :json
+
+        expect(client).not_to have_received(:logout_session)
+        expect(client).not_to have_received(:restart_session)
+      end
+
+      it 'discards the login that did not come back when asked to start over' do
+        allow(client).to receive(:get_session).and_return({ 'status' => 'FAILED' })
+
+        post path, params: { only_if_out: true, start_over: true }, headers: admin.create_new_auth_token, as: :json
+
+        expect(client).to have_received(:logout_session).with('sessao-teste')
+      end
+
       it 'asks nothing from an engine that does not answer' do
         allow(client).to receive(:get_session).and_raise(Waha::Client::Timeout, 'boom')
 

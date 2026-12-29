@@ -121,15 +121,18 @@ class Autonomia::Guide::Tarefas::Lote
     return item.status if acao.start_with?('POST ') && !item.comecar!(rotulo)
 
     passo = comecar_passo(preparado, item, execucao, rotulo)
-    resultado = ::Autonomia::Guide::Diario.gravando(execucao, passo, ao_persistir: ->(feito) { anotar(item, feito) }) do
-      @contexto.acoes.executar(acao, preparado.dados)
-    end
+    resultado = gravar(acao, preparado.dados, execucao, passo) { |feito| anotar(item, feito) }
     if item.fazendo?
       na_duvida(item, execucao)
     else
       execucao.terminar_passo(passo, feito: resultado.ok, registro: resultado.registro)
     end
     item.status
+  end
+
+  def gravar(acao, dados, execucao, passo, &anotar)
+    com_volta = @contexto.acoes.desfazivel?(acao)
+    ::Autonomia::Guide::Diario.gravando(execucao, passo, com_volta: com_volta, ao_persistir: anotar) { @contexto.acoes.executar(acao, dados) }
   end
 
   # Anotado antes de rodar, como no pedido comum: se o lote cair, é por ele que se confere o que foi feito.

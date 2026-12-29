@@ -47,6 +47,7 @@ describe('#WahaInboxAPI', () => {
       wahaInboxAPI.reconnect(7, { cancelOtherNumber: true });
       wahaInboxAPI.reconnect(7, { onlyIfOut: true });
       wahaInboxAPI.reconnect(7, { sameNumber: true });
+      wahaInboxAPI.reconnect(7, { onlyIfOut: true, startOver: true });
 
       expect(axiosMock.post).toHaveBeenNthCalledWith(1, url, undefined);
       expect(axiosMock.post).toHaveBeenNthCalledWith(2, url, {
@@ -60,6 +61,10 @@ describe('#WahaInboxAPI', () => {
       });
       expect(axiosMock.post).toHaveBeenNthCalledWith(5, url, {
         same_number: true,
+      });
+      expect(axiosMock.post).toHaveBeenNthCalledWith(6, url, {
+        only_if_out: true,
+        start_over: true,
       });
     });
 

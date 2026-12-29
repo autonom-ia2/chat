@@ -14,6 +14,7 @@ RSpec.describe Crm::Ai::ResponsesClient do
       def nova_rodada = avisos << :rodada
       def nova_mensagem(comentario: false) = avisos << (comentario ? :comentario : :mensagem)
       def ferramenta(nome) = avisos << nome
+      def argumentos(pedaco) = avisos << { campos: pedaco }
       def texto(pedaco) = avisos << [pedaco]
     end.new
   end
@@ -34,6 +35,7 @@ RSpec.describe Crm::Ai::ResponsesClient do
   def pedindo_ferramenta
     chamada = { 'type' => 'function_call', 'name' => 'ler_da_conta', 'call_id' => 'c1', 'arguments' => '{}' }
     [{ 'type' => 'response.output_item.added', 'item' => chamada },
+     { 'type' => 'response.function_call_arguments.delta', 'delta' => '{}' },
      { 'type' => 'response.completed', 'response' => { 'id' => 'r0', 'status' => 'completed', 'output' => [chamada] } }]
   end
 
@@ -46,7 +48,16 @@ RSpec.describe Crm::Ai::ResponsesClient do
 
   before { allow(cliente).to receive(:sleep) }
 
-  it 'avisa a ferramenta quando o modelo a pede e o texto em pedaços, e devolve a resposta inteira', :aggregate_failures do
+  it 'o que o modelo disse antes de terminar não entra na resposta' do
+    mensagem = ->(texto, fase) { { 'type' => 'message', 'phase' => fase, 'content' => [{ 'type' => 'output_text', 'text' => texto }] } }
+    saida = [mensagem.call('{"reply":"Vou olhar."}', 'commentary'), mensagem.call('{"reply":"São 12."}', 'final_answer')]
+    stub_request(:post, url).to_return(eventos({ 'type' => 'response.completed',
+                                                 'response' => { 'id' => 'r1', 'status' => 'completed', 'output' => saida } }))
+
+    expect(perguntar(ouvinte: ouvinte)[:text]).to eq('{"reply":"São 12."}')
+  end
+
+  it 'avisa a ferramenta quando o modelo a pede, os campos dela e o texto em pedaços, e devolve a resposta inteira', :aggregate_failures do
     pedido = stub_request(:post, url).to_return(eventos(*pedindo_ferramenta)).then.to_return(
       eventos({ 'type' => 'response.output_item.added', 'item' => { 'type' => 'message' } }, pedaco('Olá, '), pedaco('João'), completa('Olá, João'))
     )
@@ -54,7 +65,7 @@ RSpec.describe Crm::Ai::ResponsesClient do
     resultado = perguntar(ouvinte: ouvinte)
 
     expect(resultado).to include(text: 'Olá, João', response_id: 'r1', usage: { 'input_tokens' => 3 })
-    expect(ouvinte.avisos).to eq([:rodada, 'ler_da_conta', :rodada, :mensagem, ['Olá, '], ['João']])
+    expect(ouvinte.avisos).to eq([:rodada, 'ler_da_conta', { campos: '{}' }, :rodada, :mensagem, ['Olá, '], ['João']])
     expect(pedido.with { |ida| JSON.parse(ida.body)['stream'] == true }).to have_been_requested.twice
   end
 

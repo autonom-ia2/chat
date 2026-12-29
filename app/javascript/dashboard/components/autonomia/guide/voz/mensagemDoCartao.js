@@ -56,15 +56,6 @@ const qualAcao = ({ nome, dados }) => {
   return `${nome} ${dados?.caminho?.id ?? titulo}`;
 };
 
-// #4085 — o toque foi num cartão cujo pedido mudou: onde está o que vale, igual na tela e na voz.
-export const fraseDeQueMudou = ({ acao: { mudou } }) => {
-  if (!mudou) return 'GUIA_VOZ.MUDOU';
-  if (mudou.conversa_id) return 'AUTONOMIA_GUIDE.ACTION.MOVED';
-  return mudou.onde_ver
-    ? 'AUTONOMIA_GUIDE.ACTION.MOVED_DONE'
-    : 'AUTONOMIA_GUIDE.ACTION.MOVED_GONE';
-};
-
 const emLista = publico => {
   if (typeof publico !== 'string') return publico;
   try {
@@ -91,7 +82,6 @@ const publicoDe = ({ dados }) => {
 };
 
 // O mesmo nome para outras pessoas é outra campanha: ela pediu as duas. A que já existe é uma só, com qualquer público.
-// A mesma regra do servidor (`TrocaNaFila#outra_campanha?`).
 const paraOutros = (uma, outra) => {
   const [de, para] = [publicoDe(uma), publicoDe(outra)];
   return (

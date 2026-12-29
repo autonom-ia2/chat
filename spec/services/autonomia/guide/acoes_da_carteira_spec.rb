@@ -1,8 +1,9 @@
 require 'rails_helper'
 
-# #4167: pelo Guia, corrigir um seguro e guardar a apólice nova da renovação seguem na hora, com o Desfazer. Guardar a
-# apólice nova só pede o toque quando fecha como ganha a renovação aberta e algo sai sem volta: a venda informada à Meta
-# ou ao Google, ou o carimbo do cartão fidelidade. Tudo fictício.
+# #4167: pelo Guia, corrigir um seguro e guardar a apólice nova da renovação seguem na hora, com o Desfazer. O app conectado
+# pede o "sim" (`pede_toque?`) quando a apólice nova fecha como ganha a renovação aberta e algo sai sem volta: a venda
+# informada à Meta ou ao Google, ou o carimbo do cartão fidelidade. É também o que o cartão da ideia do Guia avisa.
+# Tudo fictício.
 RSpec.describe Autonomia::Guide::Acoes do
   let(:conta) { conta_com_carteira(reporting_timezone: 'America/Sao_Paulo', locale: 'pt_BR') }
   let(:admin) { create(:user, account: conta, role: :administrator) }
@@ -21,7 +22,9 @@ RSpec.describe Autonomia::Guide::Acoes do
       'termina' => (Time.zone.today + 370).iso8601 }
   end
 
-  def pede_toque?(corpo = da_nova) = !guia.desfazivel?(guardar, { caminho: {}, corpo: corpo })
+  def app(conta_dele = conta, quem = admin) = Mcp::Plataforma::Acoes.new(app_name: 'App', account: conta_dele, user: quem)
+
+  def pede_toque?(corpo = da_nova) = !app.desfazivel?(guardar, { caminho: {}, corpo: corpo })
 
   def aviso
     guia.descrever(guardar, { caminho: {}, corpo: da_nova, descricao: 'Guardar a apólice nova.' })[:aviso]
@@ -74,7 +77,7 @@ RSpec.describe Autonomia::Guide::Acoes do
     novo = antes + 10
     acao = 'PATCH relacionamentos/seguros/:id'
 
-    expect(guia.desfazivel?(acao, { caminho: { id: seguro.id }, corpo: { 'termina' => novo.iso8601 } })).to be(true)
+    expect(app.desfazivel?(acao, { caminho: { id: seguro.id }, corpo: { 'termina' => novo.iso8601 } })).to be(true)
     execucao = na_hora!(acao, { 'termina' => novo.iso8601 }, id: seguro.id)
 
     expect(seguro.reload.fim_vigencia).to eq(novo)
@@ -216,11 +219,10 @@ RSpec.describe Autonomia::Guide::Acoes do
       informar('meta_sync')
       outra = conta_com_carteira
       quem = create(:user, account: outra, role: :administrator)
-      de_fora = described_class.new(account: outra, user: quem)
       pedido = { caminho: {}, corpo: da_nova, descricao: 'Guardar.' }
 
-      expect(de_fora.desfazivel?(guardar, pedido)).to be(true)
-      expect(de_fora.descrever(guardar, pedido)[:aviso]).to be_nil
+      expect(app(outra, quem).desfazivel?(guardar, pedido)).to be(true)
+      expect(described_class.new(account: outra, user: quem).descrever(guardar, pedido)[:aviso]).to be_nil
     end
 
     it 'seguro que já renovou, ou renovação já fechada, segue na hora', :aggregate_failures do

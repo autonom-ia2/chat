@@ -98,6 +98,12 @@ RSpec.describe 'Guia da Plataforma — conversas guardadas', type: :request do
 
       expect(response.parsed_body).to eq({})
     end
+
+    # #4082: é o painel abrindo. O manual fica pronto antes da primeira pergunta, sem a pessoa ver.
+    it 'põe o preparo do manual na fila' do
+      expect { get "#{base}/conversas/atual", headers: agente.create_new_auth_token, as: :json }
+        .to have_enqueued_job(Autonomia::Guide::EnsureJob).with(account.id)
+    end
   end
 
   describe 'GET conversas' do
@@ -179,7 +185,8 @@ RSpec.describe 'Guia da Plataforma — conversas guardadas', type: :request do
       conversa = conversa_de(admin)
       turno = conversa.turnos.first
       resultado = Autonomia::Guide::Acoes::Resultado.new(ok: true, mensagem: 'Pronto, feito.', registro: nil)
-      allow(Autonomia::Guide::Acoes).to receive(:new).and_return(instance_double(Autonomia::Guide::Acoes, executar: resultado))
+      acoes = instance_double(Autonomia::Guide::Acoes, executar: resultado, desfazivel?: false)
+      allow(Autonomia::Guide::Acoes).to receive(:new).and_return(acoes)
 
       post "#{base}/acoes/executar", params: { acao: 'DELETE inboxes/1', dados: {}, pedido_id: turno.pedido_id },
                                      headers: admin.create_new_auth_token, as: :json

@@ -5,18 +5,18 @@ Gerado por `bundle exec rails autonomia:guia:formatos` a partir do código (#900
 
 | | Ações |
 |---|---|
-| No catálogo | 817 |
-| Sem corpo | 227 |
-| Com corpo | 590 |
-| Com corpo e formato completo | 490 (83,1%) |
-| Com corpo e formato incompleto | 100 |
+| No catálogo | 866 |
+| Sem corpo | 241 |
+| Com corpo | 625 |
+| Com corpo e formato completo | 522 (83,5%) |
+| Com corpo e formato incompleto | 103 |
 
 ## Por dentro dos campos
 
 | | Total |
 |---|---|
-| Campos aninhados com vocabulário | 23 de 269 |
-| Leituras cruas tipadas | 290 de 393 |
+| Campos aninhados com vocabulário | 23 de 272 |
+| Leituras cruas tipadas | 322 de 433 |
 
 ## Incompletas por motivo
 
@@ -24,10 +24,11 @@ Uma ação pode ter mais de um motivo.
 
 | Motivo | Ações |
 |---|---|
-| leitura crua sem tipo | 85 |
+| leitura crua sem tipo | 87 |
 | aceita qualquer campo | 5 |
 | params inteiro repassado | 10 |
 | lê o corpo cru | 2 |
+| permit com valor calculado | 2 |
 | termina em código de fora do repositório | 1 |
 | a rota não tem a action | 2 |
 
@@ -48,6 +49,7 @@ Uma ação pode ter mais de um motivo.
 - `POST agentes_do_post/:id/materiais` — leitura crua sem tipo: file
 - `POST agents/bulk_create` — leitura crua sem tipo: emails
 - `POST assignment_policies/:assignment_policy_id/inboxes` — a rota não tem a action no controller: a chamada dá erro
+- `POST autonomia/agents/:agent_id/acesso_da_seguradora` — permit com valor calculado que não deu para resolver
 - `POST autonomia/agents/:agent_id/sources` — leitura crua sem tipo: continua_de (repassada a @agent.sources.da_agente.find_by), descriptor.kind
 - `POST autonomia/agents/:agent_id/tools/:id/test` — leitura crua sem tipo: params
 - `POST autonomia/automacoes/:id/ensaio` — leitura crua sem tipo: receita
@@ -59,6 +61,7 @@ Uma ação pode ter mais de um motivo.
 - `POST autonomia/conversations/:conversation_id/copilot` — leitura crua sem tipo: draft, instruction, task, tone
 - `POST autonomia/conversations/:conversation_id/copilot/chat` — leitura crua sem tipo: message
 - `POST autonomia/ferramentas_prontas/buscas_sem_resultado` — leitura crua sem tipo: termo (repassada a Autonomia::FerramentasProntas::BuscasSemResultado.registrar)
+- `POST autonomia/ferramentas_prontas/experimentar` — leitura crua sem tipo: confirmou_preco (repassada a VALORES_DE_CONFIRMACAO.include?), valor (repassada a Autonomia::FerramentasProntas::Experimente.new)
 - `POST autonomia/ferramentas_prontas/incluir` — leitura crua sem tipo: usar_quando (repassada a Autonomia::FerramentasProntas::Incluir.new)
 - `POST autonomia/prospecting/leads/:id/adopt_owner` — leitura crua sem tipo: owner_name (repassada a ::Autonomia::Prospecting::OwnerAdoption.new)
 - `POST autonomia/prospecting/leads/discard` — leitura crua sem tipo: reason (repassada a ::Autonomia::Prospecting::LeadDiscard.new)
@@ -77,6 +80,7 @@ Uma ação pode ter mais de um motivo.
 - `POST conversations` — params inteiro repassado a ConversationBuilder.new; params inteiro repassado a ContactIdentity::Verifier.new; leitura crua sem tipo: message (repassada a Messages::MessageBuilder.new)
 - `POST conversations/:conversation_id/direct_uploads` — termina em código de fora do repositório (super em ActiveStorage::DirectUploadsController)
 - `POST conversations/:conversation_id/messages` — params inteiro repassado a Messages::MessageBuilder.new
+- `POST conversations/:conversation_id/seguro_com_a_equipe` — permit com valor calculado que não deu para resolver; leitura crua sem tipo: anexoId, arquivo, cliente, documento, evento (repassada a EQUIPE::Resolver.new), visto
 - `POST conversations/:id/toggle_typing_status` — params inteiro repassado a ::Conversations::TypingStatusManager.new; leitura crua sem tipo: typing_status (repassada a Conversations::ChannelTyping::DeliverJob.perform_later)
 - `POST conversations/:id/transcript` — leitura crua sem tipo: email (repassada a ConversationReplyMailer.with(account: @conversation.accou...)
 - `POST conversations/filter` — aceita qualquer campo (permit! em app/controllers/api/v1/accounts/conversations_controller.rb#filter); params inteiro repassado a ::Conversations::FilterService.new
@@ -157,6 +161,8 @@ Uma ação pode ter mais de um motivo.
 - `api/v1/accounts/autonomia/conversation_copilot#create` task — o código não converte nem compara o valor
 - `api/v1/accounts/autonomia/conversation_copilot#create` tone — o código não converte nem compara o valor
 - `api/v1/accounts/autonomia/ferramentas_prontas#buscas_sem_resultado` termo — repassada a Autonomia::FerramentasProntas::BuscasSemResultado.registrar
+- `api/v1/accounts/autonomia/ferramentas_prontas#experimentar` confirmou_preco — repassada a VALORES_DE_CONFIRMACAO.include?
+- `api/v1/accounts/autonomia/ferramentas_prontas#experimentar` valor — repassada a Autonomia::FerramentasProntas::Experimente.new
 - `api/v1/accounts/autonomia/ferramentas_prontas#incluir` usar_quando — repassada a Autonomia::FerramentasProntas::Incluir.new
 - `api/v1/accounts/autonomia/insurance/quote_agent#update` questions — o código não converte nem compara o valor
 - `api/v1/accounts/autonomia/prospecting/lead_batches#discard` reason — repassada a ::Autonomia::Prospecting::LeadDiscard.new
@@ -180,6 +186,12 @@ Uma ação pode ter mais de um motivo.
 - `api/v1/accounts/conversations#create` message — repassada a Messages::MessageBuilder.new
 - `api/v1/accounts/conversations#toggle_typing_status` typing_status — repassada a Conversations::ChannelTyping::DeliverJob.perform_later
 - `api/v1/accounts/conversations#transcript` email — repassada a ConversationReplyMailer.with(account: @conversation.accou...
+- `api/v1/accounts/conversations/seguro_com_a_equipe#create` anexoId — o código não converte nem compara o valor
+- `api/v1/accounts/conversations/seguro_com_a_equipe#create` arquivo — o código não converte nem compara o valor
+- `api/v1/accounts/conversations/seguro_com_a_equipe#create` cliente — o código não converte nem compara o valor
+- `api/v1/accounts/conversations/seguro_com_a_equipe#create` documento — o código não converte nem compara o valor
+- `api/v1/accounts/conversations/seguro_com_a_equipe#create` evento — repassada a EQUIPE::Resolver.new
+- `api/v1/accounts/conversations/seguro_com_a_equipe#create` visto — o código não converte nem compara o valor
 - `api/v1/accounts/crm/booking_invites#deliver` text — repassada a ::Crm::BookingV2::InviteDeliverer.new
 - `api/v1/accounts/crm/booking_pages#test_invite` phone — repassada a ::Crm::BookingV2::TestInvite.new
 - `api/v1/accounts/crm/cards/bulk#create` action_name — o código não converte nem compara o valor
@@ -246,9 +258,9 @@ O Guia recusa parâmetro que a leitura não lê. Leitura sem lista conhecida nã
 
 | | Leituras |
 |---|---|
-| No catálogo | 517 |
-| Com parâmetros conhecidos | 471 |
-| Sem parâmetros conhecidos | 46 |
+| No catálogo | 563 |
+| Com parâmetros conhecidos | 516 |
+| Sem parâmetros conhecidos | 47 |
 
 ### Leituras sem parâmetros conhecidos
 
@@ -298,3 +310,4 @@ O Guia recusa parâmetro que a leitura não lê. Leitura sem lista conhecida nã
 - `GET search/messages` — params inteiro repassado a SearchService.new
 - `GET teams/:id/edit` — a rota não tem a action no controller
 - `GET teams/new` — a rota não tem a action no controller
+- `GET v2/reports/drilldown` — params inteiro repassado a Reports::DrilldownTimestampValidator.valid?

@@ -7,8 +7,10 @@ import InviteConnectionPage from '../InviteConnectionPage.vue';
 
 const { reactive } = await vi.hoisted(() => import('vue'));
 let params = {};
+let papel;
+const replace = vi.fn();
 vi.mock('vue-router', () => ({
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push: vi.fn(), replace }),
   useRoute: () => ({ params }),
 }));
 vi.mock('dashboard/api/autonomia/inviteConnection', () => ({
@@ -30,6 +32,10 @@ const montar = async (caixas = [CAIXA]) => {
         createStore({
           getters: {
             'inboxes/getInbox': () => id => caixas.find(c => c.id === id) || {},
+            getCurrentAccountId: () => 1,
+            getCurrentUser: () => ({
+              accounts: [{ id: 1, role: papel, permissions: [papel] }],
+            }),
           },
         }),
       ],
@@ -51,6 +57,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.resetAllMocks();
   params = reactive({ accountId: '1' });
+  papel = 'agent';
 });
 afterEach(() => vi.useRealTimers());
 
@@ -105,6 +112,35 @@ describe('InviteConnectionPage', () => {
 
     expect(tela(wrapper).exists()).toBe(false);
     expect(wrapper.text()).toContain(`${NS}.NENHUMA_CAIXA`);
+  });
+
+  it('quem gerencia as caixas e chegou por um link vai para a conexão da caixa', async () => {
+    papel = 'administrator';
+    params.inboxId = '3';
+    InviteConnectionAPI.connection.mockRejectedValue(recusa(404));
+    WahaMemberConnectionAPI.connection.mockRejectedValue(recusa(401));
+    const wrapper = await montar();
+
+    expect(replace.mock.calls).toEqual([
+      [
+        {
+          name: 'settings_inbox_show',
+          params: { accountId: '1', inboxId: '3', tab: 'connection' },
+        },
+      ],
+    ]);
+    expect(wrapper.text()).not.toContain(`${NS}.NENHUMA_CAIXA`);
+  });
+
+  it('quem gerencia as caixas, sem caixa no endereço nem convite, vai para a lista', async () => {
+    papel = 'administrator';
+    InviteConnectionAPI.show.mockResolvedValue({ data: { inbox: null } });
+    await montar();
+
+    expect(replace).toHaveBeenCalledWith({
+      name: 'settings_inbox_list',
+      params: { accountId: '1' },
+    });
   });
 
   it('sem resposta: continua carregando e tenta de novo sozinha', async () => {

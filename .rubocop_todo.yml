@@ -73,7 +73,6 @@ Layout/LineLength:
     - 'app/services/autonomia/agents/operate/handoff_handler.rb'
     - 'app/services/autonomia/agents/prompt_builder.rb'
     - 'app/services/autonomia/guide/chat.rb'
-    - 'app/services/autonomia/guide/diagnostics.rb'
     - 'app/services/crm/ai/default_stage_criteria.rb'
     - 'app/services/crm/ai/stage_classifier.rb'
     - 'app/services/email_campaigns/ai/prompt_builder.rb'
@@ -203,7 +202,6 @@ Metrics/AbcSize:
     - 'app/services/autonomia/agents/retriever.rb'
     - 'app/services/autonomia/copilot/conversation_chat.rb'
     - 'app/services/autonomia/guide/chat.rb'
-    - 'app/services/autonomia/guide/diagnostics.rb'
     - 'app/services/autonomia/product_invitations/agent_inviter.rb'
     - 'app/services/campaign_imports/importer.rb'
     - 'app/services/campaign_imports/undo_labels.rb'
@@ -295,7 +293,6 @@ Metrics/CyclomaticComplexity:
     - 'app/services/autonomia/agents/operate/reply_chunker.rb'
     - 'app/services/autonomia/copilot/conversation_chat.rb'
     - 'app/services/autonomia/guide/chat.rb'
-    - 'app/services/autonomia/guide/diagnostics.rb'
     - 'app/services/autonomia/guide/seed.rb'
     - 'app/services/campaign_imports/header_mapper.rb'
     - 'app/services/campaign_imports/importer.rb'
@@ -346,7 +343,6 @@ Metrics/MethodLength:
     - 'app/services/autonomia/agents/operate/reply_chunker.rb'
     - 'app/services/autonomia/agents/prompt_builder.rb'
     - 'app/services/autonomia/guide/chat.rb'
-    - 'app/services/autonomia/guide/diagnostics.rb'
     - 'app/services/autonomia/product_invitations/agent_inviter.rb'
     - 'app/services/campaign_imports/importer.rb'
     - 'app/services/campaign_imports/label_planner.rb'
@@ -428,7 +424,6 @@ Metrics/PerceivedComplexity:
     - 'app/services/autonomia/agents/operate/reaction_materializer.rb'
     - 'app/services/autonomia/agents/operate/reply_chunker.rb'
     - 'app/services/autonomia/guide/chat.rb'
-    - 'app/services/autonomia/guide/diagnostics.rb'
     - 'app/services/campaign_imports/header_mapper.rb'
     - 'app/services/campaign_imports/validator.rb'
     - 'app/services/crm/ai/api_base_guard.rb'
@@ -473,7 +468,6 @@ Performance/CollectionLiteralInLoop:
 # This cop supports unsafe autocorrection (--autocorrect-all).
 Performance/MapCompact:
   Exclude:
-    - 'app/services/autonomia/guide/diagnostics.rb'
     - 'app/services/crm/cards/bulk_action.rb'
     - 'app/services/whatsapp_api_campaigns/audience_resolver.rb'
 
@@ -664,7 +658,6 @@ Rails/WhereExists:
     - 'app/models/email_suppression.rb'
     - 'app/services/autonomia/agents/builder.rb'
     - 'app/services/autonomia/agents/operate/responder.rb'
-    - 'app/services/autonomia/guide/diagnostics.rb'
     - 'app/services/autonomia/registration_checkout/provisioner.rb'
     - 'app/services/crm/calendar/public_booking_service.rb'
     - 'app/services/email_campaigns/direct_inbox/recipient_sender.rb'
@@ -756,7 +749,6 @@ Style/ClassAndModuleChildren:
     - 'app/services/autonomia/copilot/conversation_chat.rb'
     - 'app/services/autonomia/copilot/conversation_copilot.rb'
     - 'app/services/autonomia/guide/chat.rb'
-    - 'app/services/autonomia/guide/diagnostics.rb'
     - 'app/services/autonomia/guide/seed.rb'
     - 'app/services/campaign_imports/config.rb'
     - 'app/services/campaign_imports/csv_sanitizer.rb'
@@ -923,7 +915,6 @@ Style/IfUnlessModifier:
   Exclude:
     - 'app/controllers/api/v1/accounts/inboxes_controller.rb'
     - 'app/services/autonomia/guide/chat.rb'
-    - 'app/services/autonomia/guide/diagnostics.rb'
     - 'app/services/crm/follow_ups/auto_followup_runner.rb'
     - 'app/services/google/calendar_event_service.rb'
     - 'config/initializers/whatsapp_api_campaigns.rb'

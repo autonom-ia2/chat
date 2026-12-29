@@ -70,13 +70,10 @@ export const useRolagemDoGuia = recipiente => {
     el.scrollTop = Math.max(peloFim, Math.min(peloComeco, el.scrollTop));
   };
 
-  // A que se lê de cima para baixo, sem nada a decidir.
-  const mostrarDoComeco = async id => {
-    soltou = false;
-    await nextTick();
-    const el = recipiente.value;
-    const alvo = ultimo(`[data-fala="${id}"]`);
-    if (alvo) el.scrollTop += topoDe(alvo) - topoDe(el) - FOLGA_PX;
+  // #4253 — o cartão em que a pessoa trabalha agora (o QR Code do WhatsApp) mudou de
+  // tamanho: ele fica inteiro à vista, menos para quem rolou.
+  const mostrarCartao = async id => {
+    if (!soltou) await mostrarFala(id);
   };
 
   // A resposta com uma ação para confirmar: os botões à vista, menos para quem rolou.
@@ -121,7 +118,7 @@ export const useRolagemDoGuia = recipiente => {
     acompanharResposta,
     manterResposta,
     mostrarFala,
-    mostrarDoComeco,
+    mostrarCartao,
     mostrarDecisao,
     ficarAqui,
     mostrarFalha,

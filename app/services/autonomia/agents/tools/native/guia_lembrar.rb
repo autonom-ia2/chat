@@ -24,10 +24,9 @@ class Autonomia::Agents::Tools::Native::GuiaLembrar < Autonomia::Agents::Tools::
     end
 
     def description
-      'Anota uma frase curta que você vai saber em TODAS as próximas conversas: um apelido (sempre com o ' \
-        'id que você leu), um combinado ou o jeito de falar que a pessoa pediu. Use quando a pessoa pedir ' \
-        'ou ensinar algo que vale daqui para frente. Para corrigir ou juntar uma anotação, passe ' \
-        'substitui_id. Não muda nada na conta.'
+      'Guarda uma frase curta que você vai saber em todas as próximas conversas: um apelido (com o id lido), um combinado, o ' \
+        'jeito de falar que a pessoa prefere. Senha e dado de cliente final não entram. Com substitui_id, corrige ou junta uma ' \
+        'anotação que já existe.'
     end
 
     def params
@@ -92,7 +91,7 @@ class Autonomia::Agents::Tools::Native::GuiaLembrar < Autonomia::Agents::Tools::
     memoria.update!(texto: texto, autor_id: @operador.user.id, turno_id: @operador.turno_id, fonte: MEMORIA::PESSOA,
                     conferida_em: nil)
     @operador.anotada(memoria)
-    "Anotado como ##{memoria.id}. Diga à pessoa, numa frase curta, que anotou."
+    "Anotado como ##{memoria.id}."
   end
 
   def lista(memorias = escopo)

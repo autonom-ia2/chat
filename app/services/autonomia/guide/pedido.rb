@@ -22,9 +22,9 @@ class Autonomia::Guide::Pedido
   class TravaOcupada < StandardError; end
 
   PREFIXO = 'autonomia:guide:pedido:'.freeze
-  # Folga larga sobre o tempo máximo do laço (`MAX_SEGUNDOS_DE_FERRAMENTA`, 180s)
-  # para a tela ainda achar a resposta se demorar a buscar.
-  VALIDADE = 30.minutes
+  # Cabem o prazo de recomeçar depois de uma queda (`Retomada::PRAZO`, 20 min) e, contado dele, um trabalho inteiro
+  # (`Chat::MAX_SEGUNDOS`, 15 min) com a resposta final. A tela espera o mesmo tempo (`JANELA_DE_BUSCA_MS`).
+  VALIDADE = 1.hour
 
   PENDENTE = 'pending'.freeze
   PRONTO = 'done'.freeze

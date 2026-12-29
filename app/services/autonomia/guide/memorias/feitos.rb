@@ -1,12 +1,13 @@
 # O que o Guia já fez para esta pessoa, em qualquer conversa, com o desfecho (#4082): sem isto ele esquecia, na pergunta
-# seguinte, o que tinha acabado de fazer, o que ela confirmou no cartão e o que falhou.
+# seguinte, o que tinha acabado de fazer, a ideia dele que ela aceitou no cartão e o que falhou.
 #
 # Sai do estado real, e não da conversa: o turno que caiu depois de agir e o que ela desfez pelo painel entram certos.
 # O que ele fez com um acesso que a pessoa perdeu fica fora, como na conversa (`AcessoDoTurno`): a frase traz nome de cliente.
 class Autonomia::Guide::Memorias::Feitos
   # O prazo em que dá para desfazer, o mesmo da `Execucao`.
   JANELA = ::Autonomia::Guide::Execucao::PRAZO
-  MAX_ITENS = 8
+  # Quando o pedido mais novo fez mais do que isto, vai ele inteiro: quem diz "continua" não vê o começo ser feito de novo.
+  MAX_ITENS = 40
   MAX_ITEM = 160
 
   Feito = Struct.new(:quando, :texto, :desfecho)
@@ -28,19 +29,30 @@ class Autonomia::Guide::Memorias::Feitos
   private
 
   def itens
-    @itens ||= (passos + confirmados + tarefas).sort_by(&:quando).last(MAX_ITENS).reverse.map do |feito|
+    @itens ||= na_ordem(passos + confirmados + tarefas).last([MAX_ITENS, execucoes.first&.passos.to_a.size].max).reverse.map do |feito|
       "#{@linha.montar(feito.quando, feito.texto, MAX_ITEM)} (#{feito.desfecho})"
     end
   end
 
+  # Os passos de um pedido têm a mesma hora: vale a ordem em que ele os fez.
+  def na_ordem(feitos) = feitos.sort_by.with_index { |feito, ordem| [feito.quando, ordem] }
+
   # Só o que saiu de uma conversa com ela. A automação que ela ligou também anota `Execucao` no nome dela, a cada rodada, e
   # os lotes de uma tarefa longa também: a tarefa inteira é um item só.
   def passos
-    das_conversas = a_vista(turnos.where.not(execution_id: nil).select(:id, :execution_id, :diagnostico))
-    execucoes = ::Autonomia::Guide::Execucao.de(@account, @user).where(id: das_conversas.map(&:execution_id))
-                                            .order(id: :desc).limit(MAX_ITENS)
     execucoes.flat_map do |execucao|
-      execucao.passos.last(MAX_ITENS).map { |passo| Feito.new(execucao.created_at, passo['frase'], desfecho(execucao, passo)) }
+      execucao.passos.map.with_index do |passo, indice|
+        campanha = execucao.campanha_do_passo(indice)
+        Feito.new(execucao.created_at, passo['frase'], campanha ? "feito. Agora: #{campanha.frase}" : desfecho(execucao, passo))
+      end
+    end
+  end
+
+  # Do mais novo para o mais antigo.
+  def execucoes
+    @execucoes ||= begin
+      das_conversas = a_vista(turnos.where.not(execution_id: nil).select(:id, :execution_id, :diagnostico))
+      ::Autonomia::Guide::Execucao.de(@account, @user).where(id: das_conversas.map(&:execution_id)).order(id: :desc).limit(MAX_ITENS).to_a
     end
   end
 
@@ -56,7 +68,7 @@ class Autonomia::Guide::Memorias::Feitos
 
     return 'feito' unless execucao.desfeita?
 
-    "feito; depois, #{volta(execucao.relatorio_desfazer, faltou: execucao.pendencias.any?)}"
+    "feito; depois, #{volta(execucao.relatorio_desfazer, faltou: execucao.pendencias.any? || execucao.sem_volta?)}"
   end
 
   # O desfazer é do pedido inteiro e preserva o que outra pessoa mudou depois: pode voltar só em parte, ou não voltar. O
@@ -70,13 +82,23 @@ class Autonomia::Guide::Memorias::Feitos
     relatorio['desfeitas'].to_i.positive? ? 'o desfazer desse pedido voltou só uma parte' : 'a pessoa pediu para desfazer, mas não voltou'
   end
 
-  # As ações sem desfazer, que só rodam quando a pessoa confirma no cartão.
+  # As ideias do Guia que viraram cartão e a pessoa aceitou. O que ela pediu está nas execuções, acima.
   def confirmados
     a_vista(turnos.where.not(acao_estado: [nil, ::Autonomia::Guide::Turno::ACAO_CANCELADA]).order(created_at: :desc)).first(MAX_ITENS).map do |turno|
-      feita = turno.acao_estado == ::Autonomia::Guide::Turno::ACAO_FEITA
-      Feito.new(turno.updated_at, @linha.frase_da_acao(turno),
-                feita ? 'a pessoa confirmou no cartão, e foi feito' : 'a pessoa confirmou no cartão, e não deu certo')
+      Feito.new(turno.updated_at, @linha.frase_da_acao(turno), "ideia sua, que a pessoa aceitou no cartão; #{desfecho_do_sim(turno)}")
     end
+  end
+
+  def desfecho_do_sim(turno)
+    return 'não deu certo' unless turno.acao_estado == ::Autonomia::Guide::Turno::ACAO_FEITA
+
+    campanha = ::Autonomia::Guide::CartaoDaCampanha::NaConta.do_turno(turno)
+    return "foi feito. Agora: #{campanha.frase}" if campanha
+
+    execucao = ::Autonomia::Guide::Execucao.find_by(id: turno.diagnostico.to_h[::Autonomia::Guide::PassoDoSim::NO_TURNO])
+    return 'foi feito' unless execucao&.desfeita?
+
+    "foi #{desfecho(execucao, { 'ok' => true })}"
   end
 
   TAREFA = {

@@ -11,11 +11,8 @@
 # completo" existe para quem quer o texto todo (#590, `mostrar_tela` guarda o
 # mesmo tipo de estado; este guarda o artigo lido, do mesmo jeito).
 class Autonomia::Agents::Tools::Native::GuiaCentral < Autonomia::Agents::Tools::Native::Base
-  # Mesmo raciocínio do `GuiaLeitura::TETO`: abaixo do teto de saída da
-  # ferramenta (`Tools::Bound::MAX_OUTPUT_CHARS`, 8.000), porque estourá-lo
-  # corta no meio sem aviso nenhum chegar ao modelo.
-  TETO = 6_000
-  AVISO_DE_CORTE = ' […cortado por tamanho: o artigo continua na tela — use o botão que abre o artigo completo.]'.freeze
+  # Mesmo raciocínio do `GuiaLeitura::TETO`: abaixo do teto de saída da ferramenta. O artigo maior vem em partes (#4082).
+  TETO = 20_000
 
   class << self
     # #2918: LÊ (lê a Central de Ajuda). Nas rodadas das prontas, a que escreve roda uma vez por turno.
@@ -25,20 +22,17 @@ class Autonomia::Agents::Tools::Native::GuiaCentral < Autonomia::Agents::Tools::
       'ler_da_central'
     end
 
+    def max_saida = ::Autonomia::Agents::Tools::Native::GuiaLeitura::MAX_SAIDA
+
     # #861 — o que pode ir para o registro de diagnóstico, com valor.
     def args_registraveis
       %w[ref termo]
     end
 
     def description
-      'Lê um artigo da Central de Ajuda — o passo a passo que a própria pessoa leria na tela. Use ' \
-        'quando a pergunta for "como eu faço X": procure primeiro aqui, antes de responder pelo que ' \
-        'você já sabe. Informe "ref" quando já souber qual artigo (de uma busca anterior ou dos ' \
-        'fluxos que você recebeu); informe "termo" para buscar pelo que a pessoa perguntou. A busca ' \
-        'por termo devolve a LISTA de resultados e o corpo do primeiro, só para você ler rápido — ' \
-        'ele nem sempre é o artigo certo. Se o certo for outro da lista, chame de novo com o "ref" dele ' \
-        'para ler o texto. Se for o primeiro, você já leu: não chame de novo. O link "Ler o artigo" ' \
-        'que a pessoa vê sai do campo `artigos` da resposta final.'
+      'Lê a Central de Ajuda, o passo a passo que a própria pessoa lê. Com "termo", devolve a lista do que achou e o texto do ' \
+        'primeiro; com "ref", o texto daquele artigo. O link "Ler o artigo" aparece quando o texto foi ' \
+        'lido nesta pergunta e a referência está no campo `artigos` da resposta final; aberto por "ref", aparece sozinho. São até cinco por resposta.'
     end
 
     # Como começa o texto de um artigo na saída desta ferramenta: é por aqui que se sabe quais foram lidos no turno.
@@ -47,11 +41,11 @@ class Autonomia::Agents::Tools::Native::GuiaCentral < Autonomia::Agents::Tools::
     def params
       [
         { 'name' => 'termo', 'type' => 'string', 'required' => false,
-          'description' => 'Palavras para buscar, como a pessoa perguntaria (ex.: "como conecto o ' \
-                           'whatsapp"). Use quando não tiver a referência exata do artigo.' },
+          'description' => 'O que buscar, como a pessoa perguntaria (ex.: "como conecto o whatsapp").' },
         { 'name' => 'ref', 'type' => 'string', 'required' => false,
-          'description' => 'A referência do artigo, quando você já sabe qual é (ex.: "02.04" ou ' \
-                           '"02-04"), vinda de uma busca anterior ou dos fluxos que você recebeu.' }
+          'description' => 'A referência do artigo (ex.: "02-04").' },
+        { 'name' => 'parte', 'type' => 'string', 'required' => false,
+          'description' => 'Qual parte ler, quando o artigo diz que veio em partes.' }
       ]
     end
   end
@@ -110,16 +104,14 @@ class Autonomia::Agents::Tools::Native::GuiaCentral < Autonomia::Agents::Tools::
     @operador.artigo_lido(ref: resumo[:ref], titulo: resumo[:titulo])
   end
 
-  # Só formata e corta pelo teto — não registra nada (ver `guardar_artigo_lido`).
+  # Só formata e divide pelo teto — não registra nada (ver `guardar_artigo_lido`).
   def formatar(artigo)
     resumo = leitura.resumo(artigo)
     cabendo("#{self.class.cabecalho(resumo[:ref])}#{resumo[:titulo]}\n\n#{artigo.content}")
   end
 
   def cabendo(texto)
-    return texto if texto.length <= TETO
-
-    "#{texto[0, TETO - AVISO_DE_CORTE.length]}#{AVISO_DE_CORTE}"
+    ::Autonomia::Guide::TextosLongos.new(parte: @params['parte'], reler: true).puro(texto, TETO)
   end
 
   # Sem saber a CONTA não há como filtrar o que a Central mostra (papel e

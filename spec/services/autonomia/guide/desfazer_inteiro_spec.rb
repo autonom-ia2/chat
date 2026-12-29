@@ -34,6 +34,71 @@ RSpec.describe 'Desfazer inteiro do Guia' do
       Labels::UpdateJob.perform_now('nova', 'antiga', conta.id)
     end
 
+    describe 'apagada' do
+      let(:apagada_em) { Time.current }
+
+      def apagar
+        gravando { etiqueta.destroy! }
+        apagada_em
+      end
+
+      def plataforma_tira
+        Labels::RemoveAssociationsJob.perform_now(label_title: 'antiga', account_id: conta.id, label_deleted_at: apagada_em, label_id: etiqueta.id)
+      end
+
+      def etiquetas = [Conversation.find(conversa.id).label_list, Contact.find(contato.id).label_list]
+
+      it 'volta com as conversas e os contatos que a usavam, sem avisar ninguém', :aggregate_failures do
+        apagar
+        plataforma_tira
+        expect(etiquetas).to eq([[], []])
+
+        expect { perform_enqueued_jobs(only: Autonomia::Guide::DevolverEtiquetaJob) { desfazer } }.not_to(change(Message, :count))
+
+        expect(conta.labels.find(etiqueta.id).title).to eq('antiga')
+        expect(etiquetas).to eq([['antiga'], ['antiga']])
+        expect(Conversation.find(conversa.id).cached_label_list_array).to eq(['antiga'])
+      end
+
+      it 'volta de um jeito que o pedido que a pôs também pode ser desfeito', :aggregate_failures do
+        outro = create(:contact, account: conta)
+        pedido_de_antes = Autonomia::Guide::Execucao.abrir(account: conta, user: admin)
+        Autonomia::Guide::Diario.gravando(pedido_de_antes, 0) { outro.update_labels(['antiga']) }
+        apagar
+        plataforma_tira
+        perform_enqueued_jobs(only: Autonomia::Guide::DevolverEtiquetaJob) { desfazer }
+        expect(Contact.find(outro.id).label_list).to eq(['antiga'])
+
+        desfazer(pedido_de_antes)
+
+        expect(Contact.find(outro.id).label_list).to eq([])
+        expect(etiquetas).to eq([['antiga'], ['antiga']])
+      end
+
+      it 'não volta a quem a pessoa já tirou desfazendo o outro pedido antes de o job rodar' do
+        outro = create(:contact, account: conta)
+        pedido_de_antes = Autonomia::Guide::Execucao.abrir(account: conta, user: admin)
+        Autonomia::Guide::Diario.gravando(pedido_de_antes, 0) { outro.update_labels(['antiga']) }
+        apagar
+        plataforma_tira
+
+        desfazer
+        desfazer(pedido_de_antes)
+        perform_enqueued_jobs(only: Autonomia::Guide::DevolverEtiquetaJob)
+
+        expect([Contact.find(outro.id).label_list, *etiquetas]).to eq([[], ['antiga'], ['antiga']])
+      end
+
+      it 'desfeita antes de a plataforma tirar, ninguém a perde nem a ganha duas vezes', :aggregate_failures do
+        apagar
+        perform_enqueued_jobs(only: Autonomia::Guide::DevolverEtiquetaJob) { desfazer }
+        plataforma_tira
+
+        expect(etiquetas).to eq([['antiga'], ['antiga']])
+        expect(ActsAsTaggableOn::Tagging.where(taggable: conversa, context: 'labels').count).to eq(1)
+      end
+    end
+
     it 'renomeada volta também nas conversas e nos contatos', :aggregate_failures do
       renomear
       expect(Conversation.find(conversa.id).label_list).to eq(['nova'])

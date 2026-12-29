@@ -101,8 +101,8 @@ RSpec.describe Autonomia::Guide::Acoes do
       .to eq('automation_manage_only')
   end
 
-  # A cópia nasce ligada (o `active` vem junto), então passa a agir sozinha: o Guia pede confirmação.
-  it 'copiar regra pede confirmação, para qualquer perfil' do
+  # A cópia nasce ligada (o `active` vem junto), então passa a agir sozinha.
+  it 'copiar regra não tem desfazer, para qualquer perfil' do
     expect(para(admin).desfazivel?('POST automation_rules/:automation_rule_id/clone')).to be(false)
   end
 

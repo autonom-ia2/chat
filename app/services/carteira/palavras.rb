@@ -11,8 +11,8 @@
 # Só na conta com a leitura liberada (a mesma chave da E6, decisão D4): sem ela nada disto aparece.
 module Carteira::Palavras
   TEXTO_MAXIMO = 1000
-  # O Guia não escreve (é chamada paga) nem manda o texto ao cliente por ninguém: os dois só na tela.
-  SO_NA_TELA_DO_GUIA = {
+  # Um app conectado não escreve (é chamada paga) nem manda o texto ao cliente.
+  SO_NA_TELA_DOS_APPS = {
     'POST relacionamentos/seguros/:id/palavras/escrever' => 'seguro_palavras',
     'POST relacionamentos/seguros/:id/palavras/enviar' => 'seguro_palavras'
   }.freeze

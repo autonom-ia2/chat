@@ -89,7 +89,7 @@ class Autonomia::Guide::Conversa < ApplicationRecord
     pai = turno.junto_de
     return [] if exceto.present? && [turno.pedido_id, pai].include?(exceto)
     return [] if pai && pais.include?(pai)
-    return [pergunta_de(turno)] if pai
+    return perguntas([turno]) if pai
 
     com_juntas(turno, juntas[turno.pedido_id])
   end
@@ -98,11 +98,14 @@ class Autonomia::Guide::Conversa < ApplicationRecord
   # trabalho aparece antes do que ela escreveu sobre ele.
   def com_juntas(turno, juntas)
     escritas = [turno, *juntas].sort_by { |escrita| lugar(escrita) }
-    escritas.map { |escrita| pergunta_de(escrita) } +
-      mensagens_de(turno).drop(1).map { |resposta| [lugar(escritas.last, 1), resposta] }
+    respostas = mensagens_de(turno).select { |mensagem| mensagem[:role] == 'assistant' }
+    perguntas(escritas) + respostas.map { |resposta| [lugar(escritas.last, 1), resposta] }
   end
 
-  def pergunta_de(turno) = [lugar(turno), { role: 'user', content: turno.pergunta }]
+  # A resposta do fim de uma leitura em lote não tem pergunta (`Revisoes::Conclusao`).
+  def perguntas(turnos)
+    turnos.select { |turno| turno.pergunta.present? }.map { |turno| [lugar(turno), { role: 'user', content: turno.pergunta }] }
+  end
 
   def turnos_na_tela
     todos = turnos.includes(:execucao).to_a
@@ -125,10 +128,12 @@ class Autonomia::Guide::Conversa < ApplicationRecord
   # modelo achar que a IA da conta continua sem crédito.
   def mensagens_de(turno)
     sem_resposta = turno.diagnostico.is_a?(Hash) && turno.diagnostico['sem_resposta'].present?
-    return turno.mensagens.first(1) if sem_resposta
+    return so_a_pergunta(turno) if sem_resposta
     return turno.mensagens if acesso.cabe?(turno)
     return acesso.recebe_aviso?(turno.aviso_id) ? turno.mensagens : [] if turno.aviso_id
 
-    turno.mensagens.first(1)
+    so_a_pergunta(turno)
   end
+
+  def so_a_pergunta(turno) = turno.mensagens.select { |mensagem| mensagem[:role] == 'user' }
 end

@@ -16,11 +16,9 @@ class Carteira::Pdf
   TIRADO = 'pdf_tirado'.freeze
   VALIDADE_DO_LINK = 1.minute
   LIMITE_PADRAO_MB = 40
-  # O Guia não guarda nem tira PDF por ninguém, nem recebe o link do arquivo (`Guide::Acoes::SO_NA_TELA`): envio de
-  # arquivo só se faz na tela, e o link assinado não entra em conversa com IA. A leitura do PDF (E6) também: ela recebe
-  # o arquivo e devolve o que está escrito na apólice. E trazer seguros por PDF é envio de arquivos. Conferir o PDF diferente
-  # do cadastro (#4066) é decisão de quem está vendo os dois.
-  SO_NA_TELA_DO_GUIA = %w[POST DELETE GET].to_h { |verbo| ["#{verbo} relacionamentos/seguros/:id/pdf", 'seguro_pdf'] }.merge(
+  # Nada do PDF passa por um app conectado: guardar, tirar, ler, conferir com o cadastro (#4066) e trazer seguros por PDF. No
+  # Guia, só o que pede escolher ou abrir o arquivo fica com a pessoa (`Guide::ExigeAMao`).
+  SO_NA_TELA_DOS_APPS = %w[POST DELETE GET].to_h { |verbo| ["#{verbo} relacionamentos/seguros/:id/pdf", 'seguro_pdf'] }.merge(
     'POST relacionamentos/seguros/:id/pdf/leitura' => 'seguro_pdf',
     'GET relacionamentos/seguros/:id/pdf/leitura/:leitura_id' => 'seguro_pdf',
     'POST relacionamentos/seguros/:id/pdf/conferencia' => 'seguro_pdf',

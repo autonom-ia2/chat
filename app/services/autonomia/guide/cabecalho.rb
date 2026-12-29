@@ -8,7 +8,7 @@ module Autonomia::Guide::Cabecalho
   def self.call(account:, role:, route_context:, route_params:, account_user: nil)
     situacao = tela(account: account, route_context: route_context, route_params: route_params, account_user: account_user)
     "[CONTEXTO INTERNO (não é fala do usuário). Perfil do usuário: #{role}." \
-      "#{nomes(account, account_user)} #{situacao}#{fuso(account)}" \
+      "#{nomes(account, account_user)} #{situacao}#{fuso(account)}#{endereco_da_conversa(account)}" \
       "#{motor_das_automacoes(account)} " \
       'Adapte a resposta a este perfil. Você faz por ele o que a permissão dele alcança na tela; quem decide é a ' \
       'plataforma: tente, e se ela recusar por permissão, diga isso.]'
@@ -89,6 +89,12 @@ module Autonomia::Guide::Cabecalho
   end
 
   def self.nome_limpo(nome) = nome.to_s.delete('[]').squish.truncate(MAX_NOME).presence
+
+  # #4082 — o nome do cliente citado na resposta já é o link da conversa (`BotoesDaResposta.schema`). O endereço muda por
+  # conta, e por isso fica aqui, e não no formato da resposta, que é igual em toda pergunta.
+  def self.endereco_da_conversa(account)
+    " Endereço de uma conversa: /app/accounts/#{account.id}/conversations/CONVERSATION_ID."
+  end
 
   # #954 — o fuso da conta, que a tela grava sozinha a partir do navegador. Com ele o Guia marca
   # "às 9h" no horário de quem pediu, e não em UTC nem em São Paulo para quem está em Cuiabá.

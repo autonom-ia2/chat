@@ -226,6 +226,14 @@ RSpec.describe Autonomia::Guide::Contexto do
       expect(Autonomia::Guide::Pedido.ler(pedido, account: conta, user: admin)['etapa']).to eq('ler_da_central')
     end
 
+    # #4082 — a pessoa lê o que ele vai fazer, nas palavras dele, em toda pergunta.
+    it 'mostra a frase que veio com a ferramenta, junto do passo' do
+      com_pedido.comecar_chamada({ 'name' => 'ler_da_conta', 'arguments' => { fala: "Vou olhar\nas vendas.", recurso: 'crm/cards' }.to_json })
+
+      expect(Autonomia::Guide::Pedido.ler(pedido, account: conta, user: admin)['andamento'])
+        .to eq('rodada' => 0, 'etapa' => 'ler_da_conta', 'sobre' => 'crm/cards', 'fala' => 'Vou olhar as vendas.')
+    end
+
     it 'sem pedido (bateria e specs), não há tela para avisar', :aggregate_failures do
       expect(contexto.ao_vivo).to be_nil
       expect { contexto.comecar_chamada({ 'name' => 'ler_da_conta', 'arguments' => '{}' }) }.not_to raise_error

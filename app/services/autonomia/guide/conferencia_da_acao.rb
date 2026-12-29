@@ -34,6 +34,9 @@ class Autonomia::Guide::ConferenciaDaAcao
     saiu ? entrega_de(saiu) : ::Autonomia::Guide::AcaoConfirmada::SEM_CERTEZA
   end
 
+  # Aqui o dado diz mais do que o passo anotado: gravada não é entregue.
+  def de_mensagem? = conversas.present? && texto.present? && saida?
+
   # No formato dos botões de tela do Guia; nil quando não há uma tela certa.
   def tela
     return destino('inbox_conversation', conversation_id: conversa_da_acao) if conversa_da_acao

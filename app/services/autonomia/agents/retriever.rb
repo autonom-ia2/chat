@@ -6,20 +6,17 @@ class Autonomia::Agents::Retriever
 
   # #2487 — `care_id`: a resposta a um comentário do cuidado (Crm::MetaAdsCommentCare) lê também o material só daquele
   # post ou anúncio. nil (todo turno que não é de comentário): só o material do agente, como sempre.
-  # #4082 — `vetores`: os vetores já pagos no turno (`VetoresDoTurno`), para a mesma pergunta não ir duas vezes ao provedor.
-  # nil: cada busca paga o seu, como sempre.
-  def initialize(agent:, care_id: nil, vetores: nil)
+  def initialize(agent:, care_id: nil)
     @agent = agent
     @care_id = care_id
-    @vetores = vetores
   end
 
   # query:String, top_k:Integer -> Array<Autonomia::Agents::KnowledgeEntry>
   # Escopo SEMPRE por agente (isolamento de conta/agente). Cada record expõe
   # .neighbor_distance. Retorna [] se o embedding vier vazio.
   # `por_palavra_sem_vetor:` (#2850) — quem lê a distância para decidir (o Answerer) aceita, sem o vetor da pergunta, os
-  # trechos só da busca por palavra, sem distância. Os demais (o Ajudante põe tudo no prompt; o Guia escolhe um fluxo de
-  # diagnóstico) recebem [] como antes: a busca por palavra não tem o teto de distância.
+  # trechos só da busca por palavra, sem distância. Os demais (o Ajudante põe tudo no prompt) recebem [] como antes: a busca por
+  # palavra não tem o teto de distância.
   # #3590 — `query` também pode ser a lista do RetrievalQuery (a mensagem como veio e a reescrita): ver `por_pergunta`.
   def retrieve(query, top_k: Autonomia::Agents::Config::RETRIEVER_TOP_K, por_palavra_sem_vetor: false)
     por_pergunta(query, top_k, tolerante: true) do |pergunta, inicio|
@@ -328,9 +325,6 @@ class Autonomia::Agents::Retriever
   # preso ao modelo antigo (coerência query↔coluna). `model` vem resolvido do retrieve (1x por operação).
   def embedding_service(model, prazo)
     @embedding_service ||= {}
-    @embedding_service[[model, prazo]] ||= begin
-      servico = Autonomia::Agents::EmbeddingService.new(account: @agent.account, model: model, prazo: prazo)
-      @vetores ? @vetores.lembrando(servico, model) : servico
-    end
+    @embedding_service[[model, prazo]] ||= Autonomia::Agents::EmbeddingService.new(account: @agent.account, model: model, prazo: prazo)
   end
 end

@@ -1,8 +1,8 @@
 # O Guia PLANEJANDO um trabalho grande (#936): "arruma os 512 nomes de contato".
 #
 # Não executa nada. Monta a tarefa com a receita, congela a lista e prepara a amostra de 10 (antes e
-# depois, custo, tempo e classificações do Jev). A tela mostra o cartão com o botão Começar, e só o
-# clique da pessoa solta o primeiro lote (`comecar` está em `Acoes::SEM_DESFAZER`).
+# depois, custo, tempo e classificações do Jev). Se a pessoa pediu para fazer, o Guia começa em seguida
+# (`POST autonomia/tarefas/:id/comecar`, #4085); a ideia dele espera o Começar do cartão.
 class Autonomia::Agents::Tools::Native::GuiaTarefa < Autonomia::Agents::Tools::Native::Base
   class << self
     # #2918: ESCREVE (monta e grava a tarefa grande). Nas rodadas das prontas, a que escreve roda uma vez por turno.
@@ -13,10 +13,10 @@ class Autonomia::Agents::Tools::Native::GuiaTarefa < Autonomia::Agents::Tools::N
     end
 
     def description
-      'Planeja um trabalho grande na conta (mais de uns 20 registros, até 5.000): aplica a MESMA ação a ' \
-        'cada registro de uma leitura, em lotes, com desfazer. NÃO muda nada agora: devolve a amostra de 10 ' \
-        '(antes e depois), o custo e o tempo, e a tela mostra o botão Começar para a pessoa. Mensagem em ' \
-        'massa não entra (é campanha). Cada registro muda com a permissão de quem pediu.'
+      'Prepara a MESMA mudança em muitos registros (de uns 20 até 5.000), em lotes. Não muda nada ainda: devolve uma amostra ' \
+        'de 10 com o antes e o depois, o custo e o tempo. Se a pessoa pediu para fazer, confira a amostra e comece em seguida ' \
+        'com executar_acao "POST autonomia/tarefas/:id/comecar". O andamento se lê em autonomia/tarefas. Mensagem em massa é ' \
+        'campanha, não tarefa.'
     end
 
     def params
@@ -56,8 +56,8 @@ class Autonomia::Agents::Tools::Native::GuiaTarefa < Autonomia::Agents::Tools::N
               tempo_estimado_segundos: tarefa.tempo_estimado, classificacoes_do_jev: tarefa.jev_estimado,
               amostra: tarefa.amostra }.to_json
     @operador.lido(dados)
-    'Amostra pronta; NADA foi mudado ainda. A tela já mostra o cartão com o antes e depois, o custo e o botão ' \
-      'Começar. Diga em uma ou duas frases o que vai mudar e em quantos registros, e que é só conferir e ' \
-      "clicar em Começar. Não diga que já fez. #{dados}"
+    'Amostra pronta; NADA foi mudado ainda. A tela já mostra o cartão com o antes e depois, o custo e o botão Começar. Se a ' \
+      'pessoa pediu para fazer e a amostra está como ela quer, comece agora com executar_acao "POST ' \
+      "autonomia/tarefas/:id/comecar\" e diga em uma frase que começou. Se a ideia é sua, ofereça o Começar. #{dados}"
   end
 end

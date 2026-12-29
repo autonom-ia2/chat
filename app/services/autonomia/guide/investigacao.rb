@@ -100,7 +100,7 @@ class Autonomia::Guide::Investigacao
 
   def decisoes(diagnostico)
     fluxos = Array(diagnostico['fluxos']).map { |fluxo| "##{fluxo['id']} #{fluxo['titulo']}" }.join('; ')
-    "  decidiu: fluxos [#{fluxos}] | check #{diagnostico['check'] || '-'} | confiança #{diagnostico['confianca'] || '-'} | " \
+    "  decidiu: fluxos [#{fluxos}] | confiança #{diagnostico['confianca'] || '-'} | " \
       "ancorada #{diagnostico['grounded']} | escalou #{diagnostico['escalate']} | retida #{diagnostico['retido']} | " \
       "telas #{Array(diagnostico['telas']).join(', ')} | artigos #{Array(diagnostico['artigos']).join(', ')}" \
       "#{" | erro #{diagnostico['erro']}" if diagnostico['erro'].present?}"

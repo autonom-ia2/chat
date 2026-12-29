@@ -3,6 +3,7 @@ class Autonomia::Guide::CartaoDaCampanha::Leitura
   include Autonomia::Guide::CartaoDaCampanha::Publico
   include Autonomia::Guide::CartaoDaCampanha::TextoDoCliente
   include Autonomia::Guide::CartaoDaCampanha::Versoes
+  include Autonomia::Guide::CartaoDaCampanha::DiaEHora
 
   # Apagar e cancelar não mandam nada: "quando sai" ali seria mentira.
   NAO_ENVIAM = ['DELETE campaigns/:id', 'POST whatsapp_api_campaigns/:id/cancel',
@@ -60,7 +61,7 @@ class Autonomia::Guide::CartaoDaCampanha::Leitura
   def frase(pessoas = nil)
     return unless manda? && nome.present?
 
-    return escrita('no_dia', pessoas, dia: dia, hora: hora_curta) if marcada
+    return escrita('no_dia', pessoas, dia: dia(marcada), hora: hora_curta(marcada)) if marcada
 
     escrita(quando == agora ? 'agora' : 'sem_hora', pessoas)
   end
@@ -93,21 +94,19 @@ class Autonomia::Guide::CartaoDaCampanha::Leitura
     @marcada = nil
   end
 
+  # O pedido traz uma hora que já passou, e a plataforma mandaria agora. A folga é a do disparo, que roda a cada 5 minutos.
+  def vencida?
+    muda_a_hora? && marcada.nil? && hora.present? && hora < 5.minutes.ago
+  rescue ArgumentError
+    false
+  end
+
   private
 
   # A hora marcada, como a plataforma a lê; ArgumentError quando não é uma hora.
   def hora = nil
 
   def escrita(quando, pessoas, **) = texto("#{pessoas ? 'frase_com_pessoas' : 'frase'}.#{quando}", nome: nome, pessoas: pessoas, **)
-
-  # "24/12 (quinta)". Longe de hoje, com o ano: um ano trocado não pode passar despercebido.
-  def dia
-    formato = marcada > 6.months.from_now ? 'dia_com_ano' : 'dia'
-    marcada.strftime(texto(formato, semana: texto('dias')[marcada.wday]))
-  end
-
-  # "10h", ou "10h30".
-  def hora_curta = marcada.strftime(texto(marcada.min.zero? ? 'hora_cheia' : 'hora_quebrada'))
 
   def canal_da(caixa) = ::Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido.canal_de(caixa)
 

@@ -175,6 +175,16 @@ RSpec.describe Autonomia::Agents::Tools::Native::GuiaRelatorioAtendimento do
       expect(saida['pontos'].size).to be <= Autonomia::Guide::Relatorio::Pedido::MAX_PONTOS
       expect(contexto.graficos.first['barras'].size).to eq(saida['pontos'].size)
     end
+
+    it 'sem gráfico, vêm todos os dias', :aggregate_failures do
+      conversa('2026-08-03 10:00')
+
+      saida = relatorio({ 'tipo' => 'serie', 'metrica' => 'conversations_count', 'agrupar' => 'dia',
+                          'de' => '2026-08-01', 'ate' => '2026-09-30' })
+
+      expect(saida['agrupado_por']).to eq('dia')
+      expect(saida['pontos'].size).to eq(61)
+    end
   end
 
   describe 'gráfico' do
@@ -245,13 +255,16 @@ RSpec.describe Autonomia::Agents::Tools::Native::GuiaRelatorioAtendimento do
     end
   end
 
-  it 'cabe no teto de saída de uma ferramenta, mesmo com muita gente no ranking' do
-    stub_const('Autonomia::Guide::Relatorio::Saida::TETO', 300)
-    4.times { |vez| conversa('2026-09-08 10:00', assignee: create(:user, account: conta, name: "Pessoa #{vez}")) }
+  it 'o ranking que não cabe vem em partes, e ninguém fica de fora', :aggregate_failures do
+    stub_const('Autonomia::Guide::Relatorio::Saida::TETO', 500)
+    6.times { |vez| conversa('2026-09-08 10:00', assignee: create(:user, account: conta, name: "Pessoa #{vez}")) }
+    pedido = { 'tipo' => 'ranking', 'metrica' => 'conversations_count', 'por' => 'agente', **semana }
+    partes = chamar(pedido).split('parte 1 de ').last.to_i
+    saidas = (1..partes).map { |parte| chamar(pedido.merge('parte' => parte.to_s)) }
+    linhas = saidas.flat_map { |saida| JSON.parse(saida.split(' [NOTA INTERNA').first)['linhas'] }.compact
 
-    saida = chamar({ 'tipo' => 'ranking', 'metrica' => 'conversations_count', 'por' => 'agente', **semana })
-
-    expect(saida.length).to be <= 300
-    expect(JSON.parse(saida)['cortado']).to include('Mostrando')
+    expect(partes).to be > 1
+    expect(saidas.map(&:length).max).to be <= 500
+    expect(linhas.pluck('nome')).to match_array((0...6).map { |vez| "Pessoa #{vez}" })
   end
 end

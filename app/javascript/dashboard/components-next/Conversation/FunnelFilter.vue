@@ -7,11 +7,16 @@
 // rolam de lado numa linha só, o erro aparece com "Tentar de novo" e o slot `antes` põe o
 // chip do status ("Adiadas ✕") na linha de cima. Quando sobra pílula para a direita, a borda direita
 // esmaece, para a pílula cortada não parecer erro. Sem `listaNova`, o filtro de sempre.
-import { computed, nextTick, onMounted, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useEventListener, useResizeObserver } from '@vueuse/core';
 import CrmKanbanAPI from 'dashboard/api/crmKanban';
 import ChoiceSelect from 'dashboard/components-next/choice-select/ChoiceSelect.vue';
+import {
+  aoMudarConta,
+  recursoDaAcao,
+  recursoEhDe,
+} from 'dashboard/components/autonomia/guide/contaMudou';
 import {
   FUNNEL_ALL,
   FUNNEL_NONE,
@@ -28,12 +33,18 @@ const { t } = useI18n();
 const pipelines = ref([]);
 const erro = ref(false);
 
+// Só a leitura mais nova vale: a de antes de o Guia arquivar o funil pode chegar depois.
+let leitura = 0;
 const carregar = async () => {
   erro.value = false;
+  leitura += 1;
+  const esta = leitura;
   try {
     const { data } = await CrmKanbanAPI.getPipelines();
+    if (esta !== leitura) return;
     pipelines.value = data?.payload || [];
   } catch {
+    if (esta !== leitura) return;
     // Sem a lista de funis (rede, deploy) o filtro só some: a escolha guardada fica como está e volta na próxima vez.
     // Na lista nova, o erro aparece, com "Tentar de novo".
     erro.value = true;
@@ -59,11 +70,22 @@ const medirFileira = () => {
 useResizeObserver(fileira, medirFileira);
 useEventListener(fileira, 'scroll', medirFileira, { passive: true });
 
-onMounted(async () => {
+const carregarEMedir = async () => {
   await carregar();
   await nextTick();
   medirFileira();
-});
+};
+onMounted(carregarEMedir);
+
+// O Guia criou, arquivou ou renomeou um funil: a fileira acompanha sem recarregar a página.
+onBeforeUnmount(
+  aoMudarConta(acoes => {
+    const mexeuEmFunil =
+      !acoes.length ||
+      acoes.some(acao => recursoEhDe(recursoDaAcao(acao), 'crm/pipelines'));
+    if (mexeuEmFunil) carregarEMedir();
+  })
+);
 
 const options = computed(() => [
   {

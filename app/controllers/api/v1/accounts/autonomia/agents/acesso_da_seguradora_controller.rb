@@ -17,8 +17,8 @@
 #                                                                     gravado, sem chamar o fornecedor. Não existe PUT
 #                                                                     (rota explícita em `config/routes.rb`).
 # A resposta nunca traz a senha nem o login inteiro, só a dica (R5); os dois saem filtrados do log do Rails e do Sentry
-# (`filter_parameter_logging.rb`, `SentryHttpAuthScrubber`), e o Guia não grava o login nem a comissão (só na tela,
-# `AcessoDaSeguradora::SO_NA_TELA_DO_GUIA`). A conferência cabe no prazo da requisição (`Universal::Cliente::LEITURA`):
+# (`filter_parameter_logging.rb`, `SentryHttpAuthScrubber`), e o Guia não grava o login (a pessoa digita na tela,
+# `Guide::ExigeAMao`). A conferência cabe no prazo da requisição (`Universal::Cliente::LEITURA`):
 # seguradora sem resposta vira `nao_conferido`/`indisponivel`, nunca 5xx. Agente de outra conta, de sistema ou que não é contratado:
 # 404. Ler pede `autonomia_view`. Gravar é credencial de integração, que não se delega por função (CLAUDE.md, funções
 # personalizadas): só o administrador, como as conexões e os tokens. A comissão é financeiro, que também não se delega:

@@ -36,10 +36,21 @@ RSpec.describe Autonomia::Guide::Revisao do
 
   it 'conta as lidas que a dona não vê mais, sem o conteúdo delas', :aggregate_failures do
     lidos = [resultado('Demora', 1).merge('conversa_id' => 11), resultado('Demora', 2).merge('conversa_id' => 12)]
-    tela = revisao(resultados: lidos, lidas: 2, posicao: 2).para_tela(visiveis: Set[11])
+    tela = revisao(resultados: lidos, lidas: 2, posicao: 2).para_tela(visiveis: { 11 => 'Renata Bastos' })
 
     expect(tela['ocultas']).to eq(1)
-    expect(tela['categorias'].first['conversas'].pluck('numero')).to eq([1])
+    expect(tela['categorias'].first['conversas']).to eq([{ 'numero' => 1, 'cliente' => 'Renata Bastos', 'motivo' => 'motivo 1' }])
+  end
+
+  it 'o Guia recebe um exemplo de cada motivo antes de repetir, com o cliente em link para a conversa', :aggregate_failures do
+    lidos = [resultado('Demora', 1), resultado('Demora', 2), resultado('Preço', 3).merge('mensagem' => 9, 'trecho' => 'caro')]
+            .map { |lida| lida.merge('conversa_id' => lida['numero']) }
+    lido = revisao(resultados: lidos).para_o_guia({ 1 => 'Renata Bastos', 2 => nil, 3 => 'Léo [loja]' })
+
+    expect(lido['conversas'].pluck('conversation_id')).to eq([1, 3, 2])
+    expect(lido['conversas'].pluck('cliente')).to eq(["[Renata Bastos](/app/accounts/#{account.id}/conversations/1)",
+                                                      "[Léo (loja)](/app/accounts/#{account.id}/conversations/3?messageId=9)",
+                                                      "[Conversa 2](/app/accounts/#{account.id}/conversations/2)"])
   end
 
   it 'repete as categorias já dadas, da mais comum' do
@@ -49,11 +60,11 @@ RSpec.describe Autonomia::Guide::Revisao do
   end
 
   describe 'ler as que faltam' do
-    it 'soma mais 300 a partir de onde parou e volta para a fila', :aggregate_failures do
+    it 'lê todas as que faltam a partir de onde parou e volta para a fila', :aggregate_failures do
       escolhida = revisao(ids: (1..400).to_a, posicao: 300, lidas: 300)
 
       expect(escolhida.continuar!).to be(true)
-      expect(escolhida).to have_attributes(status: 'na_fila', limite: 600, ate: 400)
+      expect(escolhida).to have_attributes(status: 'na_fila', limite: 5_300, ate: 400)
     end
 
     it 'recusa quando já leu tudo, ou enquanto ainda lê', :aggregate_failures do
