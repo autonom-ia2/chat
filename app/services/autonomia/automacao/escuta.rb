@@ -59,7 +59,8 @@ module Autonomia::Automacao::Escuta
   # (AutomationRuleListener). A marca da conversa é de quando ela nasceu: na reaberta, quem decide é a última
   # mensagem recebida, porque o cliente de verdade pode reabrir a conversa que o autoresponder abriu.
   def resposta_automatica?(alvo, tipo, mensagem)
-    return mensagem.auto_reply_email? if mensagem
+    # #4265: a que veio por lista de transmissão também não começa gatilho.
+    return mensagem.auto_reply_email? || ::Waha::ListaDeTransmissao.com_a_equipe?(mensagem) if mensagem
     return false unless alvo.is_a?(::Conversation)
 
     case tipo

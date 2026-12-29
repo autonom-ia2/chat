@@ -42,8 +42,8 @@ class AgentBotListener < BaseListener
     # Fork (#4145): the request for a new link is answered on its own.
     return if Carteira::MeusSeguros::LinkNovo.atendida?(message)
     return if whatsapp_api_campaign_message?(message)
-    # #3794 (D14): e-mail que chegou com mais de 24 h fica com a equipe.
-    return if Imap::EmailAtrasado.marcado?(message)
+    # #3794 (D14) e #4265: e-mail com mais de 24 h e mensagem de lista de transmissão ficam com a equipe.
+    return if MensagemComAEquipe.marcada?(message)
 
     method_name = __method__.to_s
     agent_bots_for(inbox, message.conversation).each { |agent_bot| process_message_event(method_name, agent_bot, message, event) }

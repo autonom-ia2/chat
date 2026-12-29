@@ -51,6 +51,8 @@ Rails.application.config.to_prepare do
     Whatsapp::Providers::WhatsappCloudService.prepend(Waha::RichNative::PollCloudText)
   end
   Message.before_create Waha::RichNative::Inbound if Message._create_callbacks.none? { |callback| callback.filter == Waha::RichNative::Inbound }
+  # #4265: a mensagem que veio por lista de transmissão, e se ela é só da equipe.
+  Message.before_create Waha::ListaDeTransmissao if Message._create_callbacks.none? { |callback| callback.filter == Waha::ListaDeTransmissao }
   # A IA não responde a bolha "abra no celular" nem a mensagem apagada pelo cliente (Waha::RichNative::AgentTurnGuard).
   unless Autonomia::Agents::Operate::Responder <= Waha::RichNative::AgentTurnGuard
     Autonomia::Agents::Operate::Responder.prepend(Waha::RichNative::AgentTurnGuard)

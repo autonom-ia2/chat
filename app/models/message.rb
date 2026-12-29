@@ -610,10 +610,13 @@ class Message < ApplicationRecord
     return unless incoming?
 
     conversation.open! if conversation.snoozed?
+    # #4265: a que veio por lista de transmissão não fica à espera do robô, que não vai responder.
+    conversation.open! if conversation.pending? && ::Waha::ListaDeTransmissao.com_a_equipe?(self)
     return unless conversation.resolved?
 
-    # #3794 (D14): o e-mail que chegou com mais de 24 h reabre para a equipe, nunca para o bot (que não vai responder).
-    ::Imap::EmailAtrasado.marcado?(self) ? conversation.open! : reopen_resolved_conversation
+    # #3794 (D14) e #4265: o e-mail com mais de 24 h e a de lista reabrem para a equipe, nunca para o bot (que não vai
+    # responder).
+    ::MensagemComAEquipe.marcada?(self) ? conversation.open! : reopen_resolved_conversation
     # Fork (#1140): com o dono offline, o motor de entrega decide quem atende a conversa reaberta.
     Crm::Entrega::Reabertura.new(conversation: conversation).call
   end

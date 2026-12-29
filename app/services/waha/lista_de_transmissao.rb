@@ -1,0 +1,33 @@
+# #4265, decisão do Rodrigo em 29/12/2026: a mensagem que o cliente mandou por uma lista de transmissão do WhatsApp
+# aparece na conversa dele e avisa a equipe, mas não faz o robô começar a conversar: quase sempre é propaganda. Se o robô
+# já atendia aquele cliente nas últimas 24 h, ele responde como em qualquer mensagem.
+#
+# O conector marca a mensagem (CHAVE). Aqui, na criação, fica decidido se ela é só da equipe (COM_A_EQUIPE), uma vez só:
+# quem pergunta depois (robô, saudação, automação) lê a mesma resposta. As duas chaves só valem vindas do conector.
+class Waha::ListaDeTransmissao
+  CHAVE = 'waha_broadcast_list'.freeze
+  COM_A_EQUIPE = 'c2y_lista_com_a_equipe'.freeze
+  ATENDIA_HA = 24.hours
+
+  def self.before_create(message)
+    atributos = message.content_attributes.to_h
+    return unless atributos.key?(CHAVE) || atributos.key?(COM_A_EQUIPE)
+
+    veio_por_lista = atributos[CHAVE] == true && message.incoming? &&
+                     Waha::RichNative::Inbound.waha_inbox?(message) && Waha::RichNative::Inbound.from_connector?(message)
+    marcas = {}
+    marcas = { CHAVE => true, COM_A_EQUIPE => (true unless robo_atendendo?(message.conversation)) }.compact if veio_por_lista
+    message.content_attributes = atributos.except(CHAVE, COM_A_EQUIPE).merge(marcas)
+  end
+
+  def self.com_a_equipe?(message)
+    message.content_attributes.to_h[COM_A_EQUIPE].present?
+  end
+
+  # A conversa segue com o robô (ninguém da equipe no nome nem chamado) e ele escreveu ao cliente nas últimas 24 h.
+  def self.robo_atendendo?(conversation)
+    return false if conversation.resolved? || conversation.assignee_id.present? || conversation.bot_handoff_waiting?
+
+    conversation.messages.outgoing.exists?(private: false, sender_type: 'AgentBot', created_at: ATENDIA_HA.ago..)
+  end
+end

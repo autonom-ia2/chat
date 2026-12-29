@@ -1,0 +1,120 @@
+require 'rails_helper'
+require Rails.root.join('spec/services/waha/rich_native/inbound_context').to_s
+
+# #4265: a mensagem que o cliente mandou por lista de transmissão aparece e avisa a equipe, mas não faz o robô começar a
+# conversar. Se ele já atendia aquele cliente nas últimas 24 h, responde como sempre.
+RSpec.describe Waha::ListaDeTransmissao do
+  include_context 'with a waha inbox and its connector'
+
+  let(:robo) { create(:agent_bot, account: account) }
+  let(:por_lista) { { 'waha_broadcast_list' => true } }
+
+  def robo_escreveu(quando)
+    create(:message, conversation: conversation, inbox: inbox, account: account, message_type: :outgoing, sender: robo,
+                     content: 'Posso ajudar?', created_at: quando)
+  end
+
+  def aviso_de(mensagem) = Events::Base.new('message.created', Time.zone.now, message: mensagem)
+
+  describe 'o robô não atendia o cliente' do
+    it 'a mensagem aparece inteira, marcada como da equipe' do
+      mensagem = from_connector(por_lista, content: 'Promoção de fim de ano')
+
+      expect(mensagem).to have_attributes(content: 'Promoção de fim de ano', message_type: 'incoming', private: false)
+      expect(described_class.com_a_equipe?(mensagem)).to be(true)
+    end
+
+    it 'não chama a nossa IA' do
+      mensagem = from_connector(por_lista)
+      allow(Autonomia::Agents::Config).to receive(:enabled?).and_return(true)
+
+      expect { Autonomia::Agents::Operate::MessageListener.instance.message_created(aviso_de(mensagem)) }
+        .not_to have_enqueued_job(Autonomia::Agents::Operate::ReplyJob)
+    end
+
+    it 'não chama o robô de fora' do
+      create(:agent_bot_inbox, inbox: inbox, agent_bot: robo)
+      mensagem = from_connector(por_lista)
+
+      expect { AgentBotListener.instance.message_created(aviso_de(mensagem)) }.not_to have_enqueued_job(AgentBots::WebhookJob)
+    end
+
+    it 'não manda a saudação' do
+      inbox.update!(greeting_enabled: true, greeting_message: 'Oi!')
+
+      expect { from_connector(por_lista) }.not_to(change { conversation.messages.template.count })
+    end
+
+    it 'a conversa que esperava o robô fica aberta para a equipe' do
+      conversation.update!(status: :pending)
+
+      from_connector(por_lista)
+
+      expect(conversation.reload).to be_open
+    end
+
+    it 'a conversa resolvida reabre para a equipe, mesmo com robô na caixa' do
+      create(:agent_bot_inbox, inbox: inbox, agent_bot: robo)
+      conversation.update!(status: :resolved)
+
+      from_connector(por_lista)
+
+      expect(conversation.reload).to be_open
+    end
+
+    it 'a regra de automação não responde, mas ainda põe a etiqueta' do
+      regra = create(:automation_rule, account: account, event_name: 'message_created',
+                                       actions: [{ action_name: 'send_message', action_params: ['Já te atendo'] },
+                                                 { action_name: 'add_label', action_params: ['lista'] }])
+      mensagem = from_connector(por_lista)
+
+      expect { AutomationRules::ActionService.new(regra, account, conversation).perform(message: mensagem) }
+        .not_to(change { conversation.messages.outgoing.count })
+      expect(conversation.reload.label_list).to include('lista')
+    end
+
+    it 'a automação livre não começa' do
+      expect(Autonomia::Automacao::Escuta.resposta_automatica?(conversation, 'mensagem.criada', from_connector(por_lista))).to be(true)
+    end
+  end
+
+  describe 'o robô já atendia o cliente' do
+    it 'escreveu há menos de 24 h: a mensagem é dele' do
+      robo_escreveu(3.hours.ago)
+      mensagem = from_connector(por_lista)
+      allow(Autonomia::Agents::Config).to receive(:enabled?).and_return(true)
+
+      expect(described_class.com_a_equipe?(mensagem)).to be(false)
+      expect { Autonomia::Agents::Operate::MessageListener.instance.message_created(aviso_de(mensagem)) }
+        .to have_enqueued_job(Autonomia::Agents::Operate::ReplyJob)
+    end
+
+    it 'escreveu há mais de 24 h: fica com a equipe' do
+      robo_escreveu(25.hours.ago)
+
+      expect(described_class.com_a_equipe?(from_connector(por_lista))).to be(true)
+    end
+
+    it 'alguém da equipe assumiu depois: fica com a equipe' do
+      robo_escreveu(3.hours.ago)
+      conversation.update!(assignee: agent)
+
+      expect(described_class.com_a_equipe?(from_connector(por_lista))).to be(true)
+    end
+  end
+
+  it 'a mensagem seguinte, fora da lista, volta a ser do robô' do
+    from_connector(por_lista)
+    mensagem = from_connector({}, content: 'Quero saber o preço')
+    allow(Autonomia::Agents::Config).to receive(:enabled?).and_return(true)
+
+    expect { Autonomia::Agents::Operate::MessageListener.instance.message_created(aviso_de(mensagem)) }
+      .to have_enqueued_job(Autonomia::Agents::Operate::ReplyJob)
+  end
+
+  it 'só o conector marca: quem manda a chave pela API não cala o robô' do
+    mensagem = from_connector({ 'waha_broadcast_list' => true, 'c2y_lista_com_a_equipe' => true }, user: agent)
+
+    expect(mensagem.content_attributes.keys).not_to include('waha_broadcast_list', 'c2y_lista_com_a_equipe')
+  end
+end
