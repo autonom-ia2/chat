@@ -250,6 +250,14 @@ RSpec.describe Waha::Trazidas::JaNoPainel, :aggregate_failures do
       expect(trazidas.map { |resultado| resultado.mensagem.reload.attributes }).to eq(antes)
     end
 
+    it 'a de lista de transmissão, com o mesmo id para cada pessoa, entra em cada conversa' do
+      trazer('Q3', texto: 'Feliz Natal', nossa: true)
+      para_outro = trazer('Q3', texto: 'Feliz Natal', nossa: true, quem: '5511900000077@c.us')
+
+      expect(para_outro.nome).to eq('criada')
+      expect(trazer('Q3', texto: 'Feliz Natal', nossa: true, quem: '5511900000077@c.us').mensagem).to eq(para_outro.mensagem)
+    end
+
     it 'não responde por outra, mesmo igual e no mesmo segundo' do
       chegou('Oi', source_id: 'R2')
 

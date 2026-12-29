@@ -37,9 +37,11 @@ module Waha::UmaVezSo
 
   private
 
+  # Do mesmo contato: a mensagem de lista de transmissão chega a cada pessoa com o mesmo id.
   # A que entrou só com o aviso de que o arquivo faltou não responde pela que traz o arquivo.
   def a_que_ja_existe(id)
-    Message.unscoped.where(inbox_id: @conversation.inbox_id, source_id: id).find do |mensagem|
+    do_contato = Message.unscoped.joins(:conversation).where(conversations: { contact_id: @conversation.contact_id })
+    do_contato.where(inbox_id: @conversation.inbox_id, source_id: id).find do |mensagem|
       @attachments.blank? || !mensagem.content_attributes.to_h.key?(Waha::RichNative::Inbound::MediaFailed::KEY)
     end
   end

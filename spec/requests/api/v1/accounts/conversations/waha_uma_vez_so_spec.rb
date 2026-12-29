@@ -74,6 +74,18 @@ RSpec.describe 'A mensagem do WhatsApp entra uma vez só', type: :request do
     expect(ids.uniq.size).to eq(4)
   end
 
+  it 'a de lista de transmissão, com o mesmo id para cada pessoa, entra em cada conversa' do
+    outra_pessoa = create(:conversation, inbox: canal.inbox, account: account)
+
+    expect(mandar(onde: outra_pessoa)['id']).not_to eq(mandar['id'])
+  end
+
+  it 'a que a equipe mandou pelo painel e já tem o id não vira outra quando o WhatsApp a devolve' do
+    do_painel = create(:message, account: account, inbox: canal.inbox, conversation: conversa, message_type: :outgoing, source_id: '3EB0DD')
+
+    expect(mandar(source_id: '3EB0DD', message_type: 'outgoing')['id']).to eq(do_painel.id)
+  end
+
   it 'o mesmo id noutra caixa, ou mandado por quem não é o conector, segue como sempre' do
     outro_canal = create(:channel_api, account: account, webhook_url: 'https://waha.example/webhooks/chatwoot/def',
                                        additional_attributes: { 'provider' => 'waha', 'account_token_owner_user_id' => conector.id })

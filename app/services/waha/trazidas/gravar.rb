@@ -38,13 +38,20 @@ class Waha::Trazidas::Gravar
     return Resultado.new(nome: RECUSADA, motivo: motivo) if motivo
 
     Waha::UmaVezSo.travar!(@trazida.inbox_id, @pacote.id_curto)
-    existente = Message.unscoped.find_by(inbox_id: @trazida.inbox_id, source_id: @pacote.ids_possiveis)
+    existente = pelo_id
     return ja_existia(existente) if existente
 
     criar_ou_achar
   rescue ActiveRecord::RecordInvalid => e
     Rails.logger.error("[waha][trazida] mensagem inválida trazida=#{@trazida.id} campos=#{e.record.errors.attribute_names.join(',')}")
     Resultado.new(nome: RECUSADA, motivo: 'invalida')
+  end
+
+  # O id curto sozinho não diz de quem é: a mensagem de lista de transmissão chega a cada pessoa com o mesmo.
+  def pelo_id
+    Message.unscoped.where(inbox_id: @trazida.inbox_id, source_id: @pacote.ids_possiveis).includes(:conversation).find do |mensagem|
+      mensagem.source_id != @pacote.id_curto || mensagem.conversation.contact_id == contact_inbox.contact_id
+    end
   end
 
   # Só depois de montada e gravada a mensagem tem a forma da que chega ao vivo. Se ela já estava no painel, a gravação é desfeita
@@ -82,8 +89,11 @@ class Waha::Trazidas::Gravar
     Waha::Trazidas::NovaMensagem.new(@trazida, @pacote, conversa).criar!
   end
 
+  def contact_inbox
+    @contact_inbox ||= Waha::Trazidas::Contato.new(@trazida, @pacote).contact_inbox
+  end
+
   def conversa
-    contact_inbox = Waha::Trazidas::Contato.new(@trazida, @pacote).contact_inbox
     Conversation.where(account_id: @trazida.account_id, inbox_id: @trazida.inbox_id, contact_id: contact_inbox.contact_id)
                 .reorder(id: :desc).first || nova_conversa(contact_inbox)
   end
