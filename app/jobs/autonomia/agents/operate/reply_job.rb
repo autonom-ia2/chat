@@ -99,9 +99,16 @@ module Autonomia
         def trigger(conversation, agent_inbox, message_id)
           espera = ::Autonomia::Agents::Operate::EsperaDaFala.da_rajada(agent: agent_inbox.agent, conversation_id: conversation.id,
                                                                         inbox: conversation.inbox)
+          # #4265: a que chegou atrasada espera também a resposta que a equipe pode ter dado pelo celular.
+          espera = [espera, ::Waha::MensagemAtrasada::ESPERA].max if atrasada?(conversation, message_id)
           stamp_debounce(conversation, message_id, espera)
           abrir_turno(conversation, agent_inbox, message_id)
           self.class.set(wait: espera).perform_later(conversation.id, message_id, 'settle')
+        end
+
+        def atrasada?(conversation, message_id)
+          mensagem = conversation.messages.find_by(id: message_id)
+          mensagem.present? && ::Waha::MensagemAtrasada.atrasada?(mensagem)
         end
 
         # Fase 'settle': só prossegue se este ainda é o último trigger da janela. Com a Fase 2 (#1606), espera o

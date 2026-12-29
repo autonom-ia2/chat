@@ -97,6 +97,31 @@ RSpec.describe Waha::MensagemAtrasada do
       expect(da_equipe.respondeu_depois?(conversation, respondida.id)).to be(true)
       expect(da_equipe.respondeu_depois?(conversation, proxima.id)).to be(false)
     end
+
+    it 'o eco de uma resposta antiga, que chegou depois da pergunta, não a cala' do
+      allow(Autonomia::Agents::Fase2).to receive(:ligada?).and_return(true)
+      mensagem = do_cliente
+      pelo_celular(12.minutes.ago)
+
+      expect(Autonomia::Agents::Operate::PessoaDaEquipe.respondeu_depois?(conversation, mensagem.id)).to be(false)
+    end
+
+    it 'espera um pouco antes de responder a atrasada, e a da hora como sempre' do
+      agente = instance_double(Autonomia::Agents::Agent)
+      vinculo = instance_double(Autonomia::Agents::AgentInbox, agent: agente)
+      job = Autonomia::Agents::Operate::ReplyJob
+      allow(Autonomia::Agents::Config).to receive(:enabled?).and_return(true)
+      allow(Autonomia::Agents::Operate).to receive(:eligible_agent_inbox).and_return(vinculo)
+      allow(Autonomia::Agents::Operate::EsperaDaFala).to receive(:da_rajada).and_return(3.seconds)
+      allow_any_instance_of(job).to receive(:abrir_turno) # rubocop:disable RSpec/AnyInstance
+      atrasada = do_cliente
+      na_hora = do_cliente(Time.current)
+
+      freeze_time do
+        expect { job.perform_now(conversation.id, atrasada.id) }.to have_enqueued_job(job).at(20.seconds.from_now)
+        expect { job.perform_now(conversation.id, na_hora.id) }.to have_enqueued_job(job).at(3.seconds.from_now)
+      end
+    end
   end
 
   describe 'o robô de fora' do
