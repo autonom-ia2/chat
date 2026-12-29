@@ -1,5 +1,6 @@
 # Grava uma mensagem do histórico entregue pelo conector (#3326). Com a linha da importação travada: a mesma mensagem duas
-# vezes, em duas conexões ao mesmo tempo, entra uma vez só, e os números batem com o que foi gravado.
+# vezes, em duas conexões ao mesmo tempo, entra uma vez só, e os números batem com o que foi gravado. A que já está no painel
+# sem o id do WhatsApp também não entra de novo (Waha::Trazidas::JaNoPainel).
 #
 # Entra na última conversa do contato nesta caixa, e só cria conversa para quem não tem nenhuma. A conversa não muda aqui:
 # quem arruma situação, visto e datas é o Waha::Trazidas::Arrumar, no fim.
@@ -39,10 +40,27 @@ class Waha::Trazidas::Gravar
     existente = Message.unscoped.find_by(inbox_id: @trazida.inbox_id, source_id: @pacote.ids_possiveis)
     return ja_existia(existente) if existente
 
-    Resultado.new(nome: CRIADA, mensagem: Message.transaction(requires_new: true) { criar! })
+    criar_ou_achar
   rescue ActiveRecord::RecordInvalid => e
     Rails.logger.error("[waha][trazida] mensagem inválida trazida=#{@trazida.id} campos=#{e.record.errors.attribute_names.join(',')}")
     Resultado.new(nome: RECUSADA, motivo: 'invalida')
+  end
+
+  # Só depois de montada e gravada a mensagem tem a forma da que chega ao vivo. Se ela já estava no painel, a gravação é desfeita
+  # aqui mesmo, antes de qualquer efeito, e a que já estava ganha o id: responde por esta, e por mais nenhuma.
+  def criar_ou_achar
+    achada = nil
+    criada = Message.transaction(requires_new: true) do
+      nova = criar!
+      achada = Waha::Trazidas::JaNoPainel.new(nova, @pacote).mensagem
+      raise ActiveRecord::Rollback if achada
+
+      nova
+    end
+    return Resultado.new(nome: CRIADA, mensagem: criada) if achada.nil?
+
+    achada.update_columns(source_id: @pacote.id) if achada.source_id.nil? # rubocop:disable Rails/SkipsModelValidations -- sem evento nem aviso
+    ja_existia(achada)
   end
 
   # O arquivo só sobe depois que a mensagem foi gravada. Se essa subida falhou, o conector repete a mensagem, e falta só ele.
