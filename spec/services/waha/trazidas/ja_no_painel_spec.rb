@@ -89,7 +89,20 @@ RSpec.describe Waha::Trazidas::JaNoPainel, :aggregate_failures do
     end
   end
 
-  describe 'arquivo sem texto' do
+  it 'a editada depois é achada pelo texto original, que é o que o histórico pode trazer' do
+    viva = chegou('Quero renovar o Onix')
+    Waha::RichNative::Edits.apply!(viva, content: 'Quero renovar o Onix 2022', author: Waha::RichNative::Edits.contact_author(viva.sender_id))
+
+    expect(trazer('E2', texto: 'Quero renovar o Onix').mensagem).to eq(viva)
+  end
+
+  it 'a que falhou no painel não chegou ao cliente: a mesma frase, mandada pelo celular, entra' do
+    chegou('Segue o boleto', atraso: -8.seconds, tipo: :outgoing, status: :failed)
+
+    expect(trazer('E3', texto: 'Segue o boleto', nossa: true).nome).to eq('criada')
+  end
+
+  describe 'arquivo' do
     it 'o mesmo arquivo não entra de novo, e outro arquivo na mesma hora entra' do
       viva = chegou(nil, attachments: anexos([:image, arquivo]))
 
@@ -105,6 +118,28 @@ RSpec.describe Waha::Trazidas::JaNoPainel, :aggregate_failures do
 
       2.times { chegou(nil, atraso: 1.hour + 2.seconds, attachments: anexos([:image, arquivo])) }
       expect(trazer('G2', atraso: 1.hour, **foto).nome).to eq('criada')
+    end
+
+    it 'sem o arquivo, a legenda igual não basta: o texto solto não é a foto' do
+      falta = { media_missing: { kind: 'image', caption: 'Comprovante' }, texto: 'Comprovante' }
+      chegou('Comprovante')
+      expect(trazer('G3', **falta).nome).to eq('criada')
+
+      com_foto = chegou('Comprovante', atraso: 1.hour + 2.seconds, attachments: anexos([:image, arquivo]))
+      expect(trazer('G4', atraso: 1.hour, **falta).mensagem).to eq(com_foto)
+    end
+
+    it 'em grupo, duas fotos da mesma pessoa são duas, mesmo com o nome dela no texto' do
+      texto = '👥 *Ana Souza (5511900000099@c.us)*'
+      2.times { chegou(texto, attachments: anexos([:image, arquivo])) }
+
+      expect(trazer('G5', texto: texto, media_missing: { kind: 'image', caption: texto }).nome).to eq('criada')
+    end
+
+    it 'o áudio mandado pelo celular bem depois do que saiu do painel é outro' do
+      chegou(nil, atraso: -45.seconds, tipo: :outgoing, attachments: anexos([:audio, arquivo('sample.mp3', 'audio/mpeg')]))
+
+      expect(trazer('H2', texto: nil, nossa: true, arquivos: [arquivo('sample.ogg', 'audio/ogg')]).nome).to eq('criada')
     end
 
     it 'o áudio que saiu do painel volta com outros bytes' do
@@ -136,7 +171,7 @@ RSpec.describe Waha::Trazidas::JaNoPainel, :aggregate_failures do
     it 'com a hora original escrita pelo conector: a mesma hora não entra, e outra hora entra' do
       viva = chegou("Vocês cobrem vidro?\n`🗓️ Hoje, 02 de dez. • 09:07 BRT`", atraso: 1825.seconds)
 
-      expect(trazer('K1', atraso: -5.minutes, texto: 'Vocês cobrem vidro?').nome).to eq('criada')
+      expect(trazer('K1', atraso: -1.hour, texto: 'Vocês cobrem vidro?').nome).to eq('criada')
       expect(trazer('K2', texto: 'Vocês cobrem vidro?').mensagem).to eq(viva)
     end
 
@@ -155,6 +190,13 @@ RSpec.describe Waha::Trazidas::JaNoPainel, :aggregate_failures do
       expect([trazer('M1', texto: 'Oi'), trazer('M2', atraso: 5.seconds, texto: 'Oi')].map(&:nome)).to eq(%w[ja_existia criada])
       expect(viva.reload.source_id).to eq("false_#{chat}_M1")
       expect(no_painel).to eq(2)
+    end
+
+    it 'a segunda, que se perdeu, não é a primeira, que chegou antes de ela ser mandada' do
+      primeira = chegou('Oi')
+
+      expect(trazer('M3', atraso: 5.seconds, texto: 'Oi').nome).to eq('criada')
+      expect(primeira.reload.source_id).to be_nil
     end
 
     it 'com as duas no painel, cada uma acha a sua' do
