@@ -1,7 +1,7 @@
-# Por cima do Messages::MessageBuilder do Chatwoot (#4259): a mensagem do WhatsApp entra no painel uma vez só. O conector manda em
-# `source_id` o id dela (#4262) e, quando fica sem resposta, manda de novo. A segunda recebe a que já existe, sem criar outra nem
-# avisar ninguém.
-module Waha::UmaVezSo
+# A mensagem do WhatsApp entra no painel uma vez só (#4259). O conector manda em `source_id` o id dela (#4262) e, quando fica sem
+# resposta, manda de novo. A segunda recebe a que já existe, sem criar outra nem avisar ninguém. O Messages::MessageBuilder passa
+# por aqui; o que não vem do conector, ou vem sem id, segue direto.
+class Waha::UmaVezSo
   # Vale até o fim da transação, para aquele id naquela caixa: a entrega ao vivo, a repetida e a do histórico (Trazidas::Gravar)
   # esperam uma pela outra, e as outras mensagens não esperam.
   def self.travar!(inbox_id, id)
@@ -19,30 +19,35 @@ module Waha::UmaVezSo
     end
   end
 
-  def perform
-    id = @params[:source_id].to_s
-    return super if id.blank? || !do_conector?
+  def initialize(user, conversation, params)
+    @user = user
+    @conversation = conversation
+    @id = params[:source_id].to_s
+    @arquivos = params[:attachments]
+  end
+
+  # A que já existe, ou a que o bloco cria.
+  def mensagem
+    return yield if @id.blank? || !do_conector?
 
     existente = nil
-    Message.transaction do
-      Waha::UmaVezSo.travar!(@conversation.inbox_id, id)
-      existente = a_que_ja_existe(id)
-      super if existente.nil?
+    achada_ou_criada = Message.transaction do
+      Waha::UmaVezSo.travar!(@conversation.inbox_id, @id)
+      existente = a_que_ja_existe
+      existente || yield
     end
-    return @message if existente.nil?
-
-    Waha::UmaVezSo.completar(existente, @attachments)
-    @message = existente
+    Waha::UmaVezSo.completar(existente, @arquivos) if existente
+    achada_ou_criada
   end
 
   private
 
   # Do mesmo contato: a mensagem de lista de transmissão chega a cada pessoa com o mesmo id.
   # A que entrou só com o aviso de que o arquivo faltou não responde pela que traz o arquivo.
-  def a_que_ja_existe(id)
+  def a_que_ja_existe
     do_contato = Message.unscoped.joins(:conversation).where(conversations: { contact_id: @conversation.contact_id })
-    do_contato.where(inbox_id: @conversation.inbox_id, source_id: id).find do |mensagem|
-      @attachments.blank? || !mensagem.content_attributes.to_h.key?(Waha::RichNative::Inbound::MediaFailed::KEY)
+    do_contato.where(inbox_id: @conversation.inbox_id, source_id: @id).find do |mensagem|
+      @arquivos.blank? || !mensagem.content_attributes.to_h.key?(Waha::RichNative::Inbound::MediaFailed::KEY)
     end
   end
 
