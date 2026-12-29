@@ -71,10 +71,13 @@ const montar = () => {
     avisar('timeupdate');
   };
   // Entre um evento e outro o navegador esvazia as promessas pendentes.
+  // O Chrome avisa o erro com o áudio ainda "tocando" e só depois pausa sozinho, se ninguém deu play de novo.
   const falharNoChrome = async () => {
-    Object.assign(estado, { paused: true, error: { code: 2 } });
+    const plays = el.play.mock.calls.length;
+    estado.error = { code: 2 };
     avisar('error');
     await flushPromises();
+    if (el.play.mock.calls.length === plays) estado.paused = true;
     avisar('pause');
   };
   const falharNoIphone = async () => {
@@ -159,7 +162,7 @@ describe('useAudioAteOFim', () => {
     await t.audio.tocar();
     t.andarAte(120);
     await t.falharNoChrome();
-    await nextTick();
+    await t.falharNoChrome();
     await t.falharNoChrome();
 
     expect(t.audio.tocando.value).toBe(false);
@@ -180,8 +183,9 @@ describe('useAudioAteOFim', () => {
     await nextTick();
     t.carregar();
     await t.falharNoChrome();
-    await nextTick();
-    expect(t.el.play).toHaveBeenCalledTimes(2);
+    t.carregar();
+    await t.falharNoChrome();
+    expect(t.el.play).toHaveBeenCalledTimes(3);
     expect(t.audio.tocando.value).toBe(false);
   });
 
@@ -396,16 +400,26 @@ describe('useAudioAteOFim', () => {
       expect(t.audio.tocando.value).toBe(true);
     });
 
+    it('trocou de rede: a carga falhou, mas o servidor já responde; segue sozinho', async () => {
+      const t = await ouvindoAte(120);
+      await cair(t);
+      t.carregar();
+      expect(t.estado.currentTime).toBe(120);
+      expect(t.estado.paused).toBe(false);
+      expect(t.audio.tocando.value).toBe(true);
+    });
+
     it('o servidor responde e o arquivo não toca: para na hora, no ponto', async () => {
       const t = await ouvindoAte(120);
       await cair(t);
+      await t.falharNoChrome();
       expect(t.audio.tocando.value).toBe(false);
       expect(t.audio.atual.value).toBe(120);
 
       const parado = t.el.src;
       await passar(60000);
       expect(t.el.src).toBe(parado);
-      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(fetch).toHaveBeenCalledTimes(2);
     });
 
     it('a rede volta e o arquivo não toca: para', async () => {
@@ -447,6 +461,58 @@ describe('useAudioAteOFim', () => {
       redeVoltou();
       await passar(20000);
       expect(t.el.src).toBe(parado);
+    });
+
+    it('pausa pelo fone com a primeira pergunta ainda no ar: também vale', async () => {
+      const t = await ouvindoAte(120);
+      fetch.mockReturnValue(new Promise(() => {}));
+      await cairNoIphone(t);
+      await passar(1000);
+      t.el.pause();
+      expect(t.audio.tocando.value).toBe(false);
+    });
+
+    it('caiu de novo logo depois de voltar, no iPhone: espera no ponto, não volta ao começo', async () => {
+      const t = await ouvindoAte(120);
+      await t.falharNoIphone();
+      t.carregar();
+      t.andarAte(120.5);
+      semRede();
+      await t.falharNoIphone();
+      expect(t.audio.tocando.value).toBe(true);
+      expect(t.audio.atual.value).toBe(120.5);
+
+      redeVoltou();
+      await passar(3000);
+      t.carregar();
+      expect(t.estado.currentTime).toBe(120.5);
+      expect(t.audio.tocando.value).toBe(true);
+    });
+
+    it('caiu de novo no iPhone e a pessoa pausou: o play segue do ponto', async () => {
+      const t = await ouvindoAte(120);
+      await t.falharNoIphone();
+      t.carregar();
+      t.andarAte(120.5);
+      semRede();
+      await t.falharNoIphone();
+      t.audio.pausar();
+      await t.audio.tocar();
+      t.carregar();
+      expect(t.estado.currentTime).toBe(120.5);
+    });
+
+    it('a aba dormiu durante a espera: não volta a tocar minutos depois', async () => {
+      const t = await ouvindoAte(120);
+      semRede();
+      await cair(t);
+      const parado = t.el.src;
+      agora += 5 * 60 * 1000;
+      redeVoltou();
+      await passar(3000);
+      expect(t.el.src).toBe(parado);
+      expect(t.audio.tocando.value).toBe(false);
+      expect(t.audio.atual.value).toBe(120);
     });
 
     it('troca de conversa: cancela a espera', async () => {
