@@ -65,7 +65,7 @@ class Autonomia::Agents::Operate::ResponderAPassagem < Autonomia::Agents::Operat
   # A posse do turno da última mensagem do cliente (se houver), com valor próprio desta passagem: o mesmo job rodando de
   # novo a reconhece; o settle dessa mensagem que chegar depois não a toma (e vice-versa).
   def posse_da_ultima_mensagem?
-    ultima = @conversation.messages.chat.incoming.reorder(:created_at, :id).last
+    ultima = mensagens_do_cliente.reorder(:created_at, :id).last
     return true if ultima.nil?
 
     @ultima_id = ultima.id
@@ -104,7 +104,12 @@ class Autonomia::Agents::Operate::ResponderAPassagem < Autonomia::Agents::Operat
   end
 
   def cliente_escreveu_depois?
-    @conversation.messages.chat.incoming.exists?(['created_at > ?', @passagem.em])
+    mensagens_do_cliente.exists?(['messages.created_at > ?', @passagem.em])
+  end
+
+  # #4265: a que veio por lista de transmissão e ficou com a equipe não abre turno, então também não cala este.
+  def mensagens_do_cliente
+    ::Waha::ListaDeTransmissao.sem_as_da_equipe(@conversation.messages.chat.incoming)
   end
 
   # Uma pessoa da equipe escreveu ao cliente depois da passagem (estado fresco).

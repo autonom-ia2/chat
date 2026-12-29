@@ -20,6 +20,8 @@ module Crm
 
       def maybe_cancel
         return unless @message&.incoming?
+        # #4265: a propaganda por lista de transmissão que ficou com a equipe não é resposta do cliente.
+        return if ::Waha::ListaDeTransmissao.com_a_equipe?(@message)
         return unless cadence_active?
         # Multifunil (#1606, corrida f): a resposta sobre outro pedido não para a cadência deste card. O mesmo critério
         # do Runner, com a regra única de "qual funil manda" (Crm::Assunto).

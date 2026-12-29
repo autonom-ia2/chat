@@ -154,5 +154,90 @@ RSpec.describe Waha::MensagemAtrasada do
 
       expect { AgentBotListener.instance.message_created(aviso_de(mensagem)) }.to have_enqueued_job(AgentBots::WebhookJob)
     end
+
+    describe 'a ordem das mensagens do cliente' do
+      def chega(mensagem) = AgentBotListener.instance.message_created(aviso_de(mensagem))
+
+      # Os textos que o robô de fora recebeu, na ordem.
+      def ao_robo
+        enqueued_jobs.select { |job| job[:job] == AgentBots::WebhookJob }
+                     .map { |job| ActiveJob::Arguments.deserialize(job[:args])[1].with_indifferent_access[:content] }
+      end
+
+      it 'a seguinte espera a atrasada e vai logo depois dela' do
+        atrasada = do_cliente(content: 'primeira')
+        seguinte = do_cliente(Time.current, content: 'segunda')
+        chega(atrasada)
+        chega(seguinte)
+        expect(ao_robo).to be_empty
+
+        Waha::MensagemAtrasadaJob.perform_now(atrasada)
+        expect(ao_robo).to eq(%w[primeira segunda])
+
+        Waha::MensagemAtrasadaJob.perform_now(seguinte)
+        expect(ao_robo).to eq(%w[primeira segunda])
+      end
+
+      it 'a atrasada que a equipe já respondeu não vai, e a seguinte vai' do
+        atrasada = do_cliente(content: 'primeira')
+        seguinte = do_cliente(Time.current, content: 'segunda')
+        chega(atrasada)
+        chega(seguinte)
+        pelo_celular(5.minutes.ago)
+
+        Waha::MensagemAtrasadaJob.perform_now(atrasada)
+
+        expect(ao_robo).to eq(%w[segunda])
+      end
+
+      it 'duas atrasadas: a segunda ainda espera a vez dela, e a que vem depois também' do
+        primeira = do_cliente(content: 'primeira')
+        chega(primeira)
+        travel 10.seconds
+        segunda = do_cliente(content: 'segunda')
+        terceira = do_cliente(Time.current, content: 'terceira')
+        chega(segunda)
+        chega(terceira)
+        travel 11.seconds
+
+        Waha::MensagemAtrasadaJob.perform_now(primeira)
+        expect(ao_robo).to eq(%w[primeira])
+
+        travel 10.seconds
+        Waha::MensagemAtrasadaJob.perform_now(segunda)
+        expect(ao_robo).to eq(%w[primeira segunda terceira])
+      end
+
+      it 'a atrasada apagada enquanto esperava não prende a seguinte' do
+        atrasada = do_cliente(content: 'primeira')
+        seguinte = do_cliente(Time.current, content: 'segunda')
+        chega(atrasada)
+        chega(seguinte)
+        atrasada.destroy!
+
+        Waha::MensagemAtrasadaJob.perform_now(seguinte)
+
+        expect(ao_robo).to eq(%w[segunda])
+      end
+
+      it 'depois que a atrasada saiu, a próxima vai na hora' do
+        atrasada = do_cliente(content: 'primeira')
+        chega(atrasada)
+        Waha::MensagemAtrasadaJob.perform_now(atrasada)
+
+        chega(do_cliente(Time.current, content: 'segunda'))
+
+        expect(ao_robo).to eq(%w[primeira segunda])
+      end
+
+      it 'a de outra conversa não espera' do
+        outra = create(:conversation, inbox: inbox, account: account)
+        chega(do_cliente(content: 'primeira'))
+
+        chega(do_cliente(Time.current, content: 'de outra pessoa', target_conversation: outra))
+
+        expect(ao_robo).to eq(['de outra pessoa'])
+      end
+    end
   end
 end

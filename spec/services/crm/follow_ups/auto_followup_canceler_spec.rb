@@ -45,6 +45,20 @@ RSpec.describe Crm::FollowUps::AutoFollowupCanceler do
     expect(state['opted_out']).to be(false)
   end
 
+  # #4265: a propaganda que o cliente manda por lista de transmissão não é resposta dele.
+  it 'NÃO cancela com a mensagem de lista de transmissão que ficou com a equipe' do
+    account, user = create_account_and_user
+    card, conversation = build_card(account: account, user: user, active: true)
+    touch = build_follow_up(account: account, card: card, conversation: conversation, source: 'ai_followup')
+    message = create_incoming_message(conversation: conversation, content: 'Promoção de fim de ano')
+    message.update!(content_attributes: { Waha::ListaDeTransmissao::COM_A_EQUIPE => true })
+
+    described_class.new(card: card, message: message).maybe_cancel
+
+    expect(touch.reload.status).to eq('pending')
+    expect(card.reload.metadata['ai']['auto_followup_state']['active']).to be(true)
+  end
+
   # Risco real de regressão: um retorno manual ou um ai_callback (retorno por data que o próprio
   # cliente pediu) NUNCA pode ser cancelado pela resposta que disparou a cadência genérica.
   it 'NÃO cancela follow-ups de outra origem (manual ou ai_callback) ao processar a resposta' do

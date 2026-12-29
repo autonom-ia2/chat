@@ -619,6 +619,59 @@ RSpec.describe Autonomia::Agents::Operate::AoReceberPassagem, :um_turno do
       expect(silencios(linhas, 'turno_superado').size).to eq(1)
     end
 
+    # #4265: a propaganda por lista de transmissão não abre turno. Se ela calasse o da passagem, ninguém responderia.
+    describe 'a mensagem de lista de transmissão que ficou com a equipe' do
+      def chega_por_lista
+        cliente_escreve('Promoção de fim de ano').tap do |mensagem|
+          mensagem.update!(content_attributes: { Waha::ListaDeTransmissao::COM_A_EQUIPE => true })
+        end
+      end
+
+      it 'logo depois da passagem, não cala o turno dela' do
+        ana_passa!
+        travel 1.second
+        chega_por_lista
+
+        rodar_turno!
+
+        expect(respostas.sole.content).to include('Sou da Área Suporte')
+      end
+
+      it 'durante a IA, também não' do
+        ia_grava!(durante: -> { chega_por_lista })
+        ana_passa!
+
+        rodar_rodada!
+
+        expect(respostas.count).to eq(1)
+      end
+
+      it 'a posse tomada é a da última mensagem que o cliente escreveu fora da lista' do
+        pergunta = conversation.messages.incoming.last
+        travel 1.second
+        chega_por_lista
+        ana_passa!
+
+        rodar_turno!
+
+        posse = Autonomia::Agents::Operate::PosseDoTurno
+        expect(Redis::Alfred.exists?(posse.chave(conversation.id, pergunta.id, vinculo_area.id))).to be(true)
+      end
+
+      it 'não toma a entrega da consulta feita pelo turno da passagem; a mensagem do cliente toma' do
+        ana_passa!
+        passagem = Crm::Passagens.ultima_aberta(conversation)
+        consulta = Autonomia::Agents::Tools::ConsultaNoTurno.allocate
+        travel 1.second
+        chega_por_lista
+        expect(consulta.send(:passagem_superada?, conversation, passagem.id)).to be(false)
+
+        cliente_escreve('Alguém aí?')
+
+        expect(consulta.send(:passagem_superada?, conversation, passagem.id)).to be(true)
+      end
+    end
+
     it 'a Ana escreve durante a IA: a resposta da passagem é descartada' do
       ia_grava!(durante: -> { ana_escreve('Esqueci: a vistoria é amanhã.') })
       ana_passa!

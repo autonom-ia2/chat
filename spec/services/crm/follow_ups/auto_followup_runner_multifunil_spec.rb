@@ -63,6 +63,19 @@ RSpec.describe Crm::FollowUps::AutoFollowupRunner do
     expect(result.status).to eq(:stopped)
   end
 
+  # #4265: a propaganda que o cliente manda por lista de transmissão não é resposta dele.
+  it 'a mensagem de lista de transmissão que ficou com a equipe não encerra nem esconde a resposta de verdade' do
+    marca = { Waha::ListaDeTransmissao::COM_A_EQUIPE => true }
+    runner = described_class.new(follow_up: follow_up, now: Time.current)
+    create_incoming_message(conversation: conversation, content: 'Promoção').update!(content_attributes: marca)
+    expect(runner.send(:customer_replied_since_scheduling?)).to be(false)
+
+    create_incoming_message(conversation: conversation, content: 'Pode seguir com a do carro')
+    create_incoming_message(conversation: conversation, content: 'Promoção').update!(content_attributes: marca)
+
+    expect(runner.send(:customer_replied_since_scheduling?)).to be(true)
+  end
+
   it 'depois de adiar, a mesma resposta não adia de novo (horário com fração de segundo)' do
     focar(other_card, Time.current)
     reply = create_incoming_message(conversation: conversation, content: 'E a do apartamento?')
