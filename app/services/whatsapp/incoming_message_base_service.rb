@@ -256,9 +256,9 @@ class Whatsapp::IncomingMessageBaseService
     profile_name = contact_params.dig(:profile, :name)
     return if profile_name.blank?
 
-    # #4260: a caixa híbrida tem agenda do celular; quem a confere antes de completar o nome é o painel.
+    # #4260: se um celular da conta conhece o contato, quem confere a agenda dele antes de completar o nome é o painel.
     Whatsapp::PerfilDoContato.acompanhar_nome(@contact, profile_name, automatico: -> { contact_name_matches_phone_number? },
-                                                                      completar: !WhatsappHybrid::Config.hybrid_inbox?(@inbox.id))
+                                                                      completar: Waha::NomeNaAgenda.caixa_do_celular(@contact, @inbox).nil?)
   end
 
   def contact_name_matches_phone_number?

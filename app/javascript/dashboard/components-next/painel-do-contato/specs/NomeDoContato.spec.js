@@ -99,6 +99,55 @@ describe('sugestão do WhatsApp', () => {
     expect(ContactAPI.nomeNoWhatsapp).toHaveBeenCalledTimes(1);
   });
 
+  it('troca que chega durante a edição: quem cancela vê o nome de antes e o "Desfazer"', async () => {
+    let responder;
+    ContactAPI.nomeNoWhatsapp.mockReturnValue(
+      new Promise(resolve => {
+        responder = resolve;
+      })
+    );
+    const { wrapper } = await montar();
+    await wrapper.find('[data-editar-nome]').trigger('click');
+    responder(resposta('Marina Duarte', { anterior: 'Loja do Tonho' }));
+    await flushPromises();
+    // O topo da conversa põe o nome novo na tela.
+    await wrapper.setProps({ contact: { ...TONHO, name: 'Marina Duarte' } });
+    await botao(wrapper, 'Cancelar').trigger('click');
+    await flushPromises();
+
+    expect(wrapper.text()).toContain('Antes: Loja do Tonho');
+    expect(botao(wrapper, 'Desfazer').exists()).toBe(true);
+    expect(ContactAPI.nomeNoWhatsapp).toHaveBeenCalledTimes(1);
+  });
+
+  it('cancelar outra edição não tira o "Desfazer" do nome que a pessoa trocou', async () => {
+    ContactAPI.usarNomeDoWhatsapp.mockResolvedValue(resposta('Marina Duarte'));
+    const { wrapper } = await montar();
+    await botao(wrapper, 'Usar este nome').trigger('click');
+    await flushPromises();
+    await wrapper.setProps({ contact: { ...TONHO, name: 'Marina Duarte' } });
+    await wrapper.find('[data-editar-nome]').trigger('click');
+    await botao(wrapper, 'Cancelar').trigger('click');
+    await flushPromises();
+
+    expect(botao(wrapper, 'Desfazer').exists()).toBe(true);
+  });
+
+  it('outro atendente desfez: o nome trocado não reaparece', async () => {
+    ContactAPI.nomeNoWhatsapp.mockResolvedValueOnce(
+      resposta('Marina Duarte', { anterior: 'Loja do Tonho' })
+    );
+    const { wrapper, acoes } = await montar();
+    await wrapper.setProps({ contact: { ...TONHO, name: 'Marina Duarte' } });
+    ContactAPI.nomeNoWhatsapp.mockResolvedValue(resposta('Loja do Tonho'));
+    await wrapper.setProps({ contact: { ...TONHO } });
+    await flushPromises();
+
+    expect(ContactAPI.nomeNoWhatsapp).toHaveBeenCalledTimes(2);
+    expect(acoes.at(-1)[1].name).toBe('Loja do Tonho');
+    expect(wrapper.text()).not.toContain('Marina Duarte');
+  });
+
   it('cartão que chega atrasado: o toque que ia para outro botão não troca o nome', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     let responder;

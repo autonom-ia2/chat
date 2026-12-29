@@ -43,6 +43,8 @@ const desfazerRef = ref(null);
 let vez = 0;
 // O nome que esta tela já conhece: outro, vindo de fora, confere de novo.
 let conhecido = '';
+// A resposta ou o nome novo chegou com a edição aberta: quem cancela ainda precisa ver a troca e o "Desfazer".
+let ficouPraDepois = false;
 
 const guardar = contato => {
   conhecido = contato.name;
@@ -61,7 +63,10 @@ const conferir = async () => {
   const inicio = Date.now();
   try {
     const { data } = await conferirNome(props.contact, props.conversationId);
-    if (desta !== vez || editando.value || ocupado.value) return;
+    if (desta !== vez || editando.value || ocupado.value) {
+      ficouPraDepois = editando.value;
+      return;
+    }
     if (Date.now() - inicio > DEMOROU) aceitaToqueEm = Date.now() + SEM_TOQUE;
     guardar(data.payload);
     sugestao.value = data.sugestao || '';
@@ -76,6 +81,7 @@ const conferir = async () => {
 const zerar = () => {
   vez += 1;
   conhecido = props.contact.name;
+  ficouPraDepois = false;
   editando.value = false;
   sugestao.value = '';
   troca.value = null;
@@ -94,7 +100,11 @@ watch(
 watch(
   () => props.contact.name,
   agora => {
-    if (agora === conhecido || editando.value || ocupado.value) return;
+    if (agora === conhecido || ocupado.value) return;
+    if (editando.value) {
+      ficouPraDepois = true;
+      return;
+    }
     conhecido = agora;
     conferir();
   }
@@ -119,6 +129,9 @@ const cancelar = () => {
   editando.value = false;
   erro.value = '';
   focar(lapis);
+  if (!ficouPraDepois) return;
+  ficouPraDepois = false;
+  conferir();
 };
 
 // Pede ao servidor e só mexe na tela se ela ainda é a do mesmo contato.
@@ -161,6 +174,7 @@ const salvar = async () => {
   if (!(await pedir('salvar', () => gravar(novo)))) return;
   troca.value = antes ? { nome: antes } : null;
   editando.value = false;
+  ficouPraDepois = false;
   focar(lapis);
 };
 

@@ -5,15 +5,18 @@
 # escreveu no painel. Só a resposta de agora troca o nome: a guardada já foi usada quando chegou, e serve para mostrar. Os
 # outros celulares não são consultados daqui; sem a resposta guardada deles, fica a sugestão, e a próxima mensagem do cliente
 # confere todos (Waha::NomeDoContato).
+#
+# A conversa de site, e-mail, Instagram ou da caixa oficial segue a mesma regra, com o celular em que o contato já conversou.
+# Sem nenhum, só a oficial troca sozinha, pelo último nome de perfil que o WhatsApp mostrou.
 class Whatsapp::NomeNoPainel
   def initialize(contact:, inbox:)
     @contact = contact
-    @inbox = inbox
+    @inbox = Waha::NomeNaAgenda.caixa_do_celular(contact, inbox) || inbox
   end
 
   def perform
     agora = celular.consultar_para_o_painel if consultar?
-    acertar(agora) if agora || !celular&.sessao
+    acertar(agora) if agora || oficial_sem_celular?
     { sugestao: nome_certo(agora || guardada).sugestao, anterior: Whatsapp::NomeTrocado.a_desfazer(@contact) }
   end
 
@@ -23,7 +26,10 @@ class Whatsapp::NomeNoPainel
     celular&.sessao.present? && !Whatsapp::NomeTrocado.escrito?(@contact) && celular.guardada.nil?
   end
 
-  # Sem celular (caixa oficial), vale o último nome de perfil que o WhatsApp mostrou.
+  def oficial_sem_celular?
+    @inbox&.channel.is_a?(Channel::Whatsapp) && !celular.sessao
+  end
+
   def acertar(leitura)
     if Waha::NomeAutomatico.automatico?(@contact.name, @contact)
       Waha::NomeDoContato.new(contact: @contact, inbox: @inbox).trocar(leitura) if leitura && @inbox.channel.try(:waha_provider?)

@@ -88,6 +88,28 @@ RSpec.describe 'Nome do contato no WhatsApp', type: :request do
     expect(corpo).to eq('sugestao' => 'Ana Lima', 'anterior' => nil, 'nome' => 'Mari')
   end
 
+  it 'conversa do site: a mesma regra, com o celular em que o contato conversa; agenda igual ao painel, nada muda' do
+    contact.update!(name: 'Marina', additional_attributes: { Whatsapp::PerfilDoContato::NOME => 'Marina Luz' })
+    conversation
+    site = create(:conversation, account: account, contact: contact)
+    create(:inbox_member, user: agent, inbox: site.inbox)
+    allow(client).to receive(:contact).and_return('name' => 'Marina', 'pushname' => 'Marina Luz')
+
+    2.times do
+      post url, params: { conversation_id: site.display_id }, headers: headers, as: :json
+      expect(corpo).to eq('sugestao' => nil, 'anterior' => nil, 'nome' => 'Marina')
+    end
+  end
+
+  it 'conversa do site, sem nenhum WhatsApp do contato: o nome fica' do
+    contact.update!(name: 'Marina', additional_attributes: { Whatsapp::PerfilDoContato::NOME => 'Marina Luz' })
+    site = create(:conversation, account: account, contact: contact)
+    create(:inbox_member, user: agent, inbox: site.inbox)
+    post url, params: { conversation_id: site.display_id }, headers: headers, as: :json
+
+    expect(corpo['nome']).to eq('Marina')
+  end
+
   it '"Usar este nome" com o da agenda conta como escolha da pessoa' do
     patch url, params: { name: 'Marina Duarte' }, headers: headers, as: :json
 

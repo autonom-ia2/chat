@@ -66,14 +66,14 @@ const openCrm = () => {
 </script>
 
 <template>
-  <div v-show="isEnabled" class="relative xl:shrink xl:min-w-8">
+  <div v-show="isEnabled" class="relative max-w-[16rem] xl:shrink xl:min-w-8">
     <NextButton
       icon="i-lucide-kanban"
       :label="buttonLabel"
       slate
       faded
       sm
-      class="max-w-[min(16rem,100%)]"
+      class="max-w-full"
       :class="compacto && 'xl:!w-8 xl:!px-0'"
       :aria-label="compacto ? buttonLabel : undefined"
       :title="buttonLabel"

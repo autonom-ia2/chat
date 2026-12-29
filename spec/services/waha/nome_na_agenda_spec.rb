@@ -100,6 +100,39 @@ describe Waha::NomeNaAgenda do
     end
   end
 
+  describe 'a caixa cujo celular conhece o contato' do
+    let(:site) { create(:inbox, account: account) }
+
+    it 'é a da conversa; no site, a do WhatsApp em que ele conversou por último, de preferência conectada' do
+      expect(described_class.caixa_do_celular(contact, site)).to be_nil
+
+      antiga, recente = %w[s2 s3].map do |sessao|
+        create(:channel_api, account: account, additional_attributes: { 'provider' => 'waha', 'session' => sessao }).inbox
+      end
+      [antiga, recente].each { |caixa| create(:contact_inbox, contact: contact, inbox: caixa) }
+      expect(described_class.caixa_do_celular(contact, channel.inbox)).to eq(channel.inbox)
+      expect(described_class.caixa_do_celular(contact, site)).to eq(recente)
+
+      Waha::Conexao.create!(account: account, inbox: recente, conectada_em: 2.days.ago, caiu_em: 1.hour.ago)
+      expect(described_class.caixa_do_celular(contact, site)).to eq(antiga)
+    end
+  end
+
+  it 'a híbrida lida com o celular de outro número não é consultada; com o da caixa, é' do
+    oficial = create(:channel_whatsapp, account: account, provider: 'whatsapp_cloud', phone_number: '+5511911110000',
+                                        sync_templates: false, validate_provider_config: false).inbox
+    conexao = WhatsappHybrid::Connection.create!(account: account, inbox: oficial, session_name: 's1', status: 'connected',
+                                                 connected_phone: '5511922220000', risk_accepted_at: Time.current)
+    allow(client).to receive(:contact).and_return('name' => 'Tonho Primo')
+    hibrida = -> { described_class.new(contact: contact, inbox: Inbox.find(oficial.id), client: client).consultar_para_o_painel }
+
+    expect(hibrida.call).to be_nil
+    expect(client).not_to have_received(:contact)
+
+    conexao.update!(connected_phone: '5511911110000')
+    expect(hibrida.call.agenda).to eq('Tonho Primo')
+  end
+
   it 'caixa sem celular não tem sessão, e a híbrida usa a da conexão' do
     oficial = create(:channel_whatsapp, account: account, provider: 'whatsapp_cloud', sync_templates: false, validate_provider_config: false).inbox
     expect(described_class.sessao_de(oficial)).to be_nil

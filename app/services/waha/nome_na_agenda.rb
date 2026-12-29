@@ -24,6 +24,15 @@ class Waha::NomeNaAgenda
     leituras.reject { |caixa, leitura| leitura.nil? && conversou.exclude?(caixa.id) }.map(&:last)
   end
 
+  # A caixa cujo celular conhece o contato: a da conversa ou, no site, no e-mail, no Instagram e na oficial, a do WhatsApp em
+  # que ele conversou por último, de preferência conectada. nil: nenhum celular o conhece.
+  def self.caixa_do_celular(contact, inbox)
+    return inbox if inbox && sessao_de(inbox)
+
+    caixas = contact.contact_inboxes.includes(inbox: :channel).order(id: :desc).filter_map(&:inbox).select { |caixa| sessao_de(caixa) }
+    caixas.find { |caixa| new(contact: contact, inbox: caixa).conectado? } || caixas.first
+  end
+
   def self.caixas_com_celular(account)
     hibridas = WhatsappHybrid::Connection.where(account_id: account.id).pluck(:inbox_id)
     account.inboxes.where(channel_type: 'Channel::Api').includes(:channel).select { |caixa| sessao_de(caixa).present? } +
@@ -54,8 +63,9 @@ class Waha::NomeNaAgenda
     @sessao = self.class.sessao_de(@inbox)
   end
 
+  # Na híbrida, só o celular do número da caixa: a agenda de outro aparelho não diz o nome de ninguém daqui.
   def conectado?
-    return WhatsappHybrid::Connection.exists?(inbox_id: @inbox.id, status: 'connected') if @inbox.channel.is_a?(Channel::Whatsapp)
+    return WhatsappHybrid::Connection.find_by(inbox_id: @inbox.id, status: 'connected')&.same_number? if @inbox.channel.is_a?(Channel::Whatsapp)
 
     !Waha::Conexao.abertas.where(inbox_id: @inbox.id).where.not(caiu_em: nil).exists?
   end

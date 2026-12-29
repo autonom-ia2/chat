@@ -10,7 +10,7 @@ describe Waha::AgendaDoContato do
   let(:falha) { "#{chave}:falha" }
 
   def limpar_marcas
-    [chave, falha].each { |marca| Redis::Alfred.delete(marca) }
+    [chave, falha, "#{chave}:autor"].each { |marca| Redis::Alfred.delete(marca) }
   end
 
   def garantir(contato = contact, **)
@@ -153,6 +153,27 @@ describe Waha::AgendaDoContato do
       expect(client).not_to have_received(:upsert_contact)
     end
 
+    # A sequência do caso: nós gravamos "Zé", alguém corrigiu o painel, o atendente respondeu e o cliente escreveu no dia seguinte.
+    it 'o nome que nós gravamos antes não volta sozinho sobre o que alguém corrigiu, nem depois de um envio ou de a marca vencer' do
+      caixa = create(:channel_api, account: account, additional_attributes: { 'provider' => 'waha', 'session' => 'sessao-1' }).inbox
+      Redis::Alfred.set(chave, "s:#{described_class.new(client: client, session: 'sessao-1', contact: contact).send(:resumo, 'Zé')}")
+      contact.update!(name: 'José Carlos')
+      allow(client).to receive(:contact).and_return({ 'name' => 'Zé', 'pushname' => '' })
+      cliente_escreve = lambda do
+        Redis::Alfred.delete('waha:nome_do_contato:ritmo:sessao-1')
+        Waha::NomeDoContato.new(contact: Contact.find(contact.id), inbox: caixa, client: client).perform
+      end
+
+      garantir
+      cliente_escreve.call
+      expect(contact.reload.name).to eq('José Carlos')
+
+      Redis::Alfred.delete(chave)
+      cliente_escreve.call
+      expect(contact.reload.name).to eq('José Carlos')
+      expect(client).not_to have_received(:upsert_contact)
+    end
+
     it 'dois celulares que discordam: "Usar este nome" e "Desfazer" não regravam nenhum dos dois' do
       outra = 'waha:agenda:sessao-2:5511913716185@c.us'
       Redis::Alfred.delete(outra)
@@ -181,6 +202,14 @@ describe Waha::AgendaDoContato do
 
     Redis::Alfred.set(chave, "s:#{agenda.send(:resumo, 'Lays Ferreira')}")
     expect(agenda.origem('Lays Ferreira')).to eq(:duvida)
+  end
+
+  it 'a marca venceu: o nome que nós gravamos continua nosso' do
+    na_agenda('')
+    garantir
+    Redis::Alfred.delete(chave)
+
+    expect(described_class.new(client: client, session: 'sessao-1', contact: contact).origem('Lays Ferreira')).to eq(:nosso)
   end
 
   it 'a falha do motor não apaga de quem é o nome: o que nós gravamos continua nosso e é atualizado depois' do

@@ -10,7 +10,8 @@
 #   vazia e sobrescreveria o nome do dono.
 # - #4260: nosso é só o nome que nós gravamos, com a marca NOSSO. O nome que já estava lá, mesmo igual ao do chat2you, é do
 #   dono e nunca é regravado, nem quando o nome muda no painel. A marca antiga (ANTIGA) não separava os dois casos: na
-#   dúvida, conta como do dono.
+#   dúvida, conta como do dono, e a dúvida fica guardada (`chave_do_autor`, sem prazo): o nome que nós mesmos podemos ter
+#   gravado nunca passa por escolha da equipe, nem depois de outro envio nem quando a marca vence.
 # - O Redis só evita repetir a leitura: guarda um resumo (HMAC) do nome decidido. Sem a marca (Redis perdido), um nome
 #   diferente na agenda conta como do dono.
 # - Para a segunda mensagem não passar na frente da primeira enquanto esta salva o contato, o ConversaCanal::EnvioEmOrdem
@@ -54,7 +55,7 @@ class Waha::AgendaDoContato
   def garantir
     return unless a_fazer?
 
-    decidir(::Redis::Alfred.get(chave))
+    decidir
   rescue StandardError => e
     registrar_falha(e)
   end
@@ -69,10 +70,10 @@ class Waha::AgendaDoContato
 
   # Quem pôs este nome na agenda: `:nosso`, `:equipe` ou `:duvida` (marca antiga).
   def origem(na_agenda)
-    marca = ::Redis::Alfred.get(chave)
-    return :nosso if marca == NOSSO + resumo(na_agenda)
+    marcas = [chave, chave_do_autor].map { |qual| ::Redis::Alfred.get(qual) }
+    return :nosso if marcas.include?(NOSSO + resumo(na_agenda))
 
-    marca == ANTIGA + resumo(na_agenda) ? :duvida : :equipe
+    marcas.include?(ANTIGA + resumo(na_agenda)) ? :duvida : :equipe
   end
 
   private
@@ -84,16 +85,19 @@ class Waha::AgendaDoContato
     Rails.logger.info("[waha][agenda] marca de falha não gravada session=#{@session} #{e.class}")
   end
 
-  def decidir(marca)
+  def decidir
     na_agenda = nome_na_agenda
-    return marcar(DO_DONO) unless na_agenda.blank? || marca == NOSSO + resumo(na_agenda)
+    autor = origem(na_agenda) if na_agenda.present?
+    lembrar_autor(ANTIGA, na_agenda) if autor == :duvida
+    return marcar(DO_DONO) unless autor.nil? || autor == :nosso
 
     salvar unless na_agenda == nome
+    lembrar_autor(NOSSO, nome)
     marcar(NOSSO)
   end
 
   def nome_na_agenda
-    @client.contact(session: @session, chat_id: @chat_id, timeout: TIMEOUT).to_h['name'].to_s.strip
+    @client.contact(session: @session, chat_id: @chat_id, timeout: TIMEOUT).to_h['name'].to_s.squish
   end
 
   def salvar
@@ -125,6 +129,10 @@ class Waha::AgendaDoContato
     ::Redis::Alfred.setex(chave, dono + resumo(nome), CACHE_TTL)
   end
 
+  def lembrar_autor(quem, na_agenda)
+    ::Redis::Alfred.set(chave_do_autor, quem + resumo(na_agenda))
+  end
+
   def falhou?
     ::Redis::Alfred.get(chave_da_falha).present?
   end
@@ -132,6 +140,11 @@ class Waha::AgendaDoContato
   # À parte da marca: a falha passa, e quem pôs o nome na agenda continua sabido (#4260).
   def chave_da_falha
     "#{chave}:falha"
+  end
+
+  # Quem pôs o nome que está na agenda, à parte da marca do nome já decidido, que troca a cada nome novo do painel.
+  def chave_do_autor
+    "#{chave}:autor"
   end
 
   def chave
