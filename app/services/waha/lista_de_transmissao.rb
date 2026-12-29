@@ -8,6 +8,9 @@ class Waha::ListaDeTransmissao
   CHAVE = 'waha_broadcast_list'.freeze
   COM_A_EQUIPE = 'c2y_lista_com_a_equipe'.freeze
   ATENDIA_HA = 24.hours
+  # Disparo de campanha em nome do robô não é ele atendendo (a mesma régua de Message#public_bot_reply?).
+  SEM_CAMPANHA = "(messages.additional_attributes -> 'campaign_id') IS NULL AND " \
+                 "(messages.additional_attributes -> 'whatsapp_api_campaign_id') IS NULL".freeze
 
   def self.before_create(message)
     atributos = message.content_attributes.to_h
@@ -25,8 +28,11 @@ class Waha::ListaDeTransmissao
   end
 
   # A conversa fica aberta e sai do nome do robô, que não vai responder: aparece em "Não atribuídas" e entra na
-  # distribuição da equipe. A que já espera uma pessoa (passagem) continua como está.
+  # distribuição da equipe. A que já espera uma pessoa (passagem) continua como está, e a que tem pergunta do cliente
+  # para o robô responder segue com ele.
   def self.entregar_a_equipe(conversation)
+    return if pergunta_com_o_robo?(conversation)
+
     ja_aberta = conversation.open?
     conversation.status = :open
     conversation.ai_assignee = nil unless conversation.bot_handoff_waiting?
@@ -47,6 +53,14 @@ class Waha::ListaDeTransmissao
   def self.robo_atendendo?(conversation)
     return false if conversation.resolved? || conversation.assignee_id.present? || conversation.bot_handoff_waiting?
 
-    conversation.messages.outgoing.exists?(private: false, sender_type: 'AgentBot', created_at: ATENDIA_HA.ago..)
+    conversation.messages.outgoing.where(private: false, sender_type: 'AgentBot', created_at: ATENDIA_HA.ago..)
+                .where(SEM_CAMPANHA).exists?
+  end
+
+  # O cliente escreveu fora da lista há pouco, e a conversa segue aberta: a resposta do robô pode estar a caminho.
+  def self.pergunta_com_o_robo?(conversation)
+    return false if conversation.resolved?
+
+    sem_as_da_equipe(conversation.messages.incoming.where(created_at: ATENDIA_HA.ago..)).exists?
   end
 end

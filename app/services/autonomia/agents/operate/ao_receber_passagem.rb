@@ -45,9 +45,11 @@ module Autonomia::Agents::Operate::AoReceberPassagem
     "autonomia:passagem:#{passagem_id}"
   end
 
-  # A última mensagem pública do cliente é das últimas JANELA_DO_CLIENTE (estado fresco).
+  # A última mensagem pública do cliente é das últimas JANELA_DO_CLIENTE (estado fresco). #4265: a que veio por lista de
+  # transmissão e ficou com a equipe não conta.
   def cliente_ativo?(conversation)
-    ultima = conversation.messages.chat.incoming.reorder(created_at: :desc).pick(:created_at)
+    do_cliente = ::Waha::ListaDeTransmissao.sem_as_da_equipe(conversation.messages.chat.incoming)
+    ultima = do_cliente.reorder(created_at: :desc).pick(:created_at)
     ultima.present? && ultima >= JANELA_DO_CLIENTE.ago
   end
 

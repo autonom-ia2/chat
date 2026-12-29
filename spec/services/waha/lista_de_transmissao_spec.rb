@@ -70,6 +70,15 @@ RSpec.describe Waha::ListaDeTransmissao do
       expect(account.conversations.unassigned).to include(conversation)
     end
 
+    it 'a pergunta do cliente que o robô ainda não respondeu segue com ele' do
+      conversation.update!(ai_assignee: robo)
+      from_connector({}, content: 'Qual o preço?')
+
+      from_connector(por_lista)
+
+      expect(conversation.reload.ai_assignee).to eq(robo)
+    end
+
     it 'a distribuição nova também é chamada' do
       inbox.update!(enable_auto_assignment: true)
       account.enable_features!('assignment_v2')
@@ -132,6 +141,15 @@ RSpec.describe Waha::ListaDeTransmissao do
       expect(conversation.reload.label_list).to include('lista')
     end
 
+    it 'a passagem ao agente de IA não trata a lista como o cliente falando' do
+      from_connector(por_lista)
+      passagem = Autonomia::Agents::Operate::AoReceberPassagem
+
+      expect(passagem.cliente_ativo?(conversation)).to be(false)
+      from_connector({}, content: 'Quero saber o preço')
+      expect(passagem.cliente_ativo?(conversation)).to be(true)
+    end
+
     it 'a automação livre não começa' do
       expect(Autonomia::Automacao::Escuta.resposta_automatica?(conversation, 'mensagem.criada', from_connector(por_lista))).to be(true)
     end
@@ -146,6 +164,12 @@ RSpec.describe Waha::ListaDeTransmissao do
       expect(described_class.com_a_equipe?(mensagem)).to be(false)
       expect { Autonomia::Agents::Operate::MessageListener.instance.message_created(aviso_de(mensagem)) }
         .to have_enqueued_job(Autonomia::Agents::Operate::ReplyJob)
+    end
+
+    it 'só mandou uma campanha: fica com a equipe' do
+      robo_escreveu(3.hours.ago).update!(additional_attributes: { 'campaign_id' => 1 })
+
+      expect(described_class.com_a_equipe?(from_connector(por_lista))).to be(true)
     end
 
     it 'escreveu há mais de 24 h: fica com a equipe' do
