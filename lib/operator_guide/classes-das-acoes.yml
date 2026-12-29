@@ -731,6 +731,11 @@ parcial:
       - PATCH contacts/:id
       - PUT contacts/:id
   - motivo: >-
+      O nome volta, e a troca tem "Desfazer" no painel do contato; o último nome de perfil do WhatsApp é registrado por
+      SQL (update_all) e fica (#4260).
+    acoes:
+      - POST contacts/:contact_id/nome_no_whatsapp
+  - motivo: >-
       Nenhum contato muda; o job troca o arquivo de exportação anterior da conta e manda o link só para quem
       pediu.
     acoes:
@@ -1234,6 +1239,9 @@ faz:
       - DELETE contacts/:contact_id/notes/:id
       - PATCH contacts/:contact_id/notes/:id
       - PUT contacts/:contact_id/notes/:id
+      - DELETE contacts/:contact_id/nome_no_whatsapp
+      - PATCH contacts/:contact_id/nome_no_whatsapp
+      - PUT contacts/:contact_id/nome_no_whatsapp
       - DELETE contacts/:contact_id/opt_out
       - POST contacts/:contact_id/opt_out
       - POST contacts/:id/destroy_custom_attributes

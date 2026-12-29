@@ -121,6 +121,21 @@ class ContactAPI extends ApiClient {
     return axios.delete(`${this.url}/${contactId}/customer`);
   }
 
+  // O nome do contato no WhatsApp (chat#4260): acertar e sugerir, usar o sugerido e desfazer a troca automática.
+  nomeNoWhatsapp(contactId, conversationId) {
+    return axios.post(`${this.url}/${contactId}/nome_no_whatsapp`, {
+      conversation_id: conversationId,
+    });
+  }
+
+  usarNomeDoWhatsapp(contactId, name) {
+    return axios.patch(`${this.url}/${contactId}/nome_no_whatsapp`, { name });
+  }
+
+  desfazerNomeDoWhatsapp(contactId) {
+    return axios.delete(`${this.url}/${contactId}/nome_no_whatsapp`);
+  }
+
   exportContacts(queryPayload) {
     return axios.post(`${this.url}/export`, queryPayload);
   }

@@ -30,7 +30,9 @@ describe WhatsappHybrid::AgendaNoEnvio do
                                       send_text: { 'id' => 'x' }, contact: { 'name' => '' }, upsert_contact: { 'success' => true })
     allow(Kernel).to receive(:sleep)
     Redis::Alfred.delete('whatsapp_hybrid:chat_id:hybrid-test:5521993735895')
-    Redis::Alfred.delete('waha:agenda:hybrid-test:5521993735895@c.us')
+    ['', ':falha'].each { |fim| Redis::Alfred.delete("waha:agenda:hybrid-test:5521993735895@c.us#{fim}") }
+    agenda = Waha::AgendaDoContato.new(client: nil, session: 'hybrid-test', contact: nil, chat_id: '5521993735895@c.us')
+    Redis::Alfred.delete(agenda.send(:chave_do_autor))
   end
 
   it 'salva o contato pelo número (não pelo @lid do envio) antes de enviar' do

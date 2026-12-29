@@ -31,3 +31,19 @@ it('keeps the compact appearance and default translated caption', () => {
   expect(wrapper.text()).toBe('GENERAL_SETTINGS.BACK');
   wrapper.unmount();
 });
+it('no topo da conversa, no celular, a palavra some e o leitor de tela diz para onde volta (#4260)', () => {
+  const wrapper = mount(BackButton, {
+    props: { soSetaNoCelular: true, buttonLabel: 'Voltar para as conversas' },
+  });
+  expect(wrapper.find('button').attributes('aria-label')).toBe(
+    'Voltar para as conversas'
+  );
+  expect(wrapper.find('span').classes()).toEqual(['hidden', 'md:inline']);
+  wrapper.unmount();
+});
+it('nas outras telas continua com a palavra', () => {
+  const wrapper = mount(BackButton, { props: { buttonLabel: 'Voltar' } });
+  expect(wrapper.text()).toBe('Voltar');
+  expect(wrapper.find('button').attributes('aria-label')).toBeUndefined();
+  wrapper.unmount();
+});

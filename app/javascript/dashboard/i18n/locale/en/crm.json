@@ -1668,7 +1668,6 @@
         "RETRY": "Try again",
         "EMPTY": "No subject yet. Create the first one to follow this conversation in the CRM.",
         "CURRENT": "Current",
-        "CURRENT_HINT": "Current subject of this conversation",
         "SWITCHED": "Now working on: {title}",
         "SWITCH_ERROR": "Could not change the current subject.",
         "NEW_TITLE": "New subject",
@@ -4588,6 +4587,7 @@
       "PASSAR_PARA": "Pass to {nome}",
       "PRONTO": "Done: {nome} has the conversation.",
       "COM_IA": "With {nome} · AI agent",
+      "COM_IA_CURTO": "With {nome}",
       "RECUSA": {
         "NAO_ATENDE_CLIENTE": "{nome} is paused. Choose another person or another agent.",
         "SEM_VINCULO_NA_CAIXA": "{nome} no longer works this inbox. Choose another person or another agent.",

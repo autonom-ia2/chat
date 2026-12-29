@@ -13,7 +13,10 @@ import { criarI18n, criarStore } from './apoio';
 // e os estados de carregar e de erro das partes que pedem dados.
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('dashboard/api/contacts', () => ({
-  default: { getConversations: vi.fn() },
+  default: {
+    getConversations: vi.fn(),
+    nomeNoWhatsapp: vi.fn().mockRejectedValue(new Error('x')),
+  },
 }));
 vi.mock('dashboard/api/inbox/conversation', () => ({
   default: { fetchParticipants: vi.fn() },

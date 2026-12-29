@@ -37,6 +37,14 @@ class Waha::ContactChatId
     # Todos os endereços guardados, o de mandar primeiro (a mesma ordem do conector).
     def todos(custom_attributes) = custom_attributes.to_h.values_at(*KEYS).compact_blank
 
+    # O endereço por onde o motor conhece o contato: o número que o próprio WhatsApp informou (com ou sem o nono dígito), o
+    # telefone gravado e, para quem só tem o `@lid`, ele mesmo. Grupo, canal e transmissão não têm nome de pessoa.
+    def do_contato(contact)
+      telefone = "#{contact.phone_number.to_s.delete('^0-9')}#{Waha::AgendaDoContato::PN_SUFFIX}"
+      enderecos = [*values(contact, :jid), telefone, *values(contact, :chat_id), contact.custom_attributes.to_h[LID]]
+      enderecos.find { |endereco| Waha::NomeAutomatico.codigo?(endereco) }
+    end
+
     # O chat id confirmado passa a ser o `waha_whatsapp_chat_id` e vai também na chave do tipo dele (jid ou lid); a outra
     # chave e os demais atributos ficam. Contato já salvo é gravado; contato novo só recebe os atributos, para quem chama
     # gravar junto.

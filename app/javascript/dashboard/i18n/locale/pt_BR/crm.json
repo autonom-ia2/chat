@@ -1668,7 +1668,6 @@
         "RETRY": "Tentar de novo",
         "EMPTY": "Nenhum assunto ainda. Crie o primeiro para acompanhar esta conversa no CRM.",
         "CURRENT": "Atual",
-        "CURRENT_HINT": "Assunto atual desta conversa",
         "SWITCHED": "Agora tratando: {title}",
         "SWITCH_ERROR": "Não foi possível trocar o assunto atual.",
         "NEW_TITLE": "Novo assunto",
@@ -4589,6 +4588,7 @@
       "PASSAR_PARA": "Passar para {nome}",
       "PRONTO": "Pronto: {nome} está com a conversa.",
       "COM_IA": "Com {nome} · Agente de IA",
+      "COM_IA_CURTO": "Com {nome}",
       "RECUSA": {
         "NAO_ATENDE_CLIENTE": "{nome} está com o atendimento parado. Escolha outra pessoa ou outro agente.",
         "SEM_VINCULO_NA_CAIXA": "{nome} não atende mais esta caixa. Escolha outra pessoa ou outro agente.",
