@@ -1,6 +1,9 @@
 class AutomationRules::ActionService < ActionService
   include AutomationRules::CrmActions
 
+  RESPOSTAS_AO_CLIENTE = %w[send_message send_attachment].freeze
+  ABERTURA = %w[conversation_created conversation_opened].freeze
+
   def initialize(rule, account, conversation)
     super(conversation)
     @rule = rule
@@ -13,11 +16,16 @@ class AutomationRules::ActionService < ActionService
   def perform(desde: 0, message: nil)
     # Retomar depois do Decisor não é disparo novo (#935).
     AutomationRules::Disparos.registrar(@rule.id) if desde.zero?
+    # #4265: a mensagem de lista de transmissão não recebe resposta; as outras ações da regra valem. Decidido antes da
+    # primeira ação: ela pode mudar a situação da conversa.
+    calada = so_da_equipe?(message)
     @rule.actions.each_with_index do |action, indice|
       next if indice < desde
 
       @conversation.reload
       action = action.with_indifferent_access
+      next if calada && RESPOSTAS_AO_CLIENTE.include?(action[:action_name])
+
       # O Decisor não roda aqui: o EventDispatcherJob é de todos os listeners. O passo vai para um job,
       # e os passos seguintes só rodam se ele responder a chave combinada.
       break perguntar_ao_decisor(indice, message) if action[:action_name] == Autonomia::Decisores::PASSO
@@ -33,6 +41,20 @@ class AutomationRules::ActionService < ActionService
   end
 
   private
+
+  # A mensagem que disparou a regra; na conversa que abriu, a última do cliente (o evento de abertura não a traz).
+  def so_da_equipe?(message)
+    message ||= @conversation.messages.incoming.reorder(created_at: :desc, id: :desc).first if regra_de_abertura?
+    message.present? && Waha::ListaDeTransmissao.com_a_equipe?(message)
+  end
+
+  # "Conversa atualizada" com a situação na condição também dispara quando a mensagem reabre a conversa.
+  def regra_de_abertura?
+    return true if ABERTURA.include?(@rule.event_name)
+
+    @rule.event_name == 'conversation_updated' && @conversation.open? &&
+      @rule.conditions.any? { |condicao| condicao['attribute_key'] == 'status' }
+  end
 
   def perguntar_ao_decisor(indice, message)
     message_id = message&.id || @conversation.messages.sem_importadas.incoming.reorder(id: :desc).pick(:id)

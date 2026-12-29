@@ -910,7 +910,7 @@ module Autonomia
           return resultado unless ::Autonomia::Agents::Contratados.modelo(@agent)&.dig(:rele_anexos)
 
           com_anteriores = ::Autonomia::Agents::Contratados::AnexosAnteriores.completar(resultado, agent: @agent, delivery: delivery)
-          ::Autonomia::Agents::Contratados::PdfSemLeitura.completar(com_anteriores, agent: @agent, messages: current_turn_incoming)
+          ::Autonomia::Agents::Contratados::PdfSemLeitura.completar(com_anteriores, agent: @agent, messages: do_turno_sem_lista)
         end
 
         # Reavaliação FRESCA do CONTRATO INTEIRO (Operate.eligible_agent_inbox) dentro do lock, ainda
@@ -992,14 +992,14 @@ module Autonomia
           @email_autoria ||= ::Crm::Email::Autoria.new(@conversation.account)
         end
 
-        # #3794 (D14): o e-mail que chegou com mais de 24 h fica com a equipe e não vira a pergunta do turno.
+        # #3794 (D14) e #4265: o e-mail com mais de 24 h e a mensagem de lista ficam com a equipe e não viram a pergunta.
         def last_incoming_message
-          recent_messages.reverse.find { |message| message.incoming? && !::Imap::EmailAtrasado.marcado?(message) }
+          recent_messages.reverse.find { |message| message.incoming? && !::MensagemComAEquipe.marcada?(message) }
         end
 
         # #3211 (P1): a mensagem do cliente entra na pergunta da rajada? Aqui, toda; o guard do WAHA
         # (Waha::RichNative::AgentTurnGuard) tira o que não é pergunta, a mesma regra da última mensagem dele.
-        def conta_na_pergunta?(_message) = true
+        def conta_na_pergunta?(message) = !::MensagemComAEquipe.marcada?(message)
 
         # Contexto da mensagem referenciada via `in_reply_to` (reply citado OU reação entregue como texto
         # pelo canal, ex.: WAHA). Escopado à conversa, truncado, fail-safe. Sem referência -> nil (a query

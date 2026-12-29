@@ -1,0 +1,158 @@
+require 'rails_helper'
+require Rails.root.join('spec/services/waha/rich_native/inbound_context').to_s
+
+# #4265: a mensagem que o conector entregou atrasada (painel fora). Se a equipe já respondeu depois da hora em que o
+# cliente escreveu, pelo painel ou pelo celular, o robô não responde àquela mensagem.
+RSpec.describe Waha::MensagemAtrasada do
+  include_context 'with a waha inbox and its connector'
+
+  let(:robo) { create(:agent_bot, account: account, outgoing_url: 'https://robo.example/hook') }
+  let(:escreveu) { 10.minutes.ago }
+
+  def do_cliente(quando = escreveu, **options) = from_connector({ 'waha_sent_at' => quando.to_i }, **options)
+
+  def pelo_celular(quando, extras = {})
+    from_connector({ 'waha_sent_at' => quando.to_i, 'external_echo' => true }.merge(extras), message_type: :outgoing)
+  end
+
+  def pelo_painel(quando, **atributos)
+    create(:message, { conversation: conversation, inbox: inbox, account: account, message_type: :outgoing, sender: agent,
+                       content: 'Respondi', created_at: quando }.merge(atributos))
+  end
+
+  def aviso_de(mensagem) = Events::Base.new('message.created', Time.zone.now, message: mensagem)
+
+  describe '.respondida?' do
+    it 'a equipe respondeu pelo painel depois que o cliente escreveu' do
+      pelo_painel(5.minutes.ago)
+
+      expect(described_class.respondida?(do_cliente)).to be(true)
+    end
+
+    it 'a resposta pelo celular vale, chegando antes ou depois dela' do
+      mensagem = do_cliente
+      expect(described_class.respondida?(mensagem)).to be(false)
+
+      pelo_celular(5.minutes.ago)
+
+      expect(described_class.respondida?(mensagem)).to be(true)
+    end
+
+    it 'a resposta pelo celular a uma pergunta anterior não cala a seguinte' do
+      pelo_celular(12.minutes.ago)
+
+      expect(described_class.respondida?(do_cliente)).to be(false)
+    end
+
+    it 'vale a resposta dada em outra conversa do mesmo cliente' do
+      pelo_painel(5.minutes.ago)
+      nova = create(:conversation, inbox: inbox, account: account, contact: conversation.contact, contact_inbox: conversation.contact_inbox)
+
+      expect(described_class.respondida?(do_cliente(target_conversation: nova))).to be(true)
+    end
+
+    it 'nota interna, robô, automação, campanha, envio que falhou e robô de fora não contam' do
+      pelo_painel(5.minutes.ago, private: true)
+      pelo_painel(5.minutes.ago, sender: robo)
+      pelo_painel(5.minutes.ago, content_attributes: { 'automation_rule_id' => 1 })
+      pelo_painel(5.minutes.ago, additional_attributes: { 'campaign_id' => 1 })
+      pelo_painel(5.minutes.ago, status: :failed)
+      pelo_celular(5.minutes.ago, 'waha_from_api' => true)
+
+      expect(described_class.respondida?(do_cliente)).to be(false)
+    end
+
+    it 'a resposta de antes da pergunta não conta' do
+      pelo_painel(11.minutes.ago)
+
+      expect(described_class.respondida?(do_cliente)).to be(false)
+    end
+
+    it 'sem a hora do motor, nada muda' do
+      pelo_painel(5.minutes.ago)
+
+      expect(described_class.respondida?(from_connector({}))).to be(false)
+    end
+  end
+
+  describe 'a hora só vale vinda do conector' do
+    it 'mandada por outra pessoa, sai' do
+      mensagem = from_connector({ 'waha_sent_at' => escreveu.to_i, 'waha_from_api' => true }, user: agent)
+
+      expect(mensagem.content_attributes.keys).not_to include('waha_sent_at', 'waha_from_api')
+    end
+
+    it 'com valor que não é hora, sai' do
+      expect(from_connector({ 'waha_sent_at' => 'ontem' }).content_attributes).not_to have_key('waha_sent_at')
+    end
+  end
+
+  describe 'a nossa IA' do
+    it 'cala a respondida e responde a próxima do cliente' do
+      pelo_painel(5.minutes.ago)
+      respondida = do_cliente
+      proxima = do_cliente(Time.current)
+      da_equipe = Autonomia::Agents::Operate::PessoaDaEquipe
+
+      expect(da_equipe.respondeu_depois?(conversation, respondida.id)).to be(true)
+      expect(da_equipe.respondeu_depois?(conversation, proxima.id)).to be(false)
+    end
+
+    it 'o eco de uma resposta antiga, que chegou depois da pergunta, não a cala' do
+      allow(Autonomia::Agents::Fase2).to receive(:ligada?).and_return(true)
+      mensagem = do_cliente
+      pelo_celular(12.minutes.ago)
+
+      expect(Autonomia::Agents::Operate::PessoaDaEquipe.respondeu_depois?(conversation, mensagem.id)).to be(false)
+    end
+
+    it 'espera um pouco antes de responder a atrasada, e a da hora como sempre' do
+      agente = instance_double(Autonomia::Agents::Agent)
+      vinculo = instance_double(Autonomia::Agents::AgentInbox, agent: agente)
+      job = Autonomia::Agents::Operate::ReplyJob
+      allow(Autonomia::Agents::Config).to receive(:enabled?).and_return(true)
+      allow(Autonomia::Agents::Operate).to receive(:eligible_agent_inbox).and_return(vinculo)
+      allow(Autonomia::Agents::Operate::EsperaDaFala).to receive(:da_rajada).and_return(3.seconds)
+      allow_any_instance_of(job).to receive(:abrir_turno) # rubocop:disable RSpec/AnyInstance
+      atrasada = do_cliente
+      na_hora = do_cliente(Time.current)
+
+      freeze_time do
+        expect { job.perform_now(conversation.id, atrasada.id) }.to have_enqueued_job(job).at(20.seconds.from_now)
+        expect { job.perform_now(conversation.id, na_hora.id) }.to have_enqueued_job(job).at(3.seconds.from_now)
+      end
+    end
+  end
+
+  describe 'o robô de fora' do
+    before { create(:agent_bot_inbox, inbox: inbox, agent_bot: robo) }
+
+    it 'não é chamado para a que a equipe já respondeu' do
+      pelo_painel(5.minutes.ago)
+      mensagem = do_cliente
+
+      expect { Waha::MensagemAtrasadaJob.perform_now(mensagem) }.not_to have_enqueued_job(AgentBots::WebhookJob)
+    end
+
+    it 'recebe a atrasada um pouco depois, se ninguém respondeu' do
+      mensagem = do_cliente
+
+      expect { AgentBotListener.instance.message_created(aviso_de(mensagem)) }.to have_enqueued_job(Waha::MensagemAtrasadaJob).with(mensagem)
+      expect { Waha::MensagemAtrasadaJob.perform_now(mensagem) }.to have_enqueued_job(AgentBots::WebhookJob)
+    end
+
+    it 'não recebe a atrasada, se a resposta pelo celular chegou logo atrás' do
+      mensagem = do_cliente
+      pelo_celular(5.minutes.ago)
+
+      expect { Waha::MensagemAtrasadaJob.perform_now(mensagem) }.not_to have_enqueued_job(AgentBots::WebhookJob)
+    end
+
+    it 'recebe na hora a que chegou na hora, mesmo com uma resposta logo depois de escrita' do
+      mensagem = do_cliente(5.seconds.ago)
+      pelo_painel(2.seconds.ago)
+
+      expect { AgentBotListener.instance.message_created(aviso_de(mensagem)) }.to have_enqueued_job(AgentBots::WebhookJob)
+    end
+  end
+end

@@ -30,10 +30,19 @@ class Autonomia::Automacao::ConversasDoEnsaio
     return faltando if faltando
     return ::Autonomia::Automacao::Ligacao::FORA_DO_ENSAIO[@tipo] if sem_ligacao?(conversa)
 
-    'resposta_automatica' if ::Autonomia::Automacao::Escuta.resposta_automatica?(conversa, @tipo, mensagem)
+    'resposta_automatica' if resposta_automatica?(conversa, mensagem)
   end
 
   private
+
+  # #4265: no "conversa criada", a última mensagem de uma conversa antiga não diz como ela nasceu: aqui vale só a marca
+  # da conversa, sem uma consulta para cada uma.
+  def resposta_automatica?(conversa, mensagem)
+    escuta = ::Autonomia::Automacao::Escuta
+    return escuta.email_automatico?(conversa, @tipo, mensagem) if @tipo == 'conversa.criada'
+
+    escuta.resposta_automatica?(conversa, @tipo, mensagem)
+  end
 
   def sem_ligacao?(conversa)
     ligacao = ::Autonomia::Automacao::Ligacao

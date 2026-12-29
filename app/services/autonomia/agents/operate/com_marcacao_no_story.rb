@@ -19,7 +19,12 @@ module Autonomia::Agents::Operate::ComMarcacaoNoStory
   end
 
   def mensagens_para_ler
-    ::Autonomia::Agents::Operate::MarcacaoNoStory.novas_primeiro(delivery: delivery, mensagens: current_turn_incoming)
+    ::Autonomia::Agents::Operate::MarcacaoNoStory.novas_primeiro(delivery: delivery, mensagens: do_turno_sem_lista)
+  end
+
+  # #4265: o anexo que veio por lista de transmissão não é lido nem transcrito para a pergunta.
+  def do_turno_sem_lista
+    current_turn_incoming.reject { |mensagem| ::Waha::ListaDeTransmissao.com_a_equipe?(mensagem) }
   end
 
   # Com o que o leitor de mídia abriu: só vale depois de `media`.

@@ -33,6 +33,7 @@ module Autonomia::Agents::Operate::NoMeioDoTurno
   # tiram do histórico (a apagada, a visualização única, o voto retirado) e acrescentam o mapa e o voto.
   def texto_no_meio_do_turno(message)
     return if ::WhatsappHybrid::UnsupportedRecovery.pending?(message) || toque_numa_opcao?(message)
+    return if ::Waha::ListaDeTransmissao.com_a_equipe?(message) # #4265
 
     corpo = corpo_no_meio_do_turno(message)
     return if corpo.blank?

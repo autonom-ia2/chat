@@ -66,6 +66,7 @@ class Autonomia::Agents::Contratados::AnexosAnteriores
   def anteriores(conversation)
     do_cliente = conversation.messages.sem_importadas.chat.incoming.where(id: ...@delivery.origin_message_id)
                              .where("((messages.content_attributes #>> '{}')::jsonb ->> 'deleted_by_contact_at') IS NULL")
+    do_cliente = ::Waha::ListaDeTransmissao.sem_as_da_equipe(do_cliente) # #4265
     ::Attachment.where(account_id: conversation.account_id, message_id: do_cliente.select(:id))
                 .includes(:message, file_attachment: :blob)
                 .order(message_id: :desc, id: :asc).limit(JANELA).to_a

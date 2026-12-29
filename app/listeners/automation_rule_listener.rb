@@ -103,7 +103,7 @@ class AutomationRuleListener < BaseListener
   def ignore_auto_reply_event?(event, event_name)
     return false unless GATILHO_DA_ESCUTA.key?(event_name)
 
-    ::Autonomia::Automacao::Escuta.resposta_automatica?(event.data[:conversation], GATILHO_DA_ESCUTA[event_name], nil)
+    ::Autonomia::Automacao::Escuta.email_automatico?(event.data[:conversation], GATILHO_DA_ESCUTA[event_name], nil)
   end
 
   def ignore_message_created_event?(event)
