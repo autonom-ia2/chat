@@ -999,7 +999,7 @@ module Autonomia
 
         # #3211 (P1): a mensagem do cliente entra na pergunta da rajada? Aqui, toda; o guard do WAHA
         # (Waha::RichNative::AgentTurnGuard) tira o que não é pergunta, a mesma regra da última mensagem dele.
-        def conta_na_pergunta?(_message) = true
+        def conta_na_pergunta?(message) = !::MensagemComAEquipe.marcada?(message)
 
         # Contexto da mensagem referenciada via `in_reply_to` (reply citado OU reação entregue como texto
         # pelo canal, ex.: WAHA). Escopado à conversa, truncado, fail-safe. Sem referência -> nil (a query

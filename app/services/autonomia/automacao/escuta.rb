@@ -58,17 +58,29 @@ module Autonomia::Automacao::Escuta
   # não vê esse laço: a resposta chega como mensagem do contato. Vale para qualquer passo, como nas automações antigas
   # (AutomationRuleListener). A marca da conversa é de quando ela nasceu: na reaberta, quem decide é a última
   # mensagem recebida, porque o cliente de verdade pode reabrir a conversa que o autoresponder abriu.
+  # #4265: a mensagem que veio por lista de transmissão também não começa gatilho.
   def resposta_automatica?(alvo, tipo, mensagem)
-    # #4265: a que veio por lista de transmissão também não começa gatilho.
-    return mensagem.auto_reply_email? || ::Waha::ListaDeTransmissao.com_a_equipe?(mensagem) if mensagem
+    email_automatico?(alvo, tipo, mensagem) || por_lista?(alvo, tipo, mensagem)
+  end
+
+  def email_automatico?(alvo, tipo, mensagem)
+    return mensagem.auto_reply_email? if mensagem
     return false unless alvo.is_a?(::Conversation)
 
     case tipo
     when 'conversa.criada' then alvo.additional_attributes.to_h['auto_reply'].present?
-    when 'conversa.aberta' then alvo.messages.incoming.reorder(created_at: :desc, id: :desc).first&.auto_reply_email? || false
+    when 'conversa.aberta' then ultima_recebida(alvo)&.auto_reply_email? || false
     else false
     end
   end
+
+  # A própria mensagem, ou a que abriu a conversa (a última recebida).
+  def por_lista?(alvo, tipo, mensagem)
+    mensagem ||= ultima_recebida(alvo) if alvo.is_a?(::Conversation) && %w[conversa.criada conversa.aberta].include?(tipo)
+    mensagem.present? && ::Waha::ListaDeTransmissao.com_a_equipe?(mensagem)
+  end
+
+  def ultima_recebida(conversa) = conversa.messages.incoming.reorder(created_at: :desc, id: :desc).first
 
   # As automações ligadas com o gatilho cujos parâmetros (etapa, funil) casam com os `dados` do evento.
   def cada_automacao(alvo, tipo, dados)

@@ -95,7 +95,9 @@ module Autonomia::Automacao::Resposta
     conta = contato.account
     do_contato = ::Conversation.where(account_id: conta.id, contact_id: contato.id)
     conversas = conversas_que_ve(do_contato, quem, conta).select(:id)
-    ::Crm::Ai::Ligacoes.sem_cartoes(::Message.sem_importadas.incoming.where(account_id: conta.id, conversation_id: conversas))
+    recebidas = ::Message.sem_importadas.incoming.where(account_id: conta.id, conversation_id: conversas)
+    # #4265: a que veio por lista de transmissão também não é o cliente respondendo.
+    ::Waha::ListaDeTransmissao.sem_as_da_equipe(::Crm::Ai::Ligacoes.sem_cartoes(recebidas))
   end
 
   # As conversas de `escopo` que `quem` vê, pelo filtro da lista de conversas (#2680). É a régua do "cliente
@@ -110,6 +112,7 @@ module Autonomia::Automacao::Resposta
     return false unless conversas_que_ve(::Conversation.where(id: conversa.id), quem, conversa.account).exists?
 
     recebidas = ::Message.sem_importadas.incoming.where(account_id: conversa.account_id, conversation_id: conversa.id)
+    recebidas = ::Waha::ListaDeTransmissao.sem_as_da_equipe(recebidas)
     na_janela(::Autonomia::Automacao::FotoOuPdf.escopo(recebidas), espera).exists?
   end
 

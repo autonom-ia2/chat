@@ -2,6 +2,7 @@ class AutomationRules::ActionService < ActionService
   include AutomationRules::CrmActions
 
   RESPOSTAS_AO_CLIENTE = %w[send_message send_attachment].freeze
+  ABERTURA = %w[conversation_created conversation_opened].freeze
 
   def initialize(rule, account, conversation)
     super(conversation)
@@ -21,7 +22,7 @@ class AutomationRules::ActionService < ActionService
       @conversation.reload
       action = action.with_indifferent_access
       # #4265: a mensagem de lista de transmissão não recebe resposta; as outras ações da regra valem.
-      next if so_da_equipe?(message) && RESPOSTAS_AO_CLIENTE.include?(action[:action_name])
+      next if RESPOSTAS_AO_CLIENTE.include?(action[:action_name]) && so_da_equipe?(message)
 
       # O Decisor não roda aqui: o EventDispatcherJob é de todos os listeners. O passo vai para um job,
       # e os passos seguintes só rodam se ele responder a chave combinada.
@@ -39,7 +40,9 @@ class AutomationRules::ActionService < ActionService
 
   private
 
+  # A mensagem que disparou a regra; na conversa que abriu, a última do cliente (o evento de abertura não a traz).
   def so_da_equipe?(message)
+    message ||= @conversation.messages.incoming.reorder(created_at: :desc, id: :desc).first if ABERTURA.include?(@rule.event_name)
     message.present? && Waha::ListaDeTransmissao.com_a_equipe?(message)
   end
 

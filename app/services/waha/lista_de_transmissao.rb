@@ -24,6 +24,25 @@ class Waha::ListaDeTransmissao
     message.content_attributes.to_h[COM_A_EQUIPE].present?
   end
 
+  # A conversa fica aberta e sai do nome do robô, que não vai responder: aparece em "Não atribuídas" e entra na
+  # distribuição da equipe. A que já espera uma pessoa (passagem) continua como está.
+  def self.entregar_a_equipe(conversation)
+    ja_aberta = conversation.open?
+    conversation.status = :open
+    conversation.ai_assignee = nil unless conversation.bot_handoff_waiting?
+    return unless conversation.changed?
+
+    conversation.save!
+    # Ao abrir, a distribuição automática já corre sozinha; a que nasceu aberta no nome do robô precisa ser chamada.
+    conversation.distribuir_a_equipe if ja_aberta
+  end
+
+  # As mensagens de `escopo` menos as que são só da equipe (a propaganda não é o cliente respondendo).
+  def self.sem_as_da_equipe(escopo)
+    marca = Waha::RichNative::JsonColumn.text('messages.content_attributes', :json, COM_A_EQUIPE)
+    escopo.where("COALESCE(#{marca}, '') <> 'true'")
+  end
+
   # A conversa segue com o robô (ninguém da equipe no nome nem chamado) e ele escreveu ao cliente nas últimas 24 h.
   def self.robo_atendendo?(conversation)
     return false if conversation.resolved? || conversation.assignee_id.present? || conversation.bot_handoff_waiting?
