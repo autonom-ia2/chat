@@ -10,17 +10,18 @@ import {
   onBeforeUnmount,
   ref,
   useTemplateRef,
+  watch,
 } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useIntersectionObserver } from '@vueuse/core';
 import Icon from 'next/icon/Icon.vue';
 import Avatar from 'next/avatar/Avatar.vue';
-import { timeStampAppendedURL } from 'dashboard/helper/URLHelper';
 import { useEmitter } from 'dashboard/composables/emitter';
 import { emitter } from 'shared/helpers/mitt';
 import { useMessageContext } from '../../message/provider.js';
 import { MESSAGE_STATUS } from '../../message/constants';
 import { BARRAS, carregarOnda, tempoDoAudio } from './ondaDoAudio';
+import { useAudioAteOFim } from './useAudioAteOFim';
 import { audioArquivo, audioDeVoz, audioOuvido } from '../marcasDaMensagem';
 import { useRostoDoEco } from '../useRostoDoEco';
 
@@ -81,22 +82,36 @@ const player = useTemplateRef('player');
 const trilha = useTemplateRef('trilha');
 
 const barras = ref(null);
-const duracao = ref(0);
-const atual = ref(0);
-const tocando = ref(false);
 const ouvido = ref(false);
-const velocidade = ref(1);
 const arrastando = ref(false);
 
-const endereco = computed(() => timeStampAppendedURL(props.attachment.dataUrl));
+const {
+  endereco,
+  tocando,
+  atual,
+  duracao,
+  velocidade,
+  tocar,
+  pausar,
+  irPara,
+  mudarVelocidade,
+  eventos,
+} = useAudioAteOFim(player, () => props.attachment.dataUrl);
+watch(tocando, agora => {
+  if (agora) ouvido.value = true;
+});
 
-// A onda: uma vez, quando o balão aparece na tela.
+// A onda: uma vez, quando o balão aparece na tela. Fica guardada pelo endereço sem o
+// carimbo de tempo: voltar à conversa não baixa o arquivo de novo.
 const cancelar = new AbortController();
 let pediuOnda = false;
 const pedirOnda = async () => {
   if (pediuOnda) return;
   pediuOnda = true;
-  const onda = await carregarOnda(endereco.value, { signal: cancelar.signal });
+  const onda = await carregarOnda(endereco.value, {
+    signal: cancelar.signal,
+    chave: props.attachment.dataUrl,
+  });
   if (!onda) return;
   barras.value = onda.barras;
   if (!duracao.value) duracao.value = onda.duracao;
@@ -124,63 +139,36 @@ const tempo = computed(() =>
   tempoDoAudio(mostrarVelocidade.value ? atual.value : duracao.value)
 );
 
-// Arquivo gravado no navegador (WebM/Opus) chega sem duração: pular para o fim
-// faz o navegador calcular, e volta ao começo.
-const descobrirDuracao = () => {
-  const el = player.value;
-  if (!el) return;
-  if (Number.isFinite(el.duration)) {
-    duracao.value = el.duration;
-    return;
-  }
-  const aoAndar = () => {
-    el.removeEventListener('timeupdate', aoAndar);
-    el.currentTime = 0;
-    if (Number.isFinite(el.duration)) duracao.value = el.duration;
-  };
-  el.addEventListener('timeupdate', aoAndar);
-  el.currentTime = Number.MAX_SAFE_INTEGER;
-};
-
 useEmitter('pause_playing_audio', quem => {
-  if (quem !== uid && tocando.value) player.value?.pause();
+  if (quem !== uid && tocando.value) pausar();
 });
 
 const tocarOuPausar = async () => {
-  const el = player.value;
-  if (!el) return;
   pedirOnda();
-  if (!el.paused) {
-    el.pause();
+  if (tocando.value) {
+    pausar();
     return;
   }
   emitter.emit('pause_playing_audio', uid);
-  el.playbackRate = velocidade.value;
-  await el.play();
+  await tocar();
 };
 
-const irPara = segundos => {
-  const el = player.value;
-  if (!el || !duracao.value) return;
-  const destino = Math.max(0, Math.min(duracao.value, segundos));
-  el.currentTime = destino;
-  atual.value = destino;
+const pularPara = segundos => {
+  if (!duracao.value) return;
+  irPara(Math.max(0, Math.min(duracao.value, segundos)));
 };
 
 // #3508: o toque no tempo de uma fala da ligação gravada toca dali.
 const ouvirDe = async segundos => {
-  const el = player.value;
-  if (!el) return;
-  el.currentTime = Math.max(0, segundos);
-  atual.value = el.currentTime;
-  if (el.paused) await tocarOuPausar();
+  irPara(Math.max(0, segundos));
+  if (!tocando.value) await tocarOuPausar();
 };
 defineExpose({ ouvirDe });
 
 const irParaOPonteiro = evento => {
   const caixa = trilha.value?.getBoundingClientRect();
   if (!caixa?.width) return;
-  irPara(((evento.clientX - caixa.left) / caixa.width) * duracao.value);
+  pularPara(((evento.clientX - caixa.left) / caixa.width) * duracao.value);
 };
 
 const comecarArraste = evento => {
@@ -199,28 +187,15 @@ const aoTeclar = evento => {
   const MOVER = { ArrowRight: PULO, ArrowLeft: -PULO };
   if (!(evento.key in MOVER)) return;
   evento.preventDefault();
-  irPara(atual.value + MOVER[evento.key]);
+  pularPara(atual.value + MOVER[evento.key]);
 };
 
-const trocarVelocidade = () => {
-  const proxima =
+const trocarVelocidade = () =>
+  mudarVelocidade(
     VELOCIDADES[
       (VELOCIDADES.indexOf(velocidade.value) + 1) % VELOCIDADES.length
-    ];
-  velocidade.value = proxima;
-  if (player.value) player.value.playbackRate = proxima;
-};
-
-const aoTocar = () => {
-  tocando.value = true;
-  ouvido.value = true;
-};
-
-const aoTerminar = () => {
-  atual.value = 0;
-  velocidade.value = 1;
-  if (player.value) player.value.playbackRate = 1;
-};
+    ]
+  );
 
 // Mandado pelo celular numa caixa WAHA: nunca a foto do remetente (#1941).
 const rostoDoEco = useRostoDoEco(contentAttributes, inboxId);
@@ -247,11 +222,7 @@ const rosto = computed(
       preload="metadata"
       playsinline
       :src="endereco"
-      @loadedmetadata="descobrirDuracao"
-      @timeupdate="atual = player?.currentTime || 0"
-      @play="aoTocar"
-      @pause="tocando = false"
-      @ended="aoTerminar"
+      v-on="eventos"
     />
     <div
       class="flex items-center gap-2.5 w-full min-w-0"
