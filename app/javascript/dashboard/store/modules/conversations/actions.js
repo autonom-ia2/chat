@@ -15,6 +15,12 @@ import {
 import messageReadActions from './actions/messageReadActions';
 import messageTranslateActions from './actions/messageTranslateActions';
 import messageWindowActions from './actions/messageWindowActions';
+import {
+  cancelarLeitura,
+  esperarLeitura,
+  faltaNaLista,
+  trazerConversa,
+} from './actions/trazerConversa';
 import * as Sentry from '@sentry/vue';
 import { emitter } from 'shared/helpers/mitt';
 import { BUS_EVENTS } from 'shared/constants/busEvents';
@@ -36,41 +42,12 @@ import { trocouDeConversa } from 'dashboard/composables/useAoFicar';
 import { applyRoleFilter } from './helpers';
 import { jaGravada, primeiraGravada } from './mensagemAtualizada';
 import {
-  contaComoMensagem,
-  noIntervalo,
-} from 'dashboard/helper/periodoDaUltimaMensagem';
-import {
   getUserPermissions,
   getUserRole,
 } from 'dashboard/helper/permissionsHelper';
 
 // Page size MessageFinder uses when walking backwards through a conversation.
 const MESSAGES_PER_PAGE = 20;
-
-// #3901: com o filtro "Última mensagem", a conversa que ficou de fora (a última mensagem era de antes do período) não
-// está no store, e a mensagem nova dela não tinha onde entrar: o cliente que voltou a escrever hoje não aparecia em
-// "Hoje". Mensagem do cliente ou do atendente dentro do período traz a conversa (uma leitura por conversa de cada vez)
-// e refaz as contagens; a lista decide se ela entra (status, caixa, aba).
-const conversasDoPeriodoPedidas = new Set();
-const trazerConversaDoPeriodo = async ({ state, dispatch }, message) => {
-  const {
-    ultimaMensagemDe: de,
-    ultimaMensagemAte: ate,
-    fuso,
-  } = state?.conversationFilters || {};
-  const id = message.conversation_id;
-  if (!de || !ate || !contaComoMensagem(message)) return;
-  if (state.allConversations.some(conversa => conversa.id === id)) return;
-  if (!noIntervalo(message.created_at, { de, ate }, fuso)) return;
-  if (conversasDoPeriodoPedidas.has(id)) return;
-  conversasDoPeriodoPedidas.add(id);
-  try {
-    await dispatch('getConversation', id);
-    dispatch('conversationStats/get');
-  } finally {
-    conversasDoPeriodoPedidas.delete(id);
-  }
-};
 
 const pendingHistoryRequests = new Map();
 
@@ -816,9 +793,9 @@ const actions = {
     return data;
   },
 
-  addMessage({ commit, dispatch, rootGetters, state }, message) {
+  addMessage({ commit, dispatch, rootGetters }, message) {
     commit(types.ADD_MESSAGE, message);
-    trazerConversaDoPeriodo({ state, dispatch }, message);
+    dispatch('trazerConversaQueFalta', message);
     if (message.message_type === MESSAGE_TYPE.INCOMING) {
       commit(types.SET_CONVERSATION_CAN_REPLY, {
         conversationId: message.conversation_id,
@@ -839,6 +816,24 @@ const actions = {
       rootGetters?.getCurrentUserID,
       rootGetters?.getCurrentUserReceivesCalls
     );
+  },
+
+  // #4258: mensagem de cliente em conversa fora do trecho carregado traz a conversa. Com o filtro do link, quem decide o
+  // que entra é o servidor: a lista é relida, como na conversa nova ou mudada. Com muitas páginas abertas, a releitura
+  // levaria a pessoa ao topo: ela fica onde está.
+  trazerConversaQueFalta: async (contexto, message) => {
+    if (esperarLeitura(message) || !faltaNaLista(contexto, message)) return;
+    const { state, rootState, rootGetters } = contexto;
+    if (!filtroDoLinkAtivo(state, rootState)) {
+      await trazerConversa(contexto, message);
+      return;
+    }
+    const paginas = rootGetters['conversationPage/getCurrentPageFilter'](
+      state.conversationFilters.assigneeType
+    );
+    if (paginas <= PAGINAS_RELIDAS_NO_MAXIMO) {
+      agendarReleituraDoFiltroDoLink(contexto);
+    }
   },
 
   updateMessage({ commit, dispatch, rootGetters, state }, message) {
@@ -883,6 +878,7 @@ const actions = {
 
   // Acesso por funil (#1148): a pessoa deixou de ver a conversa (o card mudou de funil). Só tira da lista; não apaga.
   removeConversationLocally: ({ commit, dispatch }, conversationId) => {
+    cancelarLeitura(conversationId);
     commit(types.DELETE_CONVERSATION, conversationId);
     dispatch('conversationStats/get');
   },
@@ -890,6 +886,7 @@ const actions = {
   deleteConversation: async ({ commit, dispatch }, conversationId) => {
     try {
       await ConversationApi.delete(conversationId);
+      cancelarLeitura(conversationId);
       commit(types.DELETE_CONVERSATION, conversationId);
       dispatch('conversationStats/get');
     } catch (error) {
