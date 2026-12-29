@@ -141,8 +141,13 @@ module Autonomia::Agents::Operate::PessoaDaEquipe
   # Mensagem que falhou no envio não conta: o cliente não a recebeu, então ninguém respondeu.
   # O critério é por id, de propósito: se a pessoa responde só a 1ª mensagem de uma rajada, a IA cala a rajada toda
   # (o turno responde a última mensagem da rajada, e a resposta da pessoa é mais nova que ela). Efeito aceito (#1669).
+  # #4265: a mensagem que chegou atrasada também pode ter sido respondida ANTES de entrar no painel, com ou sem a Fase 2.
   def respondeu_depois?(conversation, message_id)
-    return false if message_id.blank? || !aplica?(conversation)
+    return false if message_id.blank?
+
+    mensagem = conversation.messages.find_by(id: message_id)
+    return true if mensagem && ::Waha::MensagemAtrasada.respondida?(mensagem)
+    return false unless aplica?(conversation)
 
     conversation.messages.chat.outgoing.where(sender_type: 'User').where('id > ?', message_id.to_i)
                 .any? { |message| da_pessoa?(message) && !message.failed? }

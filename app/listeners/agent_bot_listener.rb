@@ -35,7 +35,6 @@ class AgentBotListener < BaseListener
 
   def message_created(event)
     message = extract_message_and_account(event)[0]
-    inbox = message.inbox
     return unless message.webhook_sendable?
     # Fork (#3306): the comment path answers this message itself.
     return if Crm::MetaAds::ComentariosIa::Toque.assumiu?(message)
@@ -45,8 +44,16 @@ class AgentBotListener < BaseListener
     # #3794 (D14) e #4265: e-mail com mais de 24 h e mensagem de lista de transmissão ficam com a equipe.
     return if MensagemComAEquipe.marcada?(message)
 
-    method_name = __method__.to_s
-    agent_bots_for(inbox, message.conversation).each { |agent_bot| process_message_event(method_name, agent_bot, message, event) }
+    # #4265: a que chegou atrasada espera um pouco, para a resposta que a equipe deu pelo celular chegar também.
+    return Waha::MensagemAtrasadaJob.set(wait: Waha::MensagemAtrasada::ESPERA).perform_later(message) if Waha::MensagemAtrasada.atrasada?(message)
+
+    avisar_robos(message)
+  end
+
+  def avisar_robos(message)
+    return if Waha::MensagemAtrasada.respondida?(message)
+
+    agent_bots_for(message.inbox, message.conversation).each { |agent_bot| process_message_event('message_created', agent_bot, message, nil) }
   end
 
   def message_updated(event)

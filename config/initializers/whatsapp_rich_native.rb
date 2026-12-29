@@ -53,6 +53,8 @@ Rails.application.config.to_prepare do
   Message.before_create Waha::RichNative::Inbound if Message._create_callbacks.none? { |callback| callback.filter == Waha::RichNative::Inbound }
   # #4265: a mensagem que veio por lista de transmissão, e se ela é só da equipe.
   Message.before_create Waha::ListaDeTransmissao if Message._create_callbacks.none? { |callback| callback.filter == Waha::ListaDeTransmissao }
+  # #4265: a hora em que a mensagem foi escrita, para o robô não responder o que a equipe já respondeu.
+  Message.before_create Waha::MensagemAtrasada if Message._create_callbacks.none? { |callback| callback.filter == Waha::MensagemAtrasada }
   # A IA não responde a bolha "abra no celular" nem a mensagem apagada pelo cliente (Waha::RichNative::AgentTurnGuard).
   unless Autonomia::Agents::Operate::Responder <= Waha::RichNative::AgentTurnGuard
     Autonomia::Agents::Operate::Responder.prepend(Waha::RichNative::AgentTurnGuard)
