@@ -1,0 +1,59 @@
+require 'rails_helper'
+
+# #4259 — o conector manda de novo a mensagem que ficou sem resposta, com o mesmo id do WhatsApp: o painel devolve a que já existe.
+RSpec.describe 'A mensagem do WhatsApp entra uma vez só', type: :request do
+  include ActiveJob::TestHelper
+
+  let(:account) { create(:account) }
+  let(:conector) { create(:user, account: account, role: :administrator) }
+  let(:canal) do
+    create(:channel_api, account: account, webhook_url: 'https://waha.example/webhooks/chatwoot/abc',
+                         additional_attributes: { 'provider' => 'waha', 'account_token_owner_user_id' => conector.id })
+  end
+  let(:conversa) { create(:conversation, inbox: canal.inbox, account: account) }
+
+  def mandar(onde: conversa, quem: conector, **dados)
+    post "/api/v1/accounts/#{account.id}/conversations/#{onde.display_id}/messages",
+         params: { content: 'Quero renovar', message_type: 'incoming', source_id: '3EB0AA', **dados },
+         headers: quem.create_new_auth_token, as: :json
+    expect(response).to have_http_status(:ok)
+    response.parsed_body
+  end
+
+  it 'a segunda entrega recebe a mesma mensagem, até noutra conversa do cliente, e nada mais acontece' do
+    primeira = mandar
+    outra = create(:conversation, inbox: canal.inbox, account: account, contact: conversa.contact, contact_inbox: conversa.contact_inbox)
+    allow(Rails.configuration.dispatcher).to receive(:dispatch)
+
+    segundas = [mandar(content: 'Quero renovar!'), mandar(onde: outra)]
+
+    expect(segundas.map { |corpo| corpo.slice('id', 'conversation_id', 'source_id', 'content') })
+      .to all(eq(primeira.slice('id', 'conversation_id', 'source_id', 'content')))
+    expect(Message.where(inbox_id: canal.inbox.id, message_type: :incoming).count).to eq(1)
+    expect(Rails.configuration.dispatcher).not_to have_received(:dispatch).with('message.created', any_args)
+  end
+
+  it 'a mensagem igual com outro id, ou sem id, entra' do
+    ids = [mandar, mandar(source_id: '3EB0BB'), mandar(source_id: nil), mandar(source_id: nil)].pluck('id')
+
+    expect(ids.uniq.size).to eq(4)
+  end
+
+  it 'o mesmo id noutra caixa, ou mandado por quem não é o conector, segue como sempre' do
+    outro_canal = create(:channel_api, account: account, webhook_url: 'https://waha.example/webhooks/chatwoot/def',
+                                       additional_attributes: { 'provider' => 'waha', 'account_token_owner_user_id' => conector.id })
+    noutra_caixa = create(:conversation, inbox: outro_canal.inbox, account: account)
+    pessoa = create(:user, account: account, role: :administrator)
+
+    ids = [mandar, mandar(onde: noutra_caixa), mandar(quem: pessoa)].pluck('id')
+
+    expect(ids.uniq.size).to eq(3)
+  end
+
+  it 'a que veio do histórico também responde pela entrega ao vivo que chegou depois' do
+    trazida = create(:message, account: account, inbox: canal.inbox, conversation: conversa, message_type: :incoming, source_id: '3EB0AA',
+                               additional_attributes: { 'trazida_id' => 1 })
+
+    expect(mandar['id']).to eq(trazida.id)
+  end
+end

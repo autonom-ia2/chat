@@ -267,8 +267,9 @@ RSpec.describe Waha::Trazidas::JaNoPainel, :aggregate_failures do
 
       faltavam = [trazer('S1', texto: 'Bom dia'), trazer('S2', atraso: 30.seconds, **foto_expirada),
                   trazer('S3', atraso: 40.seconds, **foto_expirada), trazer('S4', atraso: 50.seconds, texto: nil, arquivos: [arquivo]),
-                  trazer('S5', atraso: 2.minutes, texto: 'Bom dia', nossa: true), trazer('S6', atraso: 1.day + 1.hour, texto: 'Bom dia')]
+                  trazer('S5', atraso: 2.minutes, texto: 'Bom dia', nossa: true)]
       estavam = [trazer('S7', atraso: 1.day - 1.second, texto: 'Bom dia'), trazer('S8', atraso: 1.day + 1.minute, **foto_expirada)]
+      faltavam << trazer('S6', atraso: 1.day + 1.hour, texto: 'Bom dia')
 
       expect(faltavam.map(&:nome)).to all(eq('criada'))
       expect(estavam.map(&:mensagem)).to eq(vivas)
