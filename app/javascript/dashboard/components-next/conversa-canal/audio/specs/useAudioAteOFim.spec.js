@@ -417,6 +417,32 @@ describe('useAudioAteOFim', () => {
       expect(t.audio.tocando.value).toBe(true);
     });
 
+    it('rede lenta quando o link completa um minuto: também não recomeça', async () => {
+      const t = await ouvindoAte(120);
+      const endereco = t.el.src;
+      agora += 54000;
+      await passar(3000);
+      await passar(3000);
+      await passar(3000);
+      expect(t.el.src).toBe(endereco);
+      expect(t.audio.tocando.value).toBe(true);
+    });
+
+    it('carregou durante a pergunta e o sinal sumiu de novo: a rede volta e ele segue', async () => {
+      const t = montar();
+      sinalMudo();
+      await t.audio.tocar();
+      await passar(3000);
+      t.carregar();
+      await passar(3000);
+      await passar(10000);
+      const parado = t.el.src;
+      redeVoltou();
+      await passar(3000);
+      expect(t.el.src).not.toBe(parado);
+      expect(t.audio.tocando.value).toBe(true);
+    });
+
     it('voltou a andar sozinho durante a espera: não troca o endereço', async () => {
       const t = await ouvindoAte(120);
       const endereco = t.el.src;

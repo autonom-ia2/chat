@@ -137,6 +137,9 @@ export const useAudioAteOFim = (player, dataUrl) => {
     mudarVelocidade(1);
   };
 
+  const parouSemAndar = () =>
+    parouEm !== null && Math.abs(atual.value - parouEm) < FOLGA;
+
   const perguntarPelaRede = async () => {
     const minha = espera;
     minha.pedido = new AbortController();
@@ -152,10 +155,12 @@ export const useAudioAteOFim = (player, dataUrl) => {
       comRede = false;
       minha.caiu = true;
       minha.relogio = setTimeout(perguntarPelaRede, PERGUNTAR_MS);
-    } else if (respondeu && !passouDaHora && minha.parado && !minha.caiu) {
-      // Tem rede, só está lenta: recomeçar atrasaria.
+    } else if (respondeu && minha.parado && !minha.caiu) {
+      // Tem rede, só está lenta: recomeçar atrasaria. Um minuto sem andar já é download morto: recomeça uma vez.
       pararEspera();
-      vigiar();
+      if (!passouDaHora) vigiar();
+      else if (parouSemAndar()) pausar();
+      else renovar();
     } else if (respondeu && !passouDaHora && !comRede) {
       comRede = true;
       trocarEndereco();
@@ -171,12 +176,10 @@ export const useAudioAteOFim = (player, dataUrl) => {
     perguntarPelaRede();
   };
 
-  const parouSemAndar = () =>
-    parouEm !== null && Math.abs(atual.value - parouEm) < FOLGA;
-
   const aoEmpacar = () => {
     if (!tocando.value || espera) return;
-    const linkNovo = Date.now() - pedidoEm < LINK_NOVO_MS;
+    // Vale a idade do link quando o áudio parou: completar um minuto esperando a rede lenta não o vence.
+    const linkNovo = (semRedeDesde ?? Date.now()) - pedidoEm < LINK_NOVO_MS;
     if (linkNovo || parouSemAndar()) esperarRede({ parado: true });
     else renovar();
   };
@@ -218,6 +221,7 @@ export const useAudioAteOFim = (player, dataUrl) => {
     const retomou = retomando;
     retomando = false;
     pararEspera();
+    vigiar();
     el.playbackRate = velocidade.value;
     if (Number.isFinite(el.duration)) {
       duracao.value = el.duration;
