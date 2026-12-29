@@ -49,4 +49,34 @@ RSpec.describe Waha::Trazidas::Gravar do
     expect(Message.where(inbox_id: caixa.id).count).to eq(1)
     expect(trazida.reload).to have_attributes(trazidas: 1, ja_existiam: 1)
   end
+
+  it 'a entrega ao vivo, a repetida e a do histórico, juntas: entra uma, e as três respondem por ela' do
+    trazida = trazida_em_andamento
+    conversa = conversa_da_caixa
+    mensagem = do_historico('A1', hora: agora - 1.day, texto: 'Oi')
+    ao_vivo = lambda do
+      dados = ActionController::Parameters.new(content: 'Oi', message_type: 'incoming', source_id: 'A1')
+      Messages::MessageBuilder.new(User.find(dono.id), Conversation.find(conversa.id), dados).perform.id
+    end
+    historico = -> { gravar(Waha::Trazida.find(trazida.id), mensagem).mensagem.id }
+    largada = Queue.new
+    entregas = [ao_vivo, ao_vivo, historico].map do |entregar|
+      Thread.new do
+        ActiveRecord::Base.connection_pool.with_connection do
+          largada.pop
+          entregar.call
+        end
+      end
+    end
+
+    # Com a trava do id presa aqui, as três chegam a ela antes de qualquer uma gravar.
+    Message.transaction do
+      Waha::UmaVezSo.travar!(caixa.id, 'A1')
+      3.times { largada << true }
+      sleep 0.5
+    end
+
+    expect(Timeout.timeout(20) { entregas.map(&:value) }.uniq).to eq(Message.where(inbox_id: caixa.id, message_type: :incoming).ids)
+    expect(Message.where(inbox_id: caixa.id, message_type: :incoming).count).to eq(1)
+  end
 end

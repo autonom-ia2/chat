@@ -37,6 +37,7 @@ class Waha::Trazidas::Gravar
     motivo = motivo_da_recusa
     return Resultado.new(nome: RECUSADA, motivo: motivo) if motivo
 
+    Waha::UmaVezSo.travar!(@trazida.inbox_id, @pacote.id_curto)
     existente = Message.unscoped.find_by(inbox_id: @trazida.inbox_id, source_id: @pacote.ids_possiveis)
     return ja_existia(existente) if existente
 
@@ -63,16 +64,9 @@ class Waha::Trazidas::Gravar
     ja_existia(achada)
   end
 
-  # O arquivo só sobe depois que a mensagem foi gravada. Se essa subida falhou, o conector repete a mensagem, e falta só ele.
   def ja_existia(existente)
-    existente.attachments.reorder(:id).zip(@pacote.arquivos) { |anexo, arquivo| completar(anexo.file.blob, arquivo) } if existente.importada?
+    Waha::UmaVezSo.completar(existente, @pacote.arquivos) if existente.importada?
     Resultado.new(nome: JA_EXISTIA, mensagem: existente)
-  end
-
-  def completar(blob, arquivo)
-    return if blob.nil? || arquivo.nil? || blob.service.exist?(blob.key)
-
-    blob.upload_without_unfurling(arquivo.tempfile)
   end
 
   def motivo_da_recusa

@@ -33,6 +33,22 @@ RSpec.describe 'A mensagem do WhatsApp entra uma vez só', type: :request do
     expect(Rails.configuration.dispatcher).not_to have_received(:dispatch).with('message.created', any_args)
   end
 
+  it 'quando o arquivo não subiu na primeira, a repetida completa a mesma mensagem' do
+    foto = -> { Rack::Test::UploadedFile.new(Rails.root.join('spec/assets/avatar.png'), 'image/png') }
+    com_foto = lambda do
+      post "/api/v1/accounts/#{account.id}/conversations/#{conversa.display_id}/messages",
+           params: { message_type: 'incoming', source_id: '3EB0CC', attachments: [foto.call] }, headers: conector.create_new_auth_token
+      Message.find(response.parsed_body['id'])
+    end
+    primeira = com_foto.call
+    blob = primeira.attachments.first.file.blob
+    blob.service.delete(blob.key)
+
+    expect(com_foto.call).to eq(primeira)
+    expect(blob.service.exist?(blob.key)).to be(true)
+    expect(primeira.reload.attachments.count).to eq(1)
+  end
+
   it 'a mensagem igual com outro id, ou sem id, entra' do
     ids = [mandar, mandar(source_id: '3EB0BB'), mandar(source_id: nil), mandar(source_id: nil)].pluck('id')
 
