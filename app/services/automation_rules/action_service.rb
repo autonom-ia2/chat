@@ -16,13 +16,15 @@ class AutomationRules::ActionService < ActionService
   def perform(desde: 0, message: nil)
     # Retomar depois do Decisor não é disparo novo (#935).
     AutomationRules::Disparos.registrar(@rule.id) if desde.zero?
+    # #4265: a mensagem de lista de transmissão não recebe resposta; as outras ações da regra valem. Decidido antes da
+    # primeira ação: ela pode mudar a situação da conversa.
+    calada = so_da_equipe?(message)
     @rule.actions.each_with_index do |action, indice|
       next if indice < desde
 
       @conversation.reload
       action = action.with_indifferent_access
-      # #4265: a mensagem de lista de transmissão não recebe resposta; as outras ações da regra valem.
-      next if RESPOSTAS_AO_CLIENTE.include?(action[:action_name]) && so_da_equipe?(message)
+      next if calada && RESPOSTAS_AO_CLIENTE.include?(action[:action_name])
 
       # O Decisor não roda aqui: o EventDispatcherJob é de todos os listeners. O passo vai para um job,
       # e os passos seguintes só rodam se ele responder a chave combinada.

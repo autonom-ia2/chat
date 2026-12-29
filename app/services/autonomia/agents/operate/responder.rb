@@ -910,7 +910,7 @@ module Autonomia
           return resultado unless ::Autonomia::Agents::Contratados.modelo(@agent)&.dig(:rele_anexos)
 
           com_anteriores = ::Autonomia::Agents::Contratados::AnexosAnteriores.completar(resultado, agent: @agent, delivery: delivery)
-          ::Autonomia::Agents::Contratados::PdfSemLeitura.completar(com_anteriores, agent: @agent, messages: current_turn_incoming)
+          ::Autonomia::Agents::Contratados::PdfSemLeitura.completar(com_anteriores, agent: @agent, messages: do_turno_sem_lista)
         end
 
         # Reavaliação FRESCA do CONTRATO INTEIRO (Operate.eligible_agent_inbox) dentro do lock, ainda

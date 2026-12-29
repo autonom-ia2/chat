@@ -116,7 +116,8 @@ RSpec.describe Waha::ListaDeTransmissao do
         regra = create(:automation_rule, account: account, event_name: evento,
                                          conditions: [{ attribute_key: 'status', filter_operator: 'equal_to', values: ['open'],
                                                         query_operator: nil }],
-                                         actions: [{ action_name: 'send_message', action_params: ['Oi!'] }])
+                                         actions: [{ action_name: 'resolve_conversation', action_params: [] },
+                                                   { action_name: 'send_message', action_params: ['Oi!'] }])
 
         expect { AutomationRules::ActionService.new(regra, account, conversation).perform }
           .not_to(change { conversation.messages.outgoing.count })
@@ -209,6 +210,7 @@ RSpec.describe Waha::ListaDeTransmissao do
       expect(responder.send(:query)).to include('Qual o preço?')
       expect(responder.send(:query)).not_to include('Promoção')
       expect(responder.send(:mensagens_para_ler).map(&:id)).to eq([pergunta.id])
+      expect(responder.send(:do_turno_sem_lista).map(&:id)).to eq([pergunta.id])
     end
   end
 
