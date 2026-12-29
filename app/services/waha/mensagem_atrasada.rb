@@ -23,6 +23,14 @@ class Waha::MensagemAtrasada
     message.content_attributes = atributos.except(CHAVE, PELA_API).merge(marcas)
   end
 
+  # O histórico (#3326) não diz se a nossa saiu pela API do motor. A entrega ao vivo da mesma mensagem diz, e a trazida fica com a
+  # marca, sem evento nem aviso. Só o conector chega aqui (Waha::UmaVezSo).
+  def self.anotar_origem(message, marcas)
+    return unless message.importada? && marcas.with_indifferent_access[PELA_API] == true
+
+    message.update_columns(content_attributes: message.content_attributes.to_h.merge(PELA_API => true)) # rubocop:disable Rails/SkipsModelValidations
+  end
+
   def self.escrita_em(message)
     segundos = message.content_attributes.to_h[CHAVE]
     Time.zone.at(segundos) if segundos.is_a?(Integer)

@@ -19,11 +19,12 @@ class Waha::UmaVezSo
     end
   end
 
-  def initialize(user, conversation, params)
+  def initialize(user, conversation, params, marcas)
     @user = user
     @conversation = conversation
     @id = params[:source_id].to_s
     @arquivos = params[:attachments]
+    @marcas = marcas
   end
 
   # A que já existe, ou a que o bloco cria.
@@ -33,7 +34,7 @@ class Waha::UmaVezSo
     existente = nil
     achada_ou_criada = Message.transaction do
       Waha::UmaVezSo.travar!(@conversation.inbox_id, @id)
-      existente = a_que_ja_existe
+      existente = a_que_ja_existe&.tap { |achada| Waha::MensagemAtrasada.anotar_origem(achada, @marcas) }
       existente || yield
     end
     Waha::UmaVezSo.completar(existente, @arquivos) if existente

@@ -23,7 +23,7 @@ class Messages::MessageBuilder
 
   # #4259: a do WhatsApp que o conector manda duas vezes, com o mesmo id, entra uma vez só.
   def perform
-    @message = Waha::UmaVezSo.new(@user, @conversation, @params).mensagem { criar }
+    @message = Waha::UmaVezSo.new(@user, @conversation, @params, content_attributes).mensagem { criar }
   end
 
   private

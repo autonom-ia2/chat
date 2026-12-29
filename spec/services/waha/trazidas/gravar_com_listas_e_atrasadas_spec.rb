@@ -81,6 +81,15 @@ RSpec.describe Waha::Trazidas::Gravar do
       expect(Waha::MensagemAtrasada.respondida?(pergunta)).to be(true)
     end
 
+    it 'não cala quando a entrega ao vivo dela diz que foi um robô de fora, pela API do motor', :aggregate_failures do
+      resposta = trazer_resposta(agora - 2.hours)
+      ao_vivo_com_id('R1', tipo: 'outgoing', external_echo: true, waha_from_api: true)
+      pergunta = ao_vivo_com_id('T1', waha_sent_at: (agora - 3.hours).to_i)
+
+      expect(resposta.reload.content_attributes).to include('waha_from_api' => true, 'history_import' => true)
+      expect(Waha::MensagemAtrasada.respondida?(pergunta)).to be(false)
+    end
+
     it 'não cala a pergunta que o cliente escreveu depois dela' do
       trazer_resposta(agora - 4.hours)
       pergunta = ao_vivo_com_id('T1', waha_sent_at: (agora - 3.hours).to_i)
