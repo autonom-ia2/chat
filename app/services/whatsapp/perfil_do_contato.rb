@@ -107,8 +107,11 @@ module Whatsapp::PerfilDoContato
     contato.additional_attributes.to_h[NOME] != perfil || (contato.name != perfil && troca.call)
   end
 
+  # O nome que já veio da agenda de um celular foi escolha da equipe: o perfil não entra por cima dele.
   def completa?(contato, perfil)
-    !Whatsapp::NomeTrocado.escrito?(contato) && !Whatsapp::ComparaNomes.com_numero?(perfil) &&
+    return false if Whatsapp::NomeTrocado.escrito?(contato) || contato.additional_attributes.to_h[Whatsapp::NomeTrocado::AGENDA_USADA]
+
+    !Whatsapp::ComparaNomes.com_numero?(perfil) &&
       %i[pedaco mal_escrito].include?(Whatsapp::ComparaNomes.relacao(contato.name, perfil))
   end
 

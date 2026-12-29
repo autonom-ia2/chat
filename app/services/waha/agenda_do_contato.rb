@@ -96,9 +96,10 @@ class Waha::AgendaDoContato
     ::Redis::Alfred.delete(chave_do_autor) if autor == :equipe
     return marcar(DO_DONO) unless autor.nil? || autor == :nosso
 
-    # Antes de gravar: o motor pode salvar e a resposta não chegar, e o nome continua sendo nosso.
-    lembrar_autor(NOSSO, nome)
+    # Se a resposta do motor não chegar, não há como saber se ele gravou: até lá, a autoria é dúvida.
+    lembrar_autor(ANTIGA, nome) unless na_agenda == nome
     salvar unless na_agenda == nome
+    lembrar_autor(NOSSO, nome)
     marcar(NOSSO)
   end
 

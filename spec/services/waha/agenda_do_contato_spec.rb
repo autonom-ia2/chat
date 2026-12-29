@@ -231,12 +231,12 @@ describe Waha::AgendaDoContato do
     expect(described_class.new(client: client, session: 'sessao-1', contact: contact).origem('Lays Ferreira')).to eq(:nosso)
   end
 
-  it 'o motor gravou e a resposta não chegou: o nome é nosso, e o telefone não fica legível na marca que não vence' do
+  it 'a resposta do motor não chegou: fica a dúvida, e o telefone não fica legível na marca que não vence' do
     na_agenda('')
     allow(client).to receive(:upsert_contact).and_raise(Waha::Client::Error, 'tempo esgotado')
     garantir
 
-    expect(described_class.new(client: client, session: 'sessao-1', contact: contact).origem('Lays Ferreira')).to eq(:nosso)
+    expect(described_class.new(client: client, session: 'sessao-1', contact: contact).origem('Lays Ferreira')).to eq(:duvida)
     expect(autor).not_to include(chat_id.delete('^0-9'))
   end
 

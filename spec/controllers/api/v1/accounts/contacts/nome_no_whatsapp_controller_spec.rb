@@ -111,6 +111,16 @@ RSpec.describe 'Nome do contato no WhatsApp', type: :request do
     expect(client).to have_received(:contact).once
   end
 
+  it 'o nome que veio da agenda de outro celular fica, e "Desfazer" continua devolvendo o de antes' do
+    abrir
+    trocado = Whatsapp::NomeTrocado.registro(contact.reload, 'Marina', :agenda)
+    contact.update!(name: 'Marina', additional_attributes: trocado.merge(Whatsapp::PerfilDoContato::NOME => 'Marina Luz',
+                                                                         Whatsapp::NomeTrocado::AGENDA_USADA => true))
+    abrir
+
+    expect(corpo.slice('nome', 'anterior')).to eq('nome' => 'Marina', 'anterior' => 'Loja do Tonho')
+  end
+
   it 'conversa do site, sem nenhum WhatsApp do contato: o nome fica' do
     contact.update!(name: 'Marina', additional_attributes: { Whatsapp::PerfilDoContato::NOME => 'Marina Luz' })
     site = create(:conversation, account: account, contact: contact)
