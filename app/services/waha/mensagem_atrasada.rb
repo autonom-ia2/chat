@@ -15,12 +15,16 @@ class Waha::MensagemAtrasada
     atributos = message.content_attributes.to_h
     return unless atributos.key?(CHAVE) || atributos.key?(PELA_API)
 
-    marcas = {}
-    if Waha::RichNative::Inbound.waha_inbox?(message) && Waha::RichNative::Inbound.from_connector?(message)
-      marcas[CHAVE] = atributos[CHAVE] if atributos[CHAVE].is_a?(Integer) && atributos[CHAVE].positive?
-      marcas[PELA_API] = true if atributos[PELA_API] == true
-    end
+    do_conector = Waha::RichNative::Inbound.waha_inbox?(message) && Waha::RichNative::Inbound.from_connector?(message)
+    marcas = do_conector ? marcas_validas(atributos) : {}
     message.content_attributes = atributos.except(CHAVE, PELA_API).merge(marcas)
+  end
+
+  def self.marcas_validas(atributos)
+    marcas = {}
+    marcas[CHAVE] = atributos[CHAVE] if atributos[CHAVE].is_a?(Integer) && atributos[CHAVE].positive?
+    marcas[PELA_API] = true if atributos[PELA_API] == true
+    marcas
   end
 
   # O histórico (#3326) não diz se a nossa saiu pela API do motor. A entrega ao vivo da mesma mensagem diz, e a trazida fica com a

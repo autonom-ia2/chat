@@ -9,7 +9,7 @@ RSpec.describe Waha::MensagemAtrasada do
   let(:robo) { create(:agent_bot, account: account, outgoing_url: 'https://robo.example/hook') }
   let(:escreveu) { 10.minutes.ago }
 
-  def do_cliente(quando = escreveu, **options) = from_connector({ 'waha_sent_at' => quando.to_i }, **options)
+  def do_cliente(quando = escreveu, **) = from_connector({ 'waha_sent_at' => quando.to_i }, **)
 
   def pelo_celular(quando, extras = {})
     from_connector({ 'waha_sent_at' => quando.to_i, 'external_echo' => true }.merge(extras), message_type: :outgoing)

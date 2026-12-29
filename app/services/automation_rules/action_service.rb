@@ -30,17 +30,19 @@ class AutomationRules::ActionService < ActionService
       # e os passos seguintes só rodam se ele responder a chave combinada.
       break perguntar_ao_decisor(indice, message) if action[:action_name] == Autonomia::Decisores::PASSO
 
-      begin
-        send(action[:action_name], action[:action_params])
-      rescue StandardError => e
-        ChatwootExceptionTracker.new(e, account: @account).capture_exception
-      end
+      rodar_a_acao(action)
     end
   ensure
     Current.reset
   end
 
   private
+
+  def rodar_a_acao(action)
+    send(action[:action_name], action[:action_params])
+  rescue StandardError => e
+    ChatwootExceptionTracker.new(e, account: @account).capture_exception
+  end
 
   # A mensagem que disparou a regra; na conversa que abriu, a última do cliente (o evento de abertura não a traz).
   def so_da_equipe?(message)

@@ -16,11 +16,15 @@ class Waha::ListaDeTransmissao
     atributos = message.content_attributes.to_h
     return unless atributos.key?(CHAVE) || atributos.key?(COM_A_EQUIPE)
 
-    veio_por_lista = atributos[CHAVE] == true && message.incoming? &&
-                     Waha::RichNative::Inbound.waha_inbox?(message) && Waha::RichNative::Inbound.from_connector?(message)
     marcas = {}
-    marcas = { CHAVE => true, COM_A_EQUIPE => (true unless robo_atendendo?(message.conversation)) }.compact if veio_por_lista
+    if atributos[CHAVE] == true && recebida_do_conector?(message)
+      marcas = { CHAVE => true, COM_A_EQUIPE => (true unless robo_atendendo?(message.conversation)) }.compact
+    end
     message.content_attributes = atributos.except(CHAVE, COM_A_EQUIPE).merge(marcas)
+  end
+
+  def self.recebida_do_conector?(message)
+    message.incoming? && Waha::RichNative::Inbound.waha_inbox?(message) && Waha::RichNative::Inbound.from_connector?(message)
   end
 
   def self.com_a_equipe?(message)

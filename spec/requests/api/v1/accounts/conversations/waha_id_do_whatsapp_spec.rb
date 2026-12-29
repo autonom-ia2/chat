@@ -27,9 +27,9 @@ RSpec.describe 'A mensagem do WhatsApp entra com o id dela', type: :request do
   end
 
   # O que vai ao motor para uma mensagem criada no bloco.
-  def pedidos_ao_motor
+  def pedidos_ao_motor(&)
     clear_enqueued_jobs
-    perform_enqueued_jobs(only: EventDispatcherJob) { yield }
+    perform_enqueued_jobs(only: EventDispatcherJob, &)
     enqueued_jobs.select { |job| job['job_class'] == 'WebhookJob' && job['arguments'].first == canal.webhook_url }
                  .map { |job| ActiveJob::Arguments.deserialize(job['arguments'])[1].with_indifferent_access }
                  .select { |pedido| pedido[:event] == 'message_created' }
