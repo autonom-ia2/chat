@@ -70,6 +70,17 @@ RSpec.describe Waha::ListaDeTransmissao do
       expect(account.conversations.unassigned).to include(conversation)
     end
 
+    it 'a distribuição nova também é chamada' do
+      inbox.update!(enable_auto_assignment: true)
+      account.enable_features!('assignment_v2')
+      conversation.update!(assignee: nil, ai_assignee: robo)
+      allow(AutoAssignment::AssignmentJob).to receive(:enqueue_for_inbox)
+
+      from_connector(por_lista)
+
+      expect(AutoAssignment::AssignmentJob).to have_received(:enqueue_for_inbox).with(inbox.id)
+    end
+
     it 'reaberta por ela, a conversa não dispara a saudação da automação' do
       conversation.update!(status: :resolved)
       from_connector(por_lista)
@@ -79,6 +90,7 @@ RSpec.describe Waha::ListaDeTransmissao do
 
     it 'a que estava aberta com o robô vai para alguém da equipe, se a caixa distribui sozinha' do
       inbox.update!(enable_auto_assignment: true)
+      account.disable_features!('assignment_v2')
       create(:inbox_member, inbox: inbox, user: agent)
       conversation.update!(assignee: nil, ai_assignee: robo)
       allow(OnlineStatusTracker).to receive(:get_available_users).and_return({ agent.id.to_s => 'online' })
@@ -88,14 +100,18 @@ RSpec.describe Waha::ListaDeTransmissao do
       expect(conversation.reload.assignee).to eq(agent)
     end
 
-    it 'reaberta por ela, a regra antiga de abertura não responde' do
-      conversation.update!(status: :resolved)
-      from_connector(por_lista)
-      regra = create(:automation_rule, account: account, event_name: 'conversation_opened',
-                                       actions: [{ action_name: 'send_message', action_params: ['Oi!'] }])
+    %w[conversation_opened conversation_updated].each do |evento|
+      it "reaberta por ela, a regra antiga (#{evento}) não responde" do
+        conversation.update!(status: :resolved)
+        from_connector(por_lista)
+        regra = create(:automation_rule, account: account, event_name: evento,
+                                         conditions: [{ attribute_key: 'status', filter_operator: 'equal_to', values: ['open'],
+                                                        query_operator: nil }],
+                                         actions: [{ action_name: 'send_message', action_params: ['Oi!'] }])
 
-      expect { AutomationRules::ActionService.new(regra, account, conversation).perform }
-        .not_to(change { conversation.messages.outgoing.count })
+        expect { AutomationRules::ActionService.new(regra, account, conversation).perform }
+          .not_to(change { conversation.messages.outgoing.count })
+      end
     end
 
     it 'quem espera o cliente responder continua esperando' do
@@ -168,6 +184,7 @@ RSpec.describe Waha::ListaDeTransmissao do
 
       expect(responder.send(:query)).to include('Qual o preço?')
       expect(responder.send(:query)).not_to include('Promoção')
+      expect(responder.send(:mensagens_para_ler).map(&:id)).to eq([pergunta.id])
     end
   end
 

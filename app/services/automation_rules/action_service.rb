@@ -42,8 +42,16 @@ class AutomationRules::ActionService < ActionService
 
   # A mensagem que disparou a regra; na conversa que abriu, a última do cliente (o evento de abertura não a traz).
   def so_da_equipe?(message)
-    message ||= @conversation.messages.incoming.reorder(created_at: :desc, id: :desc).first if ABERTURA.include?(@rule.event_name)
+    message ||= @conversation.messages.incoming.reorder(created_at: :desc, id: :desc).first if regra_de_abertura?
     message.present? && Waha::ListaDeTransmissao.com_a_equipe?(message)
+  end
+
+  # "Conversa atualizada" com a situação na condição também dispara quando a mensagem reabre a conversa.
+  def regra_de_abertura?
+    return true if ABERTURA.include?(@rule.event_name)
+
+    @rule.event_name == 'conversation_updated' && @conversation.open? &&
+      @rule.conditions.any? { |condicao| condicao['attribute_key'] == 'status' }
   end
 
   def perguntar_ao_decisor(indice, message)
