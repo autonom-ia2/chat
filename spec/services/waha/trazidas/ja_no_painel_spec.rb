@@ -116,7 +116,7 @@ RSpec.describe Waha::Trazidas::JaNoPainel, :aggregate_failures do
       viva = chegou(nil, attachments: anexos([:image, arquivo]))
       expect(trazer('G1', **foto).mensagem).to eq(viva)
 
-      2.times { chegou(nil, atraso: 1.hour + 2.seconds, attachments: anexos([:image, arquivo])) }
+      %w[avatar.png sample.png].each { |nome| chegou(nil, atraso: 1.hour + 2.seconds, attachments: anexos([:image, arquivo(nome)])) }
       expect(trazer('G2', atraso: 1.hour, **foto).nome).to eq('criada')
     end
 
@@ -129,15 +129,35 @@ RSpec.describe Waha::Trazidas::JaNoPainel, :aggregate_failures do
       expect(trazer('G4', atraso: 1.hour, **falta).mensagem).to eq(com_foto)
     end
 
-    it 'em grupo, duas fotos da mesma pessoa são duas, mesmo com o nome dela no texto' do
-      texto = '👥 *Ana Souza (5511900000099@c.us)*'
-      2.times { chegou(texto, attachments: anexos([:image, arquivo])) }
+    it 'sem o arquivo, três fotos diferentes mandadas depois não são cópias dela; três iguais são' do
+      foto = { media_missing: { kind: 'image', caption: nil }, texto: nil }
+      %w[avatar.png sample.png booking_small.jpg].each { |nome| chegou(nil, atraso: 5.minutes, attachments: anexos([:image, arquivo(nome)])) }
+      expect(trazer('G6', **foto).nome).to eq('criada')
 
-      expect(trazer('G5', texto: texto, media_missing: { kind: 'image', caption: texto }).nome).to eq('criada')
+      copias = [424, 444, 462].map { |atraso| chegou(nil, atraso: 1.hour + atraso.seconds, attachments: anexos([:image, arquivo])) }
+      expect(trazer('G7', atraso: 1.hour, **foto).mensagem).to eq(copias.first)
     end
 
-    it 'o áudio mandado pelo celular bem depois do que saiu do painel é outro' do
-      chegou(nil, atraso: -45.seconds, tipo: :outgoing, attachments: anexos([:audio, arquivo('sample.mp3', 'audio/mpeg')]))
+    context 'when a conversa é um grupo' do
+      let(:grupo) { '120363000000001@g.us' }
+      let(:trazida) { trazida_em_andamento(com_grupos: true) }
+
+      it 'duas fotos da mesma pessoa são duas, mesmo com o nome dela no texto' do
+        nome = '👥 *Ana Souza (5511900000099@c.us)*'
+        do_grupo = conversa_da_caixa(contato_da_caixa(quem: grupo))
+        %w[avatar.png sample.png].each { |foto| chegou(nome, onde: do_grupo, attachments: anexos([:image, arquivo(foto)])) }
+
+        criada = trazer('G5', quem: grupo, texto: nome, media_missing: { kind: 'image', caption: nome })
+
+        expect(criada).to have_attributes(nome: 'criada', mensagem: have_attributes(conversation: do_grupo))
+      end
+    end
+
+    it 'o áudio mandado pelo celular bem depois dos que saíram do painel é outro' do
+      [1, 2].each do |quantos|
+        do_painel = Array.new(quantos) { [:audio, arquivo('sample.mp3', 'audio/mpeg')] }
+        chegou(nil, atraso: -45.seconds, tipo: :outgoing, attachments: anexos(*do_painel))
+      end
 
       expect(trazer('H2', texto: nil, nossa: true, arquivos: [arquivo('sample.ogg', 'audio/ogg')]).nome).to eq('criada')
     end

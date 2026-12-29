@@ -55,36 +55,44 @@ class Waha::Trazidas::JaNoPainel
 
   # Um dos arquivos de uma mensagem do painel que tem vários.
   def parte_do_painel
-    return if tipo.nil? || texto.present?
+    return if tipo.nil? || faltou?
 
-    perto.find { |candidata| em_partes?(candidata) && (sem_bytes?(candidata) ? do_tipo?(candidata) : tem_o_arquivo?(candidata)) }
+    perto.find { |candidata| uma_das_partes?(candidata) && arquivos(candidata).include?(arquivos(@nova).first) }
   end
 
   # Não dá para comparar os bytes: o WhatsApp não tem mais o arquivo, ou ele foi convertido ao sair do painel. Vale a do mesmo
-  # tipo e texto, se estiver colada e for a única: duas fotos seguidas são duas mensagens.
+  # tipo e texto, se estiver colada.
   def pelo_tipo
     return if tipo.nil?
 
-    iguais = perto.select { |candidata| sem_bytes?(candidata) && colada?(candidata) && mesmo_texto?(candidata) && do_tipo?(candidata) }
-    iguais.first if iguais.one?
+    a_unica(perto.select do |candidata|
+      sem_bytes?(candidata) && colada?(candidata) && do_tipo?(candidata) && (mesmo_texto?(candidata) || uma_das_partes?(candidata))
+    end)
   end
 
   def em_tres
-    iguais = atrasadas(ATRASO, limpo(texto)).select do |candidata|
-      !do_painel?(candidata) && mesmo_texto?(candidata) && (faltou? ? do_tipo?(candidata) : mesmos_arquivos?(candidata))
-    end
-    iguais.each_cons(3).find { |primeira, _, terceira| terceira.created_at - primeira.created_at <= TRES_SEGUIDAS }&.first
+    iguais = atrasadas(ATRASO, limpo(texto)).select { |candidata| !do_painel?(candidata) && mesma_atrasada?(candidata) }
+    seguidas = iguais.each_cons(3).find { |primeira, _, terceira| terceira.created_at - primeira.created_at <= TRES_SEGUIDAS }
+    a_unica(seguidas.to_a)
   end
 
   def com_a_hora
     return if texto.blank?
 
-    dia, hora = @pacote.data.in_time_zone(FUSO_DO_CONECTOR).then { |data| [data.strftime(' %d de '), data.strftime(' %H:%M ')] }
-    atrasadas(ATRASO_COM_HORA, HORA_ORIGINAL).find do |candidata|
-      escrito, _, quando = candidata.content.rpartition(HORA_ORIGINAL)
-      quando.include?(dia) && quando.include?(hora) && limpo(escrito) == limpo(texto) &&
-        (faltou? ? do_tipo?(candidata) : mesmos_arquivos?(candidata))
-    end
+    data = @pacote.data.in_time_zone(FUSO_DO_CONECTOR)
+    a_unica(atrasadas(ATRASO_COM_HORA, HORA_ORIGINAL).select do |candidata|
+      quando = candidata.content.rpartition(HORA_ORIGINAL).last
+      quando.include?(data.strftime(' %d de ')) && quando.include?(data.strftime(' %H:%M ')) && mesma_atrasada?(candidata)
+    end)
+  end
+
+  def mesma_atrasada?(candidata)
+    mesmo_texto?(candidata) && (faltou? ? do_tipo?(candidata) : mesmos_arquivos?(candidata))
+  end
+
+  # Sem comparar o arquivo com o dela, só serve se todas forem cópias de uma: duas fotos seguidas são duas mensagens.
+  def a_unica(candidatas)
+    candidatas.first if candidatas.uniq { |candidata| falhou?(candidata) ? candidata.id : arquivos(candidata) }.one?
   end
 
   def perto
@@ -119,6 +127,11 @@ class Waha::Trazidas::JaNoPainel
     do_painel?(candidata) && candidata.attachments.size > 1
   end
 
+  # Cada arquivo dela vai sozinho, sem texto.
+  def uma_das_partes?(candidata)
+    texto.blank? && em_partes?(candidata)
+  end
+
   def colada?(candidata)
     antes = do_painel?(candidata) ? COLADA_DO_PAINEL : ANTES
     candidata.created_at.between?(@pacote.data - antes, @pacote.data + COLADA)
@@ -139,23 +152,20 @@ class Waha::Trazidas::JaNoPainel
   end
 
   def limpo(escrito)
-    AVISOS_DE_ORIGEM.reduce(escrito.to_s.strip) { |resto, aviso| resto.delete_prefix(aviso) }.strip
+    AVISOS_DE_ORIGEM.reduce(escrito.to_s.partition(HORA_ORIGINAL).first.strip) { |resto, aviso| resto.delete_prefix(aviso) }.strip
   end
 
   def mesmos_arquivos?(candidata)
     return @nova.attachments.empty? if em_partes?(candidata)
-    return false if falhou?(candidata) || candidata.attachments.size != @nova.attachments.size
 
-    candidata.attachments.zip(@nova.attachments).all? { |anexo, novo| conteudo(anexo) == conteudo(novo) }
+    !falhou?(candidata) && arquivos(candidata) == arquivos(@nova)
   end
 
-  def tem_o_arquivo?(candidata)
-    candidata.attachments.any? { |anexo| conteudo(anexo) == conteudo(@nova.attachments.first) }
-  end
-
-  # Contato e localização não têm arquivo.
-  def conteudo(anexo)
-    [anexo.file_type, anexo.file.blob&.checksum || [anexo.fallback_title.to_s, anexo.coordinates_lat, anexo.coordinates_long]]
+  # O tipo e os bytes de cada um. Contato e localização não têm arquivo.
+  def arquivos(mensagem)
+    mensagem.attachments.map do |anexo|
+      [anexo.file_type, anexo.file.blob&.checksum || [anexo.fallback_title.to_s, anexo.coordinates_lat, anexo.coordinates_long]]
+    end
   end
 
   def sem_bytes?(candidata)
