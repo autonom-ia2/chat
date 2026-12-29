@@ -86,6 +86,7 @@ const montar = () => {
   };
   return {
     audio,
+    wrapper,
     dataUrl,
     el,
     estado,
@@ -105,8 +106,13 @@ describe('useAudioAteOFim', () => {
       agora += 1;
       return agora;
     });
+    // O servidor responde: quem falhou foi o arquivo, não a rede.
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ type: 'opaque' }));
   });
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
 
   it.each(['falharNoChrome', 'falharNoIphone'])(
     'link vencido no meio (%s): endereço novo, mesmo ponto, mesma velocidade, tocando',
@@ -293,6 +299,182 @@ describe('useAudioAteOFim', () => {
       t.audio.irPara(400);
       await vi.advanceTimersByTimeAsync(5000);
       expect(t.el.src).toBe(endereco);
+    });
+  });
+
+  describe('a rede cai no meio do áudio', () => {
+    beforeEach(() =>
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    );
+    afterEach(() => vi.useRealTimers());
+
+    const semRede = () => fetch.mockRejectedValue(new TypeError('sem rede'));
+    const redeVoltou = () => fetch.mockResolvedValue({ type: 'opaque' });
+    const passar = async ms => {
+      agora += ms;
+      await vi.advanceTimersByTimeAsync(ms);
+    };
+    // O link novo também falha, e o navegador ainda avisa que o tempo foi a zero.
+    const cair = async t => {
+      await t.falharNoChrome();
+      t.estado.currentTime = 0;
+      await t.falharNoChrome();
+      t.avisar('timeupdate');
+      await flushPromises();
+    };
+    // O Safari recusa o play antes de avisar o erro, e o áudio não aparece como pausado.
+    const cairNoIphone = async t => {
+      const tocarDeVerdade = t.el.play;
+      t.el.play = vi.fn(async () => {
+        Object.assign(t.estado, {
+          paused: false,
+          ended: false,
+          currentTime: 0,
+          error: { code: 4 },
+        });
+        throw new DOMException('', 'NotSupportedError');
+      });
+      await t.falharNoIphone();
+      t.avisar('error');
+      await flushPromises();
+      t.el.play = tocarDeVerdade;
+    };
+    const ouvindoAte = async segundos => {
+      const t = montar();
+      t.carregar();
+      await t.audio.tocar();
+      t.andarAte(segundos);
+      return t;
+    };
+
+    it('a rede volta: segue sozinho do mesmo ponto', async () => {
+      const t = await ouvindoAte(120);
+      semRede();
+      await cair(t);
+      await passar(20000);
+      expect(t.audio.tocando.value).toBe(true);
+      expect(t.audio.atual.value).toBe(120);
+
+      const parado = t.el.src;
+      redeVoltou();
+      await passar(3000);
+      expect(t.el.src).not.toBe(parado);
+      t.carregar();
+      expect(t.estado.currentTime).toBe(120);
+      expect(t.estado.paused).toBe(false);
+      expect(t.audio.tocando.value).toBe(true);
+    });
+
+    it('no iPhone, a recusa do play chega antes do erro: espera a rede do mesmo jeito', async () => {
+      const t = await ouvindoAte(120);
+      semRede();
+      await cairNoIphone(t);
+      expect(t.audio.tocando.value).toBe(true);
+      expect(fetch).toHaveBeenCalledTimes(1);
+
+      redeVoltou();
+      await passar(3000);
+      t.carregar();
+      expect(t.estado.currentTime).toBe(120);
+      expect(t.audio.tocando.value).toBe(true);
+    });
+
+    it('pedido pendurado, sem resposta nem erro: tenta de novo', async () => {
+      const t = await ouvindoAte(120);
+      fetch.mockImplementation(
+        (_url, { signal }) =>
+          new Promise((_, recusar) => {
+            signal.addEventListener('abort', () => recusar(signal.reason));
+          })
+      );
+      await cair(t);
+      const parado = t.el.src;
+      await passar(10000);
+      redeVoltou();
+      await passar(3000);
+      expect(t.el.src).not.toBe(parado);
+      expect(t.audio.tocando.value).toBe(true);
+    });
+
+    it('o servidor responde e o arquivo não toca: para na hora, no ponto', async () => {
+      const t = await ouvindoAte(120);
+      await cair(t);
+      expect(t.audio.tocando.value).toBe(false);
+      expect(t.audio.atual.value).toBe(120);
+
+      const parado = t.el.src;
+      await passar(60000);
+      expect(t.el.src).toBe(parado);
+      expect(fetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('a rede volta e o arquivo não toca: para', async () => {
+      const t = await ouvindoAte(120);
+      semRede();
+      await cair(t);
+      redeVoltou();
+      await passar(3000);
+      await t.falharNoChrome();
+      expect(t.audio.tocando.value).toBe(false);
+      expect(t.audio.atual.value).toBe(120);
+    });
+
+    it('a pessoa pausa durante a espera: não volta sozinho, e o play segue do ponto', async () => {
+      const t = await ouvindoAte(120);
+      semRede();
+      await cair(t);
+      t.audio.pausar();
+      const parado = t.el.src;
+      redeVoltou();
+      await passar(20000);
+      expect(t.el.src).toBe(parado);
+      expect(t.audio.tocando.value).toBe(false);
+
+      await t.audio.tocar();
+      t.carregar();
+      expect(t.estado.currentTime).toBe(120);
+      expect(t.audio.tocando.value).toBe(true);
+    });
+
+    it('pausa pelo fone durante a espera: também vale', async () => {
+      const t = await ouvindoAte(120);
+      semRede();
+      await cairNoIphone(t);
+      await passar(3000);
+      t.el.pause();
+      expect(t.audio.tocando.value).toBe(false);
+      const parado = t.el.src;
+      redeVoltou();
+      await passar(20000);
+      expect(t.el.src).toBe(parado);
+    });
+
+    it('troca de conversa: cancela a espera', async () => {
+      const t = await ouvindoAte(120);
+      semRede();
+      await cair(t);
+      const parado = t.audio.endereco.value;
+      expect(fetch).toHaveBeenCalledTimes(1);
+      t.wrapper.unmount();
+      fetch.mockClear();
+      redeVoltou();
+      await passar(20000);
+      expect(fetch).not.toHaveBeenCalled();
+      expect(t.audio.endereco.value).toBe(parado);
+    });
+
+    it('a rede não volta em um minuto: para, no ponto', async () => {
+      const t = await ouvindoAte(120);
+      semRede();
+      await cair(t);
+      await passar(57000);
+      expect(t.audio.tocando.value).toBe(true);
+      await passar(6000);
+      expect(t.audio.tocando.value).toBe(false);
+      expect(t.audio.atual.value).toBe(120);
+      fetch.mockClear();
+      await passar(20000);
+      expect(fetch).not.toHaveBeenCalled();
     });
   });
 
