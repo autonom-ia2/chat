@@ -297,7 +297,7 @@ RSpec.describe Waha::Trazidas::Arrumar, :aggregate_failures do
       terminar(trazida)
 
       expect(conversa.reload.status).to eq('open')
-      expect(conversa.unread_incoming_messages.pluck(:source_id)).to contain_exactly("false_#{chat}_T2")
+      expect(conversa.unread_incoming_messages.pluck(:source_id)).to contain_exactly('T2')
     end
   end
 

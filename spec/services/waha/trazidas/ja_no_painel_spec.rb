@@ -46,7 +46,7 @@ RSpec.describe Waha::Trazidas::JaNoPainel, :aggregate_failures do
       expect { resultado = trazer('A1', texto: 'Quero renovar') }.not_to have_enqueued_job
 
       expect(resultado).to have_attributes(nome: 'ja_existia', mensagem: viva)
-      expect(viva.reload.source_id).to eq("false_#{chat}_A1")
+      expect(viva.reload.source_id).to eq('A1')
       expect([viva.attributes.except('source_id'), conversa.reload.attributes]).to eq(antes)
       expect(Rails.configuration.dispatcher).not_to have_received(:dispatch)
       expect(no_painel).to eq(1)
@@ -220,7 +220,7 @@ RSpec.describe Waha::Trazidas::JaNoPainel, :aggregate_failures do
       viva = chegou('Oi')
 
       expect([trazer('M1', texto: 'Oi'), trazer('M2', atraso: 5.seconds, texto: 'Oi')].map(&:nome)).to eq(%w[ja_existia criada])
-      expect(viva.reload.source_id).to eq("false_#{chat}_M1")
+      expect(viva.reload.source_id).to eq('M1')
       expect(no_painel).to eq(2)
     end
 
@@ -235,6 +235,63 @@ RSpec.describe Waha::Trazidas::JaNoPainel, :aggregate_failures do
       vivas = [chegou('Oi'), chegou('Oi', atraso: 12.seconds)]
 
       expect([trazer('N1', texto: 'Oi'), trazer('N2', atraso: 10.seconds, texto: 'Oi')].map(&:mensagem)).to eq(vivas)
+    end
+  end
+
+  describe 'a que chegou ao vivo com o id do WhatsApp' do
+    it 'é achada pelo id, com qualquer texto e atraso, e nada muda nela' do
+      viva = chegou('Texto que o conector mudou', atraso: 3.hours, source_id: 'Q1')
+      foto = chegou(nil, atraso: 2.hours, source_id: 'Q2', attachments: anexos([:image, arquivo]))
+      antes = [viva, foto].map { |mensagem| mensagem.reload.attributes }
+
+      trazidas = [trazer('Q1', texto: 'Quero renovar'), trazer('Q2', texto: nil, media_missing: { kind: 'image', caption: nil })]
+
+      expect(trazidas).to all(have_attributes(nome: 'ja_existia'))
+      expect(trazidas.map { |resultado| resultado.mensagem.reload.attributes }).to eq(antes)
+    end
+
+    it 'não responde por outra, mesmo igual e no mesmo segundo' do
+      chegou('Oi', source_id: 'R2')
+
+      expect(trazer('R1', texto: 'Oi').nome).to eq('criada')
+    end
+  end
+
+  # Uma caixa que ficou dias fora: quase tudo falta de verdade, e pouca coisa já está no painel.
+  describe 'um período em que faltam mensagens' do
+    let(:trazida) { trazida_em_andamento(com_grupos: true) }
+    let(:foto_expirada) { { texto: nil, media_missing: { kind: 'image', caption: nil } } }
+
+    it 'entra tudo o que falta, com texto repetido e foto sem legenda, e só as que já estavam ficam de fora' do
+      vivas = [chegou('Bom dia', atraso: 1.day), chegou(nil, atraso: 1.day + 61.seconds, attachments: anexos([:image, arquivo]))]
+
+      faltavam = [trazer('S1', texto: 'Bom dia'), trazer('S2', atraso: 30.seconds, **foto_expirada),
+                  trazer('S3', atraso: 40.seconds, **foto_expirada), trazer('S4', atraso: 50.seconds, texto: nil, arquivos: [arquivo]),
+                  trazer('S5', atraso: 2.minutes, texto: 'Bom dia', nossa: true), trazer('S6', atraso: 1.day + 1.hour, texto: 'Bom dia')]
+      estavam = [trazer('S7', atraso: 1.day - 1.second, texto: 'Bom dia'), trazer('S8', atraso: 1.day + 1.minute, **foto_expirada)]
+
+      expect(faltavam.map(&:nome)).to all(eq('criada'))
+      expect(estavam.map(&:mensagem)).to eq(vivas)
+      expect(trazida.reload).to have_attributes(trazidas: 6, ja_existiam: 2, falharam: 0)
+    end
+
+    it 'com fotos sem legenda dos dois lados da que falta, ela entra e as outras ficam como estavam' do
+      vivas = [chegou(nil, atraso: -20.seconds, attachments: anexos([:image, arquivo])),
+               chegou(nil, atraso: 30.seconds, attachments: anexos([:image, arquivo('sample.png')]))]
+
+      expect(trazer('T1', **foto_expirada).nome).to eq('criada')
+      expect(vivas.map { |viva| viva.reload.source_id }).to eq([nil, nil])
+    end
+
+    it 'as do grupo entram, e a que já estava nele não' do
+      grupo = '120363000000002@g.us'
+      nome = '👥 *Ana Souza (5511900000099@c.us)*'
+      viva = chegou("#{nome}\nBom dia, grupo", onde: conversa_da_caixa(contato_da_caixa(quem: grupo)))
+
+      expect(trazer('U1', quem: grupo, texto: "#{nome}\nBom dia, grupo").mensagem).to eq(viva)
+      expect([trazer('U2', atraso: 1.minute, quem: grupo, texto: "#{nome}\nBom dia, grupo"),
+              trazer('U3', atraso: 2.minutes, quem: grupo, texto: nome, media_missing: { kind: 'image', caption: nome })].map(&:nome))
+        .to all(eq('criada'))
     end
   end
 

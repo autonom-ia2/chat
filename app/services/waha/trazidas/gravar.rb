@@ -59,7 +59,7 @@ class Waha::Trazidas::Gravar
     end
     return Resultado.new(nome: CRIADA, mensagem: criada) if achada.nil?
 
-    achada.update_columns(source_id: @pacote.id) if achada.source_id.nil? # rubocop:disable Rails/SkipsModelValidations -- sem evento nem aviso
+    achada.update_columns(source_id: @pacote.id_curto) if achada.source_id.nil? # rubocop:disable Rails/SkipsModelValidations -- sem evento nem aviso
     ja_existia(achada)
   end
 

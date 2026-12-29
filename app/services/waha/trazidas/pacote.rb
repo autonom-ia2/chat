@@ -56,6 +56,9 @@ class Waha::Trazidas::Pacote
     [chat_id, contato['jid'], contato['lid']].map(&:to_s).compact_blank.uniq
   end
 
+  # O que fica no `source_id`: o mesmo que o conector manda na mensagem ao vivo (#4262).
+  def id_curto = self.class.id_curto(id)
+
   # A mesma mensagem pode estar gravada por extenso, com qualquer um dos nomes do chat, ou só com o id.
   def ids_possiveis
     self.class.formas_do_id(id, chats)
