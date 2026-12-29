@@ -26,6 +26,10 @@ RSpec.describe Waha::Trazidas::Gravar do
     Audited::Audit.where('id > ?', ultima_auditoria).delete_all
   end
 
+  def esperando_a_trava
+    Message.connection.select_value("SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted")
+  end
+
   it 'duas entregas da mesma mensagem, cada uma numa conexão: uma cria e a outra acha a que entrou' do
     trazida = trazida_em_andamento
     mensagem = do_historico('A1', hora: agora - 1.day)
@@ -73,7 +77,7 @@ RSpec.describe Waha::Trazidas::Gravar do
     Message.transaction do
       Waha::UmaVezSo.travar!(caixa.id, 'A1')
       3.times { largada << true }
-      sleep 0.5
+      Timeout.timeout(20) { sleep 0.1 until esperando_a_trava == 3 }
     end
 
     expect(Timeout.timeout(20) { entregas.map(&:value) }.uniq).to eq(Message.where(inbox_id: caixa.id, message_type: :incoming).ids)

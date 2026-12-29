@@ -26,7 +26,7 @@ module Waha::UmaVezSo
     existente = nil
     Message.transaction do
       Waha::UmaVezSo.travar!(@conversation.inbox_id, id)
-      existente = Message.unscoped.find_by(inbox_id: @conversation.inbox_id, source_id: id)
+      existente = a_que_ja_existe(id)
       super if existente.nil?
     end
     return @message if existente.nil?
@@ -36,6 +36,13 @@ module Waha::UmaVezSo
   end
 
   private
+
+  # A que entrou só com o aviso de que o arquivo faltou não responde pela que traz o arquivo.
+  def a_que_ja_existe(id)
+    iguais = Message.unscoped.where(inbox_id: @conversation.inbox_id, source_id: id)
+    iguais = iguais.where.associated(:attachments) if @attachments.present?
+    iguais.first
+  end
 
   def do_conector?
     inbox = @conversation.inbox

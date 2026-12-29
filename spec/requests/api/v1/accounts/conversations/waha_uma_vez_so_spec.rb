@@ -33,18 +33,28 @@ RSpec.describe 'A mensagem do WhatsApp entra uma vez só', type: :request do
     expect(Rails.configuration.dispatcher).not_to have_received(:dispatch).with('message.created', any_args)
   end
 
+  def com_foto
+    foto = Rack::Test::UploadedFile.new(Rails.root.join('spec/assets/avatar.png'), 'image/png')
+    post "/api/v1/accounts/#{account.id}/conversations/#{conversa.display_id}/messages",
+         params: { message_type: 'incoming', source_id: '3EB0CC', attachments: [foto] }, headers: conector.create_new_auth_token
+    Message.find(response.parsed_body['id'])
+  end
+
+  it 'a foto entra mesmo que só o aviso de que ela faltou já esteja no painel, e uma vez só' do
+    aviso = mandar(source_id: '3EB0CC', content: 'Não foi possível baixar a foto')
+
+    primeira = com_foto
+
+    expect(primeira.id).not_to eq(aviso['id'])
+    expect(com_foto).to eq(primeira)
+  end
+
   it 'quando o arquivo não subiu na primeira, a repetida completa a mesma mensagem' do
-    foto = -> { Rack::Test::UploadedFile.new(Rails.root.join('spec/assets/avatar.png'), 'image/png') }
-    com_foto = lambda do
-      post "/api/v1/accounts/#{account.id}/conversations/#{conversa.display_id}/messages",
-           params: { message_type: 'incoming', source_id: '3EB0CC', attachments: [foto.call] }, headers: conector.create_new_auth_token
-      Message.find(response.parsed_body['id'])
-    end
-    primeira = com_foto.call
+    primeira = com_foto
     blob = primeira.attachments.first.file.blob
     blob.service.delete(blob.key)
 
-    expect(com_foto.call).to eq(primeira)
+    expect(com_foto).to eq(primeira)
     expect(blob.service.exist?(blob.key)).to be(true)
     expect(primeira.reload.attachments.count).to eq(1)
   end
