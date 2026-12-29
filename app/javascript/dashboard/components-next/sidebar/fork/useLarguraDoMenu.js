@@ -1,5 +1,6 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import { useEventListener, useWindowSize } from '@vueuse/core';
+import { menuEGuia, recolherParaOGuia } from '../menuEGuia';
 
 // Largura do menu novo (#1617): aberto em 256px, recolhido em 56px (o mínimo do provider.js), botão e atalho
 // Ctrl/Cmd+\ para alternar, e recolher sozinho em tela média enquanto a pessoa não escolheu. Escreve em
@@ -45,14 +46,29 @@ export function useLarguraDoMenu({
       ? LARGURA_RECOLHIDA
       : LARGURA_PADRAO;
 
-  const aplicar = () => {
-    sidebarWidth.value = escolheu.value
+  // O ajuste automático não reabre o menu que está recolhido por causa do Guia ou do
+  // Copiloto: ele calcula o espaço da largura nova e continua recolhido.
+  const ajustar = (largura, { peloGuia = false } = {}) => {
+    const continuaRecolhido = peloGuia || menuEGuia.recolhidoPeloGuia.value;
+    const painelAberto =
+      menuEGuia.guiaAberto.value || menuEGuia.copilotoAberto.value;
+    sidebarWidth.value = largura;
+    if (!painelAberto || !continuaRecolhido) return;
+    recolherParaOGuia({
+      sidebarWidth,
+      recolhido: isCollapsed.value,
+      celular: celular.value,
+    });
+  };
+  const larguraEscolhida = () =>
+    escolheu.value
       ? larguraDoMenuNovo(uiSettings.value.sidebar_width)
       : automatica();
-  };
-  onMounted(aplicar);
+  const aplicar = () => ajustar(larguraEscolhida());
+  // A página carregou com o painel já aberto: vale como abrir o painel agora.
+  onMounted(() => ajustar(larguraEscolhida(), { peloGuia: true }));
   watch(larguraDaJanela, () => {
-    if (!escolheu.value) sidebarWidth.value = automatica();
+    if (!escolheu.value) ajustar(automatica());
   });
 
   // Abriu pela borda (arrastar ou duplo clique): 200px do upstream vira a largura do menu novo.
