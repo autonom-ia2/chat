@@ -16,6 +16,8 @@ const props = defineProps({
     type: Object,
     default: () => ({}),
   },
+  // #4260: no computador, com a coluna da conversa estreita demais para o texto, só o ícone.
+  compacto: { type: Boolean, default: false },
 });
 
 const store = useStore();
@@ -64,21 +66,27 @@ const openCrm = () => {
 </script>
 
 <template>
-  <div v-show="isEnabled" class="relative">
+  <div v-show="isEnabled" class="relative max-w-[16rem] xl:shrink xl:min-w-8">
     <NextButton
       icon="i-lucide-kanban"
       :label="buttonLabel"
       slate
       faded
       sm
-      class="max-w-[16rem]"
-      :title="t('CRM_KANBAN.CONVERSATION.SUBJECTS.CURRENT_HINT')"
+      class="max-w-full"
+      :class="compacto && 'xl:!w-8 xl:!px-0'"
+      :aria-label="compacto ? buttonLabel : undefined"
+      :title="buttonLabel"
       :aria-expanded="isOpen ? 'true' : 'false'"
       @click="togglePanel"
     >
-      <template v-if="otherSubjects" #default>
-        <span class="truncate">{{ buttonLabel }}</span>
+      <template #default>
+        <span class="truncate" :class="compacto && 'xl:hidden'">
+          {{ buttonLabel }}
+        </span>
         <span
+          v-if="otherSubjects"
+          :class="compacto && 'xl:hidden'"
           class="rounded-full bg-n-alpha-2 px-1.5 text-[11px] font-semibold text-n-slate-11"
         >
           {{
@@ -89,7 +97,7 @@ const openCrm = () => {
     </NextButton>
     <div
       v-if="isOpen"
-      class="absolute right-0 top-10 z-50 w-80 rounded-lg border border-n-weak bg-n-solid-1 p-3 shadow-lg"
+      class="absolute right-0 xl:right-auto xl:left-0 top-10 z-50 w-80 rounded-lg border border-n-weak bg-n-solid-1 p-3 shadow-lg"
     >
       <div class="mb-3 flex items-start justify-between gap-3">
         <p class="mb-0 text-sm font-medium text-n-slate-12">

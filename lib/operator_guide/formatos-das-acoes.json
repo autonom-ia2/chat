@@ -444,6 +444,15 @@
     ],
     "sem_corpo": true
   },
+  "DELETE contacts/:contact_id/nome_no_whatsapp": {
+    "completo": true,
+    "controller": "api/v1/accounts/contacts/nome_no_whatsapp#destroy",
+    "origem": [
+      "app/controllers/api/v1/accounts/contacts/nome_no_whatsapp_controller.rb#destroy",
+      "app/controllers/api/v1/accounts/contacts/base_controller.rb#ensure_contact"
+    ],
+    "sem_corpo": true
+  },
   "DELETE contacts/:contact_id/notes/:id": {
     "completo": true,
     "controller": "api/v1/accounts/contacts/notes#destroy",
@@ -5168,6 +5177,21 @@
     "origem": [
       "app/controllers/concerns/alterar_etiquetas_concern.rb#update",
       "app/controllers/concerns/alterar_etiquetas_concern.rb#alteracao_params",
+      "app/controllers/api/v1/accounts/contacts/base_controller.rb#ensure_contact"
+    ],
+    "sem_corpo": false
+  },
+  "PATCH contacts/:contact_id/nome_no_whatsapp": {
+    "campos": {
+      "name": {
+        "obrigatorio": true,
+        "tipo": "string"
+      }
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/contacts/nome_no_whatsapp#update",
+    "origem": [
+      "app/controllers/api/v1/accounts/contacts/nome_no_whatsapp_controller.rb#update",
       "app/controllers/api/v1/accounts/contacts/base_controller.rb#ensure_contact"
     ],
     "sem_corpo": false
@@ -14952,6 +14976,22 @@
     "origem": [
       "app/controllers/concerns/label_concern.rb#create",
       "app/controllers/api/v1/accounts/contacts/labels_controller.rb#permitted_params",
+      "app/controllers/api/v1/accounts/contacts/base_controller.rb#ensure_contact"
+    ],
+    "sem_corpo": false
+  },
+  "POST contacts/:contact_id/nome_no_whatsapp": {
+    "campos": {
+      "conversation_id": {
+        "tipo": "id",
+        "tipo_pela_leitura": "nome"
+      }
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/contacts/nome_no_whatsapp#create",
+    "origem": [
+      "app/controllers/api/v1/accounts/contacts/nome_no_whatsapp_controller.rb#create",
+      "app/controllers/api/v1/accounts/contacts/nome_no_whatsapp_controller.rb#conversa",
       "app/controllers/api/v1/accounts/contacts/base_controller.rb#ensure_contact"
     ],
     "sem_corpo": false
@@ -26628,6 +26668,21 @@
       "app/controllers/api/v1/accounts_controller.rb#custom_attributes_params",
       "app/controllers/api/v1/accounts_controller.rb#account_params",
       "app/controllers/api/v1/accounts_controller.rb#fetch_account"
+    ],
+    "sem_corpo": false
+  },
+  "PUT contacts/:contact_id/nome_no_whatsapp": {
+    "campos": {
+      "name": {
+        "obrigatorio": true,
+        "tipo": "string"
+      }
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/contacts/nome_no_whatsapp#update",
+    "origem": [
+      "app/controllers/api/v1/accounts/contacts/nome_no_whatsapp_controller.rb#update",
+      "app/controllers/api/v1/accounts/contacts/base_controller.rb#ensure_contact"
     ],
     "sem_corpo": false
   },

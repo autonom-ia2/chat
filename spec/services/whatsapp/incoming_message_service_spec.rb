@@ -853,6 +853,28 @@ describe Whatsapp::IncomingMessageService do
         expect(existing_contact.reload.name).to eq('Jane Smith')
       end
 
+      it 'completes a piece of the profile name, unless a phone of the account knows the contact (#4260)' do
+        account = whatsapp_channel.inbox.account
+        contact = create(:contact, account: account, name: 'Jane', phone_number: phone_number)
+        create(:contact_inbox, contact: contact, inbox: whatsapp_channel.inbox, source_id: wa_id)
+        phone = create(:channel_api, account: account, additional_attributes: { 'provider' => 'waha', 'session' => 's1' }).inbox
+        link = create(:contact_inbox, contact: contact, inbox: phone)
+        receive_message = lambda do |id|
+          params = {
+            'contacts' => [{ 'profile' => { 'name' => 'Jane Smith' }, 'wa_id' => wa_id }],
+            'messages' => [{ 'from' => wa_id, 'id' => id, 'text' => { 'body' => 'Hello' }, 'timestamp' => '1633034394', 'type' => 'text' }]
+          }.with_indifferent_access
+          described_class.new(inbox: whatsapp_channel.inbox, params: params).perform
+        end
+
+        receive_message.call('message123')
+        expect(contact.reload.name).to eq('Jane')
+
+        link.destroy!
+        receive_message.call('message124')
+        expect(contact.reload.name).to eq('Jane Smith')
+      end
+
       it 'records the profile name of a contact written by a person, without changing it (#3677)' do
         existing_contact = create(:contact, account: whatsapp_channel.inbox.account, name: 'John Doe', phone_number: phone_number)
         create(:contact_inbox, contact: existing_contact, inbox: whatsapp_channel.inbox, source_id: wa_id)

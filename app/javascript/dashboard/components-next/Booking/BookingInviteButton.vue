@@ -19,6 +19,8 @@ const props = defineProps({
   card: { type: Object, default: null },
   // Selo com o estado do último link ao lado do botão (card).
   showStatus: { type: Boolean, default: false },
+  // #4260: no computador, com a coluna da conversa estreita, só o ícone.
+  compacto: { type: Boolean, default: false },
 });
 
 const { t } = useI18n();
@@ -109,14 +111,20 @@ const SEPARATOR = ' · ';
         icon="i-lucide-calendar-plus"
         :label="t('CRM_KANBAN.BOOKING_INVITE.BUTTON')"
         :title="t('CRM_KANBAN.BOOKING_INVITE.BUTTON_HINT')"
+        :aria-label="t('CRM_KANBAN.BOOKING_INVITE.BUTTON')"
         aria-haspopup="dialog"
         slate
         faded
         sm
         class="relative before:absolute before:inset-x-0 before:-inset-y-1.5"
+        :class="compacto && 'xl:!w-8 xl:!px-0'"
         data-booking-invite-trigger
         @click="openPanel"
-      />
+      >
+        <span class="truncate" :class="compacto && 'xl:hidden'">
+          {{ t('CRM_KANBAN.BOOKING_INVITE.BUTTON') }}
+        </span>
+      </NextButton>
       <span
         v-if="showStatus && badgeState"
         class="rounded-full px-2 py-0.5 text-xs font-medium"

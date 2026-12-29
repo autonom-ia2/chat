@@ -256,7 +256,9 @@ class Whatsapp::IncomingMessageBaseService
     profile_name = contact_params.dig(:profile, :name)
     return if profile_name.blank?
 
-    Whatsapp::PerfilDoContato.acompanhar_nome(@contact, profile_name, automatico: -> { contact_name_matches_phone_number? })
+    # #4260: se um celular da conta conhece o contato, quem confere a agenda dele antes de completar o nome é o painel.
+    Whatsapp::PerfilDoContato.acompanhar_nome(@contact, profile_name, automatico: -> { contact_name_matches_phone_number? },
+                                                                      completar: Waha::NomeNaAgenda.caixa_do_celular(@contact, @inbox).nil?)
   end
 
   def contact_name_matches_phone_number?

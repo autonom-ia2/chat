@@ -7,6 +7,12 @@ describe Waha::AgendaDoContato do
   let(:contact) { create(:contact, account: account, name: 'Lays Ferreira', phone_number: '+5511913716185') }
   let(:chat_id) { '5511913716185@c.us' }
   let(:chave) { "waha:agenda:sessao-1:#{chat_id}" }
+  let(:falha) { "#{chave}:falha" }
+  let(:autor) { described_class.new(client: nil, session: 'sessao-1', contact: nil, chat_id: chat_id).send(:chave_do_autor) }
+
+  def limpar_marcas
+    [chave, falha, autor].each { |marca| Redis::Alfred.delete(marca) }
+  end
 
   def garantir(contato = contact, **)
     described_class.new(client: client, session: 'sessao-1', contact: contato, **).garantir
@@ -19,10 +25,10 @@ describe Waha::AgendaDoContato do
   before do
     allow(client).to receive(:upsert_contact)
     allow(Rails.logger).to receive(:info)
-    Redis::Alfred.delete(chave)
+    limpar_marcas
   end
 
-  after { Redis::Alfred.delete(chave) }
+  after { limpar_marcas }
 
   it '404 do motor é falha, nunca agenda vazia: não salva por cima' do
     allow(client).to receive(:contact).and_raise(Waha::Client::NotFound, 'WAHA GET -> 404')
@@ -30,7 +36,7 @@ describe Waha::AgendaDoContato do
     garantir
 
     expect(client).not_to have_received(:upsert_contact)
-    expect(Redis::Alfred.get(chave)).to eq(described_class::FALHOU)
+    expect(Redis::Alfred.get(falha)).to be_present
   end
 
   it 'Redis fora do ar ao gravar a falha não levanta' do
@@ -53,7 +59,7 @@ describe Waha::AgendaDoContato do
     2.times { garantir }
 
     expect(client).to have_received(:contact).once
-    expect(Redis::Alfred.ttl(chave)).to be_between(1, described_class::FALHA_TTL)
+    expect(Redis::Alfred.ttl(falha)).to be_between(1, described_class::FALHA_TTL)
   end
 
   it 'a marca no Redis é um HMAC com a chave do app, sem o nome do contato' do
@@ -62,7 +68,7 @@ describe Waha::AgendaDoContato do
     garantir
 
     hmac = OpenSSL::HMAC.hexdigest('SHA256', Rails.application.secret_key_base, 'Lays Ferreira')[0, 32]
-    expect(Redis::Alfred.get(chave)).to eq("s:#{hmac}")
+    expect(Redis::Alfred.get(chave)).to eq("g:#{hmac}")
   end
 
   it 'salva pelo número quando a agenda não tem o contato, dividindo nome e sobrenome' do
@@ -125,6 +131,127 @@ describe Waha::AgendaDoContato do
     garantir
 
     expect(client).to have_received(:upsert_contact).with(hash_including(first_name: 'Lays', last_name: 'Ferreira Souza'))
+  end
+
+  # #4260: nosso é só o que nós gravamos.
+  describe 'nome que o dono digitou' do
+    it 'igual ao do chat2you, conta como do dono: não é regravado quando o nome muda no painel' do
+      na_agenda('Lays Ferreira')
+      garantir
+      contact.update!(name: 'Lays Souza')
+      garantir
+
+      expect(client).not_to have_received(:upsert_contact)
+    end
+
+    it 'a marca antiga não prova que o nome é nosso: na dúvida, não grava no celular' do
+      Redis::Alfred.set(chave, "s:#{described_class.new(client: client, session: 'sessao-1', contact: contact).send(:resumo, 'Lays Ferreira')}")
+      contact.update!(name: 'Lays Souza')
+      na_agenda('Lays Ferreira')
+
+      garantir
+
+      expect(client).not_to have_received(:upsert_contact)
+    end
+
+    # A sequência do caso: nós gravamos "Zé", alguém corrigiu o painel, o atendente respondeu e o cliente escreveu no dia seguinte.
+    it 'o nome que nós gravamos antes não volta sozinho sobre o que alguém corrigiu, nem depois de um envio ou de a marca vencer' do
+      caixa = create(:channel_api, account: account, additional_attributes: { 'provider' => 'waha', 'session' => 'sessao-1' }).inbox
+      Redis::Alfred.set(chave, "s:#{described_class.new(client: client, session: 'sessao-1', contact: contact).send(:resumo, 'Zé')}")
+      contact.update!(name: 'José Carlos')
+      allow(client).to receive(:contact).and_return({ 'name' => 'Zé', 'pushname' => '' })
+      cliente_escreve = lambda do
+        Redis::Alfred.delete('waha:nome_do_contato:ritmo:sessao-1')
+        Waha::NomeDoContato.new(contact: Contact.find(contact.id), inbox: caixa, client: client).perform
+      end
+
+      garantir
+      cliente_escreve.call
+      expect(contact.reload.name).to eq('José Carlos')
+
+      Redis::Alfred.delete(chave)
+      cliente_escreve.call
+      expect(contact.reload.name).to eq('José Carlos')
+      expect(client).not_to have_received(:upsert_contact)
+    end
+
+    it 'dois celulares que discordam: "Usar este nome" e "Desfazer" não regravam nenhum dos dois' do
+      outra = 'waha:agenda:sessao-2:5511913716185@c.us'
+      Redis::Alfred.delete(outra)
+      na_agenda('Lays Ferreira')
+      allow(client).to receive(:contact).with(session: 'sessao-2', chat_id: chat_id, timeout: 5).and_return({ 'name' => 'Lays do Seguro' })
+      nos_dois = -> { %w[sessao-1 sessao-2].each { |s| described_class.new(client: client, session: s, contact: contact).garantir } }
+
+      nos_dois.call
+      Whatsapp::NomeTrocado.usar(contact, 'Lays do Seguro')
+      nos_dois.call
+      Whatsapp::NomeTrocado.usar(contact, 'Lays Ferreira')
+      nos_dois.call
+
+      expect(client).not_to have_received(:upsert_contact)
+      Redis::Alfred.delete(outra)
+    end
+  end
+
+  it '#origem diz quem pôs o nome na agenda' do
+    agenda = described_class.new(client: client, session: 'sessao-1', contact: contact)
+    expect(agenda.origem('Lays do Seguro')).to eq(:equipe)
+
+    na_agenda('')
+    garantir
+    expect([agenda.origem('Lays Ferreira'), agenda.origem('Lays do Seguro')]).to eq(%i[nosso equipe])
+
+    limpar_marcas
+    Redis::Alfred.set(chave, "s:#{agenda.send(:resumo, 'Lays Ferreira')}")
+    expect(agenda.origem('Lays Ferreira')).to eq(:duvida)
+
+    # A marca antiga venceu sem nenhum envio no meio.
+    Redis::Alfred.delete(chave)
+    expect(agenda.origem('Lays Ferreira')).to eq(:duvida)
+  end
+
+  it 'o dono trocou o nome e depois voltou ao que era nosso: agora é dele, e não é regravado' do
+    na_agenda('')
+    garantir
+    contact.update!(name: 'Lays Souza')
+    na_agenda('Lays Loja')
+    garantir
+    contact.update!(name: 'Lays Lima')
+    na_agenda('Lays Ferreira')
+    garantir
+
+    expect(client).to have_received(:upsert_contact).once
+  end
+
+  it 'a marca venceu: o nome que nós gravamos continua nosso' do
+    na_agenda('')
+    garantir
+    Redis::Alfred.delete(chave)
+
+    expect(described_class.new(client: client, session: 'sessao-1', contact: contact).origem('Lays Ferreira')).to eq(:nosso)
+  end
+
+  it 'a resposta do motor não chegou: fica a dúvida, e o telefone não fica legível na marca que não vence' do
+    na_agenda('')
+    allow(client).to receive(:upsert_contact).and_raise(Waha::Client::Error, 'tempo esgotado')
+    garantir
+
+    expect(described_class.new(client: client, session: 'sessao-1', contact: contact).origem('Lays Ferreira')).to eq(:duvida)
+    expect(autor).not_to include(chat_id.delete('^0-9'))
+  end
+
+  it 'a falha do motor não apaga de quem é o nome: o que nós gravamos continua nosso e é atualizado depois' do
+    na_agenda('')
+    garantir
+    contact.update!(name: 'Lays Souza')
+    allow(client).to receive(:contact).and_raise(Waha::Client::Timeout, 'sem resposta')
+    garantir
+    Redis::Alfred.delete(falha)
+    expect(described_class.new(client: client, session: 'sessao-1', contact: contact).origem('Lays Ferreira')).to eq(:nosso)
+
+    na_agenda('Lays Ferreira')
+    garantir
+    expect(client).to have_received(:upsert_contact).with(hash_including(last_name: 'Souza'))
   end
 
   it 'sem a marca do Redis, um nome diferente na agenda conta como do dono' do

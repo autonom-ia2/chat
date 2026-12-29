@@ -1,22 +1,23 @@
 <script setup>
 // #2138 — bloco 1: o nome é o título. Foto, nome como foi escrito, telefone com
 // "Copiar", e-mail e empresa só quando há, etiquetas do contato e a recusa de
-// mensagens automáticas. "Editar dados" só para quem cuida dos contatos.
+// mensagens automáticas. "Editar dados" só para quem cuida dos contatos, e some enquanto o nome é editado (#4260).
 // Enquanto o contato carrega, vale o que veio com a conversa (nome e telefone);
 // as etiquetas e o resto esperam o contato. Se ele não vier, o erro fica aqui.
-import { computed, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useStore, useMapGetter } from 'dashboard/composables/store';
 import { useAlert } from 'dashboard/composables';
 import { copyTextToClipboard } from 'shared/helpers/clipboard';
-import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
 import Button from 'dashboard/components-next/button/Button.vue';
 import ContactLabels from 'dashboard/components-next/Contacts/ContactLabels/ContactLabels.vue';
 import EsqueletoOuErro from './EsqueletoOuErro.vue';
+import NomeDoContato from './NomeDoContato.vue';
 import { ESTADO } from './useParteDoPainel';
 
 const props = defineProps({
   contact: { type: Object, required: true },
+  conversationId: { type: [Number, String], default: null },
   podeEditar: { type: Boolean, default: false },
   estado: { type: String, default: ESTADO.PRONTO },
 });
@@ -37,6 +38,7 @@ const empresa = computed(
 const temEtiqueta = computed(
   () => (etiquetasDoContato.value(props.contact.id) || []).length > 0
 );
+const editandoNome = ref(false);
 const carregado = computed(() => props.estado === ESTADO.PRONTO);
 const mostraEtiquetas = computed(
   () => carregado.value && (temEtiqueta.value || props.podeEditar)
@@ -58,14 +60,12 @@ const copiar = async () => {
 
 <template>
   <section class="flex flex-col gap-3 px-4 pt-4 pb-4">
-    <div class="flex items-center gap-3">
-      <Avatar :src="contact.thumbnail" :name="nome" :size="48" rounded-full />
-      <h2
-        class="flex-1 min-w-0 m-0 text-lg font-semibold leading-6 break-words text-n-slate-12"
-      >
-        {{ nome }}
-      </h2>
-    </div>
+    <NomeDoContato
+      v-model:editando="editandoNome"
+      :contact="contact"
+      :conversation-id="conversationId"
+      :pode-editar="podeEditar && carregado"
+    />
     <div class="flex flex-col">
       <div v-if="telefone" class="flex items-center justify-between gap-2">
         <span
@@ -81,7 +81,7 @@ const copiar = async () => {
           variant="ghost"
           color="slate"
           size="sm"
-          class="min-h-11 -mr-2"
+          class="min-h-11 -mr-3"
           @click="copiar"
         />
       </div>
@@ -125,7 +125,7 @@ const copiar = async () => {
       />
       <span>{{ t('PAINEL_DO_CONTATO.NOME.RECUSA') }}</span>
     </p>
-    <div v-if="podeEditar && carregado">
+    <div v-if="podeEditar && carregado && !editandoNome">
       <Button
         :label="t('PAINEL_DO_CONTATO.NOME.EDITAR')"
         variant="link"
