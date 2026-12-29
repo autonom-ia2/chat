@@ -10,6 +10,11 @@ module AccessTokenAuthHelper
     legacy_access_token.present? || (!bearer_access_token.nil? && !dashboard_bearer_token?)
   end
 
+  # Pelo painel ou pelo Guia. Com token é integração, como o conector do WhatsApp, ou automação (chat#4260).
+  def pedido_de_pessoa?
+    !authenticate_by_access_token? || Autonomia::Guide::PeloGuia.agora?
+  end
+
   def ensure_access_token
     # Fork (upgrade 4.19.1): the api_access_token header keeps precedence, as before the Bearer support.
     token = legacy_access_token || bearer_access_token

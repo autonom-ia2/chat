@@ -30,7 +30,7 @@ const alternar = () => (ligada.value ? fechar() : abrir(props.conversaId));
     icon="i-lucide-search"
     :aria-label="t('CONVERSA_CANAL.BUSCA.BOTAO')"
     :aria-pressed="ligada"
-    class="relative rounded-md after:absolute after:-inset-1.5 after:content-['']"
+    class="relative rounded-md xl:shrink-0 after:absolute after:-inset-1.5 after:content-['']"
     :class="{ 'bg-n-alpha-2': ligada }"
     @click="alternar"
   />

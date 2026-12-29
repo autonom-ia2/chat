@@ -168,6 +168,15 @@ export const actions = {
     }
   },
 
+  // O nome que o servidor acertou, trocou ou desfez pela rota do WhatsApp (chat#4260).
+  guardarNome({ commit }, { id, name, additional_attributes: atributos }) {
+    commit(types.SET_CONTACT_ITEM, {
+      id,
+      name,
+      additional_attributes: atributos,
+    });
+  },
+
   async update(
     { commit, getters },
     { id, isFormData = false, ...contactParams }

@@ -1,4 +1,4 @@
-# Guia da Plataforma Autonom.ia — base de conhecimento (343 fluxos)
+# Guia da Plataforma Autonom.ia — base de conhecimento (344 fluxos)
 
 > ARQUIVO GERADO por `pnpm guia:build`. Não edite à mão: a rota, o endereço e a
 > permissão saem do roteador do painel, e o texto humano fica em
@@ -181,6 +181,16 @@ Cada bloco é um fluxo: intent (perguntas), onde fica, rota e gate (do código),
 - gotchas: com a conversa na IA, ela responde só o que é sobre a empresa, sem oferecer nada, e a conversa pessoal vai para quem marcou, com uma nota que só a equipe vê; depois que a conversa vai para uma pessoa, a IA não responde mais nada ali, nem pergunta de preço, até a conversa voltar para ela: para isso, passe a conversa para a IA; se quem marcou não pode receber, a conversa segue a regra da Atribuição, e se ninguém está online ela espera, com a IA respondendo só o que é da empresa; a pergunta no alto aparece quando a conta segue a pessoa no Instagram, alguém da equipe já escreveu para ela, ninguém respondeu ainda e a IA atende ali; Agora não (o ×) esconde só para quem tocou, sem gravar, e Não também é resposta: a pergunta não volta; a marca aparece no selo Pessoa próxima, no topo da conversa e na lista, e embaixo de Este contato é fica quem marcou e quando; pessoa próxima não vira card sozinha, mas o card que já estava aberto continua aberto, e o que alguém criar conta nos Números; quem é próximo e também cliente é tratado como próximo; a mesma pessoa em dois contatos separados precisa da marca nos dois; a própria pessoa não vê que foi marcada.
 - nav_target: `inbox_conversation`
 - falas: como aviso que esse contato e meu irmao; quero marcar meu socio pra ia nao vender pra ele; essa pessoa e da minha familia, como sinalizo isso; a ia ta tratando meu amigo como cliente, quero corrigir; como marco alguem conhecido na ficha da pessoa; quero dizer que esse contato e proximo da equipe; a pessoa trabalha comigo, como faco a ia nao oferecer produto; como marco como proxima pelo aviso que aparece no instagram
+
+### Mudar o nome do contato, ou usar o nome que está no WhatsApp
+- intent: Onde mudo o nome do contato?; O nome do cliente está errado, como corrijo?; Por que o nome aqui é diferente do nome no WhatsApp?; Como uso o nome do WhatsApp?; Por que o nome do contato mudou sozinho?; Como volto ao nome antigo?
+- onde_fica: Conversas > abrir a conversa > tocar no nome, no alto > painel Sobre este contato > tocar no nome (ou no lápis ao lado dele).
+- rota: `inbox_conversation` - `/app/accounts/:accountId/conversations/:conversation_id`
+- gate: papel `administrator` ou `agent` ou `conversation_manage` ou `conversation_unassigned_manage` ou `conversation_participating_manage` ou `conversation_view`
+- pre_requisitos: poder editar contatos; quem não pode só vê o nome
+- passos: 1. Abra a conversa; 2. Toque no nome do contato, no alto; 3. No painel, toque no nome; 4. Escreva o nome certo e toque em Salvar. Se aparecer Nome no WhatsApp, um toque em Usar este nome troca. Para voltar, toque em Desfazer.
+- gotchas: o nome antigo é trocado sozinho pelo do WhatsApp quando não há dúvida (é só um pedaço do nome do WhatsApp, está sem acento, ou a agenda do celular tem outro nome e nenhum outro celular da conta discorda), e aparece Veio do WhatsApp, com o nome de antes e Desfazer por 7 dias; quando há dúvida, o nome fica e a tela mostra Nome no WhatsApp com Usar este nome; o nome que uma pessoa escreve aqui não é mais trocado sozinho; mudar o nome aqui não muda o que a equipe salvou na agenda do celular.
+- nav_target: `inbox_conversation`
 
 ### Resolver conversa
 - intent: Como marco conversa como resolvida?; Onde encerro um atendimento?; Como tiro uma conversa da fila aberta?
