@@ -247,8 +247,8 @@ RSpec.describe Waha::MensagemAtrasada do
         allow(described_class).to receive(:respondida?).with(atrasada).and_raise(ActiveRecord::StatementInvalid)
         tentativa = Waha::MensagemAtrasadaJob.new(atrasada)
 
-        6.times { tentativa.perform_now }
-        chegou_a_vez(atrasada)
+        expect { 6.times { tentativa.perform_now } }.to have_enqueued_job(Waha::MensagemAtrasadaJob).with(seguinte).once
+        chegou_a_vez(seguinte)
 
         expect(ao_robo).to eq(%w[segunda])
       end
