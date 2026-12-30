@@ -170,7 +170,7 @@ module Autonomia
       # (a mesma que o settle confere) aponta para ela e é recente. Mensagem antiga sem turno nunca vira resposta nova.
       # Enfileira depois do commit; o debounce e o `already_replied?` do Responder seguram resposta dupla.
       def responder_mensagem_pendente(conversation)
-        ultima = conversation.messages.where(private: false, message_type: %i[incoming outgoing]).reorder(:created_at, :id).last
+        ultima = ::Autonomia::Agents::Operate::ReenfileirarTurno.ultima_mensagem_publica(conversation)
         return unless ultima&.incoming? && turno_em_andamento?(conversation, ultima)
 
         ActiveRecord.after_all_transactions_commit do

@@ -50,6 +50,22 @@ RSpec.describe Autonomia::Agents::Operate::ReenfileirarTurno, :um_turno do
     expect(linhas.grep(/reenfileiramento_barrado conv=#{conversation.id} msg=#{mensagem.id} origem=responder/).size).to eq(1)
   end
 
+  # #4265: a propaganda não abre turno. Se ela escondesse a pergunta, o dono antigo calaria e o novo não responderia.
+  it 'propaganda por lista de transmissão chega junto com a troca de dono: o novo responde à pergunta do cliente' do
+    ia_responde!(durante: lambda do |agente|
+      next unless agente == agente_da_porta
+
+      travel 1.second
+      cliente_escreve('Promoção de fim de ano').update!(content_attributes: { Waha::ListaDeTransmissao::COM_A_EQUIPE => true })
+      trocar_dono!(espelho_area)
+    end)
+    turno_do_cliente
+
+    rodar_turno!
+
+    expect(respostas.sole).to have_attributes(sender_id: espelho_area.id, content: 'Resposta de Área Suporte.')
+  end
+
   describe 'entrega em pedaços (humanizada)' do
     let(:humanizado) { 'true' }
     let(:texto_longo) do

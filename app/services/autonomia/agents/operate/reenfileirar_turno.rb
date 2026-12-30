@@ -69,8 +69,10 @@ class Autonomia::Agents::Operate::ReenfileirarTurno
     ::Autonomia::Agents::Config.enabled?(account) && ::Autonomia::Agents::Fase2.ligada?(account)
   end
 
+  # #4265: a propaganda por lista de transmissão que ficou com a equipe não abre turno, então não esconde a pergunta.
   def self.ultima_mensagem_publica(conversation)
-    conversation.messages.where(private: false, message_type: %i[incoming outgoing]).reorder(:created_at, :id).last
+    publicas = conversation.messages.where(private: false, message_type: %i[incoming outgoing])
+    ::Waha::ListaDeTransmissao.sem_as_da_equipe(publicas).reorder(:created_at, :id).last
   end
 
   # `quem_perdeu`: o vínculo que perdeu o turno (caminho :responder). `posse_de_quem_perdeu`: o valor com que ele tomou

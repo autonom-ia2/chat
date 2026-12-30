@@ -80,11 +80,11 @@ module Crm
       # sistema (activity) e templates automáticos — só conta troca real com o cliente. Usa os scopes
       # do enum (WHERE message_type = 0/1), sem depender de como group(:message_type) chaveia.
       # #3637: cada ligação atendida é uma troca dos dois lados (uma do cliente e uma nossa). O cartão da ligação da API
-      # oficial (#3759) não conta de novo como mensagem do cliente.
+      # oficial (#3759) não conta de novo como mensagem do cliente. Nem a propaganda por lista de transmissão (#4265).
       def sufficient_two_way_exchange?(conversation)
         non_private = Crm::Ai::Ligacoes.sem_cartoes(conversation.messages.sem_importadas.where(private: false))
         ligacoes = Crm::Ai::Ligacoes.atendidas(conversation.account_id, conversation.id)
-        non_private.incoming.count + ligacoes >= MIN_CONTACT_MESSAGES &&
+        ::Waha::ListaDeTransmissao.sem_as_da_equipe(non_private.incoming).count + ligacoes >= MIN_CONTACT_MESSAGES &&
           non_private.outgoing.count + ligacoes >= MIN_AGENT_MESSAGES
       end
 
@@ -232,11 +232,11 @@ module Crm
       # inbound (they asked, we went silent); 'agent' when it is outgoing/template
       # (we asked, they went silent). Drives the composer stall-type prompt.
       # #3637: a ligação encerrada também conta; a que o cliente fez sem ninguém atender é 'customer', as outras 'agent'.
+      # #4265: a propaganda por lista de transmissão não é o cliente esperando resposta.
       def last_message_role(conversation)
-        last = Crm::Ai::Ligacoes.com_linhas(conversation.messages.sem_importadas, conversation.account_id, conversation.id,
-                                            tipos: %i[incoming outgoing template])
-                                .reorder(id: :desc)
-                                .first
+        mensagens = Crm::Ai::Ligacoes.com_linhas(conversation.messages.sem_importadas, conversation.account_id, conversation.id,
+                                                 tipos: %i[incoming outgoing template])
+        last = ::Waha::ListaDeTransmissao.sem_as_da_equipe(mensagens).reorder(id: :desc).first
         return 'customer' if last.nil?
         return last.incoming? ? 'customer' : 'agent' unless Crm::Ai::Ligacoes.cartao?(last)
 
