@@ -13,7 +13,7 @@ class Waha::FilaDoRoboDeFora
     return false unless message.incoming? && Waha::RichNative::Inbound.waha_inbox?(message)
     return false unless entrou?(message)
 
-    Waha::MensagemAtrasadaJob.set(wait: Waha::MensagemAtrasada::ESPERA).perform_later(message, na_fila: true)
+    Waha::MensagemAtrasadaJob.set(wait: Waha::MensagemAtrasada::ESPERA).perform_later(message)
     true
   end
 
@@ -21,17 +21,22 @@ class Waha::FilaDoRoboDeFora
   # ainda espera a vez. Cada uma só sai depois de entregue: se o bloco falhar, ela continua na frente, e quem chega
   # enquanto isso fica atrás. Quem chama segura a `trava` da conversa.
   def self.soltar(message)
-    chave = chave(message)
-    while (id = Redis::Alfred.lrange(chave, 0, 0).first)
+    # Nunca passou pela fila: o job foi agendado pela versão anterior, que não tinha fila.
+    yield message unless conhecida?(message)
+
+    while (id = da_frente(message))
       primeira = Message.find_by(id: id)
       break if primeira && primeira != message && esperando?(primeira)
 
       yield primeira if primeira
-      Redis::Alfred.lrem(chave, id)
+      tirar(message, id)
     end
   end
 
-  def self.tirar(message) = Redis::Alfred.lrem(chave(message), message.id)
+  # O job de `message` esgotou as tentativas. Só sai se for ela a da frente: quem espera atrás de outra não tem culpa.
+  def self.desistir(message)
+    tirar(message, message.id.to_s) if da_frente(message) == message.id.to_s
+  end
 
   def self.trava(message) = "#{chave(message)}:trava"
 
@@ -48,7 +53,22 @@ class Waha::FilaDoRoboDeFora
     Waha::MensagemAtrasada.atrasada?(message) && message.created_at + Waha::MensagemAtrasada::ESPERA > Time.current
   end
 
+  def self.da_frente(message) = Redis::Alfred.lrange(chave(message), 0, 0).first
+
+  # A marca de que saiu vem antes: sem ela, o job da própria mensagem a trataria como nunca vista.
+  def self.tirar(message, id)
+    Redis::Alfred.setex(saiu(message, id), 1, TTL)
+    Redis::Alfred.lrem(chave(message), id)
+  end
+
+  def self.conhecida?(message)
+    id = message.id.to_s
+    Redis::Alfred.lrange(chave(message)).include?(id) || Redis::Alfred.exists?(saiu(message, id))
+  end
+
+  def self.saiu(message, id) = "#{chave(message)}:saiu:#{id}"
+
   def self.chave(message) = format(CHAVE, conversa: message.conversation_id)
 
-  private_class_method :entrou?, :esperando?, :chave
+  private_class_method :entrou?, :esperando?, :da_frente, :tirar, :conhecida?, :saiu, :chave
 end

@@ -6,19 +6,15 @@ class Waha::MensagemAtrasadaJob < MutexApplicationJob
   # Falhou (o banco voltando, por exemplo): a mensagem continua na fila e tenta de novo por uns 15 minutos. Depois disso
   # ela sai, para não prender as seguintes, e o erro sobe.
   retry_on StandardError, wait: :polynomially_longer, attempts: 6 do |job, error|
-    Waha::FilaDoRoboDeFora.tirar(job.arguments.first)
+    Waha::FilaDoRoboDeFora.desistir(job.arguments.first)
     raise error
   end
   retry_on_lock_conflict wait: 2.seconds, attempts: 30
   discard_on ActiveJob::DeserializationError
 
-  # Sem `na_fila`: agendado pela versão anterior, que não tinha fila.
-  def perform(message, na_fila: false)
-    robos = AgentBotListener.instance
-    return robos.avisar_robos(message) unless na_fila
-
+  def perform(message)
     with_lock(Waha::FilaDoRoboDeFora.trava(message), 30.seconds) do
-      Waha::FilaDoRoboDeFora.soltar(message) { |da_vez| robos.avisar_robos(da_vez) }
+      Waha::FilaDoRoboDeFora.soltar(message) { |da_vez| AgentBotListener.instance.avisar_robos(da_vez) }
     end
   end
 end
