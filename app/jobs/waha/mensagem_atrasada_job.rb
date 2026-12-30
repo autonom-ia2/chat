@@ -4,10 +4,11 @@ class Waha::MensagemAtrasadaJob < MutexApplicationJob
   queue_as :high
 
   # Falhou (o banco voltando, por exemplo): a mensagem continua na fila e tenta de novo por uns 15 minutos. Depois disso
-  # sai a que falhou, que pode não ser a deste job, para não prender as seguintes, e o erro sobe.
+  # ela sai, para não prender as seguintes. Se a que falhou foi outra, ela fica e ganha um job novo. O erro vai para o
+  # rastreador e não sobe: o Sidekiq repetiria o job já esgotado.
   retry_on StandardError, wait: :polynomially_longer, attempts: 6 do |job, error|
+    ChatwootExceptionTracker.new(error).capture_exception
     job.desistir
-    raise error
   end
   retry_on_lock_conflict wait: 2.seconds, attempts: 30
   discard_on ActiveJob::DeserializationError
@@ -22,6 +23,7 @@ class Waha::MensagemAtrasadaJob < MutexApplicationJob
   end
 
   def desistir
-    Waha::FilaDoRoboDeFora.desistir(@da_vez) if @da_vez
+    message = arguments.first
+    Waha::FilaDoRoboDeFora.desistir(message, tirar_da_fila: @da_vez == message)
   end
 end
