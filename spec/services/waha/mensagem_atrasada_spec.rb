@@ -157,20 +157,18 @@ RSpec.describe Waha::MensagemAtrasada do
     end
 
     describe 'a ordem das mensagens do cliente' do
-      def chega(mensagem) = AgentBotListener.instance.message_created(aviso_de(mensagem))
       def chegou_a_vez(mensagem) = Waha::MensagemAtrasadaJob.perform_now(mensagem)
 
-      # Os textos que o robô de fora recebeu, na ordem.
+      # Os textos do cliente que o robô de fora recebeu, na ordem. Criar a mensagem já é a chegada dela.
       def ao_robo
         enqueued_jobs.select { |job| job[:job] == AgentBots::WebhookJob }
-                     .map { |job| ActiveJob::Arguments.deserialize(job[:args])[1].with_indifferent_access[:content] }
+                     .map { |job| ActiveJob::Arguments.deserialize(job[:args])[1].with_indifferent_access }
+                     .select { |aviso| aviso[:event] == 'message_created' && aviso[:message_type] == 'incoming' }.pluck(:content)
       end
 
       it 'a seguinte espera a atrasada e vai logo depois dela' do
         atrasada = do_cliente(content: 'primeira')
         seguinte = do_cliente(Time.current, content: 'segunda')
-        chega(atrasada)
-        chega(seguinte)
         expect(ao_robo).to be_empty
 
         chegou_a_vez(atrasada)
@@ -182,9 +180,7 @@ RSpec.describe Waha::MensagemAtrasada do
 
       it 'a atrasada que a equipe já respondeu não vai, e a seguinte vai' do
         atrasada = do_cliente(content: 'primeira')
-        seguinte = do_cliente(Time.current, content: 'segunda')
-        chega(atrasada)
-        chega(seguinte)
+        do_cliente(Time.current, content: 'segunda')
         pelo_celular(5.minutes.ago)
 
         chegou_a_vez(atrasada)
@@ -194,12 +190,9 @@ RSpec.describe Waha::MensagemAtrasada do
 
       it 'duas atrasadas: a segunda ainda espera a vez dela, e a que vem depois também' do
         primeira = do_cliente(content: 'primeira')
-        chega(primeira)
         travel 10.seconds
         segunda = do_cliente(content: 'segunda')
-        terceira = do_cliente(Time.current, content: 'terceira')
-        chega(segunda)
-        chega(terceira)
+        do_cliente(Time.current, content: 'terceira')
         travel 11.seconds
 
         chegou_a_vez(primeira)
@@ -213,8 +206,6 @@ RSpec.describe Waha::MensagemAtrasada do
       it 'a atrasada apagada enquanto esperava não prende a seguinte' do
         atrasada = do_cliente(content: 'primeira')
         seguinte = do_cliente(Time.current, content: 'segunda')
-        chega(atrasada)
-        chega(seguinte)
         atrasada.destroy!
 
         chegou_a_vez(seguinte)
@@ -225,8 +216,6 @@ RSpec.describe Waha::MensagemAtrasada do
       it 'falhou no meio: ela continua na frente e vai na nova tentativa, uma vez só' do
         atrasada = do_cliente(content: 'primeira')
         seguinte = do_cliente(Time.current, content: 'segunda')
-        chega(atrasada)
-        chega(seguinte)
         allow(described_class).to receive(:respondida?).and_raise(ActiveRecord::ConnectionNotEstablished)
 
         expect { chegou_a_vez(atrasada) }.to have_enqueued_job(Waha::MensagemAtrasadaJob).with(atrasada)
@@ -241,8 +230,6 @@ RSpec.describe Waha::MensagemAtrasada do
       it 'falhou em todas as tentativas: sai da fila e não prende a seguinte' do
         atrasada = do_cliente(content: 'primeira')
         seguinte = do_cliente(Time.current, content: 'segunda')
-        chega(atrasada)
-        chega(seguinte)
         allow(described_class).to receive(:respondida?).and_call_original
         allow(described_class).to receive(:respondida?).with(atrasada).and_raise(ActiveRecord::StatementInvalid)
         tentativa = Waha::MensagemAtrasadaJob.new(atrasada)
@@ -256,8 +243,6 @@ RSpec.describe Waha::MensagemAtrasada do
       it 'a seguinte que esgotou as tentativas por causa da primeira: as duas ficam, e a primeira ganha um job novo' do
         atrasada = do_cliente(content: 'primeira')
         seguinte = do_cliente(Time.current, content: 'segunda')
-        chega(atrasada)
-        chega(seguinte)
         allow(described_class).to receive(:respondida?).and_raise(ActiveRecord::StatementInvalid)
         tentativa = Waha::MensagemAtrasadaJob.new(seguinte)
         travel 21.seconds
@@ -273,8 +258,6 @@ RSpec.describe Waha::MensagemAtrasada do
       it 'a primeira foi entregue por outro job antes da desistência: a seguinte ganha um job novo' do
         atrasada = do_cliente(content: 'primeira')
         seguinte = do_cliente(Time.current, content: 'segunda')
-        chega(atrasada)
-        chega(seguinte)
 
         expect { 2.times { Waha::FilaDoRoboDeFora.desistir(atrasada, tirar_da_fila: true) } }
           .to have_enqueued_job(Waha::MensagemAtrasadaJob).with(seguinte).twice
@@ -285,7 +268,6 @@ RSpec.describe Waha::MensagemAtrasada do
 
       it 'com outro job soltando a mesma conversa, espera e tenta de novo' do
         atrasada = do_cliente(content: 'primeira')
-        chega(atrasada)
         trava = Waha::FilaDoRoboDeFora.trava(atrasada)
 
         Redis::LockManager.new.with_lock(trava, 30.seconds) do
@@ -299,40 +281,40 @@ RSpec.describe Waha::MensagemAtrasada do
 
       it 'a que chega enquanto a da frente está sendo entregue vai depois dela' do
         atrasada = do_cliente(content: 'primeira')
-        seguinte = do_cliente(Time.current, content: 'segunda')
-        chega(atrasada)
         entregues = []
 
         Waha::FilaDoRoboDeFora.soltar(atrasada) do |da_vez|
-          chega(seguinte) if da_vez == atrasada
-          entregues << da_vez
+          do_cliente(Time.current, content: 'segunda') if da_vez == atrasada
+          entregues << da_vez.content
         end
 
-        expect(entregues).to eq([atrasada, seguinte])
+        expect(entregues).to eq(%w[primeira segunda])
         expect(ao_robo).to be_empty
       end
 
       it 'o job agendado pela versão anterior, sem fila, avisa o robô' do
-        chegou_a_vez(do_cliente(content: 'primeira'))
+        atrasada = do_cliente(content: 'primeira')
+        Redis::Alfred.delete(format(Waha::FilaDoRoboDeFora::CHAVE, conversa: conversation.id))
+
+        chegou_a_vez(atrasada)
 
         expect(ao_robo).to eq(%w[primeira])
       end
 
       it 'depois que a atrasada saiu, a próxima vai na hora' do
         atrasada = do_cliente(content: 'primeira')
-        chega(atrasada)
         chegou_a_vez(atrasada)
 
-        chega(do_cliente(Time.current, content: 'segunda'))
+        do_cliente(Time.current, content: 'segunda')
 
         expect(ao_robo).to eq(%w[primeira segunda])
       end
 
       it 'a de outra conversa não espera' do
         outra = create(:conversation, inbox: inbox, account: account)
-        chega(do_cliente(content: 'primeira'))
+        do_cliente(content: 'primeira')
 
-        chega(do_cliente(Time.current, content: 'de outra pessoa', target_conversation: outra))
+        do_cliente(Time.current, content: 'de outra pessoa', target_conversation: outra)
 
         expect(ao_robo).to eq(['de outra pessoa'])
       end

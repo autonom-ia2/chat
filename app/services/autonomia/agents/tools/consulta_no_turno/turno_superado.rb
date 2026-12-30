@@ -26,6 +26,6 @@ module Autonomia::Agents::Tools::ConsultaNoTurno::TurnoSuperado
     passagem = ::Crm::Passagem.find_by(id: passagem_id, conversation_id: conversa.id)
     # #4265: a de lista de transmissão que ficou com a equipe não supera o turno (como no ResponderAPassagem).
     do_cliente = ::Waha::ListaDeTransmissao.sem_as_da_equipe(conversa.messages.chat.incoming)
-    passagem.present? && do_cliente.exists?(['messages.created_at > ?', passagem.em])
+    passagem.present? && do_cliente.exists?(['created_at > ?', passagem.em])
   end
 end

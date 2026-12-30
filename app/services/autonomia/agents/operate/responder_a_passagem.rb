@@ -104,7 +104,7 @@ class Autonomia::Agents::Operate::ResponderAPassagem < Autonomia::Agents::Operat
   end
 
   def cliente_escreveu_depois?
-    mensagens_do_cliente.exists?(['messages.created_at > ?', @passagem.em])
+    mensagens_do_cliente.exists?(['created_at > ?', @passagem.em])
   end
 
   # #4265: a que veio por lista de transmissão e ficou com a equipe não abre turno, então também não cala este.
