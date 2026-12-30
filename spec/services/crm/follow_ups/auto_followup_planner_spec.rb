@@ -115,11 +115,11 @@ RSpec.describe Crm::FollowUps::AutoFollowupPlanner do
   end
 
   # #4265: a propaganda que o cliente manda por lista de transmissão, e que ficou com a equipe, não é conversa com a empresa.
-  describe 'com uma propaganda por lista de transmissão agora' do
-    def chega_por_lista(conversation)
+  describe 'com uma propaganda por lista de transmissão depois da última fala' do
+    def chega_por_lista(conversation, quando = Time.current)
       create_incoming_message(conversation: conversation)
       conversation.messages.incoming.reorder(id: :desc).first
-                  .update!(content_attributes: { Waha::ListaDeTransmissao::COM_A_EQUIPE => true })
+                  .update!(created_at: quando, content_attributes: { Waha::ListaDeTransmissao::COM_A_EQUIPE => true })
     end
 
     it 'a contagem não recomeça: o toque sai na hora, e quem falou por último foi a empresa' do
@@ -134,11 +134,12 @@ RSpec.describe Crm::FollowUps::AutoFollowupPlanner do
       expect(planner.send(:last_message_role, conversation)).to eq('agent')
     end
 
+    # Velha o bastante para o retorno sair: só a contagem das mensagens dele o segura.
     it 'ela não completa as duas mensagens que o cliente precisa ter escrito' do
       account, user = create_account_and_user
       pipeline, stage = setup_pipeline(account: account, user: user, config: eligible_config)
       _card, conversation = build_card_with_exchange(stage: stage, anchor_at: 30.hours.ago, inbound_count: 1)
-      chega_por_lista(conversation)
+      chega_por_lista(conversation, 25.hours.ago)
 
       expect(described_class.new(pipeline: pipeline).perform).to eq(0)
     end
