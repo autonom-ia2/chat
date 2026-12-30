@@ -29,3 +29,4 @@ Uma linha por decisão, com a data. Quem revisa lê antes: ponto que contraria u
 - **29/12/2026, mensagem de lista de transmissão (#4265):** aparece na conversa do cliente e avisa a equipe, mas não inicia o robô, salvo se ele já atendia aquele cliente nas últimas 24 h.
 - **29/12/2026, mensagem que chega atrasada (#4265):** se alguém da equipe já respondeu depois da hora em que o cliente escreveu, pelo painel ou pelo celular, o robô não responde àquela mensagem ("Sim, fica quieto"). Ela aparece normalmente e a próxima segue a regra de sempre. Resposta do robô, mensagem automática e nota interna não contam.
 - **30/12/2026, cache do deploy do Autonomia (#4274):** sai da AWS, como o do Hub2You, "com segurança": falha no cache nunca derruba nem trava uma publicação.
+- **30/12/2026, cache do deploy do Hub2You (#4276):** recebe o mesmo conserto do Autonomia ("Pode seguir com o ajuste nas duas"): a segunda tentativa não depende do pacote do GitHub.

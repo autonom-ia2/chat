@@ -848,8 +848,9 @@ jobs:
           systemctl daemon-reload
           systemctl enable chatwoot-web.service
 
-          # A green liga junto com o build (#974): espera a imagem chegar ao ECR, por até 60 min (um build sem cache
-          # leva ~24, e uma tentativa travada no cache privado, 25: #4069). Só repete enquanto a imagem não existe; qualquer outro erro (permissão, rede) falha na hora.
+          # A green liga junto com o build (#974): espera a imagem chegar ao ECR, por até 60 min (uma tentativa travada
+          # no cache privado leva 20, e um build sem cache, ~27: #4274). Só repete enquanto a imagem não existe; qualquer
+          # outro erro (permissão, rede) falha na hora.
           wait_for_image() {
             local repo_tag repository tag error_file attempt
             repo_tag="${IMAGE_URI#*/}"
@@ -1021,6 +1022,7 @@ jobs:
         run: printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
 
       - name: Set up Docker Buildx
+        id: builder
         uses: docker/setup-buildx-action@v3
 
       # Cache que não existe ou não responde em 1 min: o build vai direto pelo ECR.
@@ -1034,13 +1036,13 @@ jobs:
       # build (medido em 25/09). #4069: fica no pacote privado do GitHub, fora da AWS, que cobrava armazenamento e saída.
       # O ECR é reserva de leitura até a regra das 10 últimas imagens apagar o cache antigo de lá.
       # Uma camada do cache que não baixa derruba o build, e um registro lento o segura: por isso o teto e a segunda
-      # tentativa, sem o pacote. O que a primeira já montou fica no builder e não é refeito. O teto deixa a segunda
+      # tentativa, sem o pacote. Lendo do cache, o build leva até 10 min; o teto deixa a segunda, sem cache (~27),
       # caber nos 60 min que a green espera pela imagem.
       - name: Build and push image
         id: build
         if: steps.private-cache.outcome == 'success'
         continue-on-error: true
-        timeout-minutes: 25
+        timeout-minutes: 20
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -1053,6 +1055,19 @@ jobs:
           cache-from: |
             type=registry,ref=ghcr.io/autonom-ia2/chat-build-cache:hub2you
             type=registry,ref=${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:buildcache
+
+      # #4274: o builder da primeira tentativa guarda camadas que ainda viriam do pacote, e a segunda falharia junto com
+      # ele (provado no Actions com o GitHub Packages bloqueado no meio do build). Um builder novo não depende dele. O antigo
+      # é apagado: se criar o novo falhar, a segunda roda no builder padrão do Docker, nunca no antigo.
+      - name: Start a clean builder for the second build
+        if: steps.build.outcome == 'failure'
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          OLD_BUILDER: ${{ steps.builder.outputs.name }}
+        run: |
+          docker buildx create --driver docker-container --bootstrap --use || echo "::warning::Builder novo não subiu: a segunda tentativa usa o padrão do Docker."
+          docker buildx rm --force "$OLD_BUILDER"
 
       - name: Build and push image without the private cache
         if: steps.build.outcome != 'success'
@@ -1067,7 +1082,7 @@ jobs:
             ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ env.STABLE_IMAGE_TAG }}
           cache-from: type=registry,ref=${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:buildcache
 
-      # As duas tentativas podem somar ~50 min e o login dura 1 h.
+      # As duas tentativas podem somar ~50 min e o login da AWS dura 1 h.
       - name: Refresh AWS credentials after the second build
         if: steps.build.outcome == 'failure'
         uses: aws-actions/configure-aws-credentials@v4
