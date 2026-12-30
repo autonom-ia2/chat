@@ -284,12 +284,14 @@ class DeployImageBuildTest(unittest.TestCase):
         # junto. Só depois de a primeira falhar, e logo antes da segunda.
         workflow = WORKFLOWS[0]
         source = (ROOT / '.github/workflows' / workflow).read_text()
-        self.assertEqual(build_step(workflow, CLEAN_BUILDER)[1:], [
-            "        if: steps.build.outcome == 'failure'",
-            '        continue-on-error: true',
-            '        timeout-minutes: 2',
-            '        uses: docker/setup-buildx-action@v3',
-            ''])
+        self.assertIn('      - name: Set up Docker Buildx\n        id: builder\n', source)
+        clean = '\n'.join(build_step(workflow, CLEAN_BUILDER))
+        for line in ("        if: steps.build.outcome == 'failure'\n", '        continue-on-error: true\n', '        timeout-minutes: 3\n',
+                     '          OLD_BUILDER: ${{ steps.builder.outputs.name }}\n'):
+            self.assertIn(line, clean)
+        # O novo vira o ativo e o antigo some mesmo quando criar o novo falha: nenhum caminho volta ao antigo.
+        create = clean.index('docker buildx create --driver docker-container --bootstrap --use || ')
+        self.assertLess(create, clean.index('docker buildx rm --force "$OLD_BUILDER"'))
         steps = [line for line in source.splitlines() if line.startswith('      - name: ')]
         first = steps.index(f'      - name: {IMAGE_BUILDS[0]}')
         self.assertEqual(steps[first + 1:first + 3], [f'      - name: {CLEAN_BUILDER}', f'      - name: {IMAGE_BUILDS[1]}'])

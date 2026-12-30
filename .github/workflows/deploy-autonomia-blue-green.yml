@@ -987,6 +987,7 @@ jobs:
         run: printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
 
       - name: Set up Docker Buildx
+        id: builder
         uses: docker/setup-buildx-action@v3
 
       # Cache que não existe ou não responde em 1 min: o build vai direto pelo ECR.
@@ -1021,12 +1022,17 @@ jobs:
             type=registry,ref=${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:buildcache
 
       # #4274: o builder da primeira tentativa guarda camadas que ainda viriam do pacote, e a segunda falharia junto com
-      # ele (provado no Actions com o GitHub Packages bloqueado no meio do build). Um builder novo não depende dele.
+      # ele (provado no Actions com o GitHub Packages bloqueado no meio do build). Um builder novo não depende dele. O antigo
+      # é apagado: se criar o novo falhar, a segunda roda no builder padrão do Docker, nunca no antigo.
       - name: Start a clean builder for the second build
         if: steps.build.outcome == 'failure'
         continue-on-error: true
-        timeout-minutes: 2
-        uses: docker/setup-buildx-action@v3
+        timeout-minutes: 3
+        env:
+          OLD_BUILDER: ${{ steps.builder.outputs.name }}
+        run: |
+          docker buildx create --driver docker-container --bootstrap --use || echo "::warning::Builder novo não subiu: a segunda tentativa usa o padrão do Docker."
+          docker buildx rm --force "$OLD_BUILDER"
 
       - name: Build and push image without the private cache
         if: steps.build.outcome != 'success'

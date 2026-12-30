@@ -86,7 +86,7 @@ sem ele; e a gravação roda depois que a imagem foi publicada, enquanto a green
 reserva de leitura: ninguém o grava mais, e a regra das 10 últimas imagens o apaga poucos deploys depois da troca. Daí em
 diante, a segunda tentativa é um build sem cache, de 16 a 27 min, e a green espera por ela. O armazenamento desse registro
 é grátis hoje, e o GitHub avisa um mês antes se passar a cobrar.
-No Autonomia, a segunda tentativa usa um builder novo (#4274). O builder da primeira guarda camadas que ainda viriam do
+No Autonomia, a segunda tentativa usa um builder novo, e o antigo é apagado (#4274). O builder da primeira guarda camadas que ainda viriam do
 pacote: com o GitHub Packages bloqueado no meio do build, repetir no mesmo builder falhou no ensaio de 30/12. O Hub2You
 ainda repete no mesmo builder.
 No primeiro deploy de um stack com a tag nova, o passo "Check the private build cache" falha sem parar o deploy, porque o
