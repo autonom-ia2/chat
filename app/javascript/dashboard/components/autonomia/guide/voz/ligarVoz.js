@@ -1,6 +1,5 @@
 // Liga o navegador ao GPT-Live (#4086): microfone, som, canal de eventos, sinal de vida e queda. O que a conversa
 // significa fica em `conversaPorVoz`; a chave e a cobrança, no servidor (`guide/voz`).
-import { criarAbaixador } from './abaixarQuandoElaFala';
 import { criarConversaPorVoz } from './conversaPorVoz';
 import { guardarAFala } from './guardarAFala';
 
@@ -38,12 +37,6 @@ const medidor = (contexto, fluxo) => {
     const soma = quadro.reduce((total, valor) => total + valor * valor, 0);
     return Math.sqrt(soma / quadro.length);
   };
-};
-
-// O iPhone ignora `volume` em página web: ali, abaixar é calar.
-export const ajustarVolume = (som, volume) => {
-  som.volume = volume;
-  som.muted = volume < 1 && Math.abs(som.volume - volume) > 0.01;
 };
 
 const rotasProntas = conexao =>
@@ -112,10 +105,7 @@ export const ligarVoz = async ({
     contexto?.close();
     telaAcesa?.release().catch(() => {});
     // O <audio> passa de uma ligação para a outra: só solta se ainda é desta.
-    if (somDaqui && som.srcObject === somDaqui) {
-      som.srcObject = null;
-      ajustarVolume(som, 1);
-    }
+    if (somDaqui && som.srcObject === somDaqui) som.srcObject = null;
     conversa?.encerrar();
     // O servidor encerra na OpenAI e cobra. Se este aviso se perder, a falta de sinal resolve.
     if (sessaoId) api.encerrar(sessaoId).catch(() => {});
@@ -137,19 +127,15 @@ export const ligarVoz = async ({
     throw Object.assign(new Error(fim), { fim, recusada });
   };
 
+  // Só mede quando o Guia fala. Quem para quando a pessoa fala por cima é o modelo, como na ligação do WhatsApp: pelo som
+  // do microfone, o eco dele mesmo passaria por fala dela.
   const cuidarDoSom = () => {
-    const daPessoa = medidor(contexto, fluxo);
     const doGuia = medidor(contexto, som.srcObject);
-    const abaixador = criarAbaixador({
-      aoMudar: volume => ajustarVolume(som, volume),
-    });
     let ultimaVoz = -Infinity;
     relogios.push(
       setInterval(() => {
         const agora = performance.now();
-        const voz = doGuia();
-        if (voz > VOZ_DO_GUIA) ultimaVoz = agora;
-        abaixador.quadro(agora, daPessoa(), voz);
+        if (doGuia() > VOZ_DO_GUIA) ultimaVoz = agora;
         conversa.somDoGuia(agora - ultimaVoz < FIM_DA_VOZ_MS);
       }, QUADRO_MS)
     );
@@ -201,7 +187,6 @@ export const ligarVoz = async ({
         if (acabou) return;
         somDaqui = streams[0] ?? new MediaStream([track]);
         som.srcObject = somDaqui;
-        ajustarVolume(som, 1);
         som.play().catch(() => {});
         chegou();
       });
