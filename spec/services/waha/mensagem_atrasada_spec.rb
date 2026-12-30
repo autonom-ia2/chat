@@ -261,12 +261,28 @@ RSpec.describe Waha::MensagemAtrasada do
         allow(described_class).to receive(:respondida?).and_raise(ActiveRecord::StatementInvalid)
         tentativa = Waha::MensagemAtrasadaJob.new(seguinte)
         travel 21.seconds
-        expect { 6.times { tentativa.perform_now } }.to raise_error(ActiveRecord::StatementInvalid)
+        agendados = -> { enqueued_jobs.count { |job| job[:job] == Waha::MensagemAtrasadaJob } }
+        5.times { tentativa.perform_now }
+        antes = agendados.call
+        expect { tentativa.perform_now }.to raise_error(ActiveRecord::StatementInvalid)
+        expect(agendados.call).to eq(antes + 1)
 
         allow(described_class).to receive(:respondida?).and_call_original
-        chegou_a_vez(atrasada)
+        chegou_a_vez(seguinte)
 
-        expect(ao_robo).to eq(%w[primeira segunda])
+        expect(ao_robo).to eq(%w[segunda])
+      end
+
+      it 'a primeira foi entregue por outro job antes da desistência: a seguinte continua na fila' do
+        atrasada = do_cliente(content: 'primeira')
+        seguinte = do_cliente(Time.current, content: 'segunda')
+        chega(atrasada)
+        chega(seguinte)
+
+        2.times { Waha::FilaDoRoboDeFora.desistir(atrasada) }
+        chegou_a_vez(seguinte)
+
+        expect(ao_robo).to eq(%w[segunda])
       end
 
       it 'com outro job soltando a mesma conversa, espera e tenta de novo' do

@@ -4,9 +4,9 @@ class Waha::MensagemAtrasadaJob < MutexApplicationJob
   queue_as :high
 
   # Falhou (o banco voltando, por exemplo): a mensagem continua na fila e tenta de novo por uns 15 minutos. Depois disso
-  # ela sai, para não prender as seguintes, e o erro sobe.
+  # sai a que falhou, que pode não ser a deste job, para não prender as seguintes, e o erro sobe.
   retry_on StandardError, wait: :polynomially_longer, attempts: 6 do |job, error|
-    Waha::FilaDoRoboDeFora.desistir(job.arguments.first)
+    job.desistir
     raise error
   end
   retry_on_lock_conflict wait: 2.seconds, attempts: 30
@@ -14,7 +14,14 @@ class Waha::MensagemAtrasadaJob < MutexApplicationJob
 
   def perform(message)
     with_lock(Waha::FilaDoRoboDeFora.trava(message), 30.seconds) do
-      Waha::FilaDoRoboDeFora.soltar(message) { |da_vez| AgentBotListener.instance.avisar_robos(da_vez) }
+      Waha::FilaDoRoboDeFora.soltar(message) do |da_vez|
+        @da_vez = da_vez
+        AgentBotListener.instance.avisar_robos(da_vez)
+      end
     end
+  end
+
+  def desistir
+    Waha::FilaDoRoboDeFora.desistir(@da_vez) if @da_vez
   end
 end

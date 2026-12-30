@@ -33,9 +33,12 @@ class Waha::FilaDoRoboDeFora
     end
   end
 
-  # O job de `message` esgotou as tentativas. Só sai se for ela a da frente: quem espera atrás de outra não tem culpa.
+  # `message` falhou em todas as tentativas: sai, e a próxima ganha um job novo, porque o dela pode ter acabado
+  # tentando entregar esta.
   def self.desistir(message)
-    tirar(message, message.id.to_s) if da_frente(message) == message.id.to_s
+    tirar(message, message.id.to_s)
+    proxima = Message.find_by(id: da_frente(message))
+    Waha::MensagemAtrasadaJob.set(wait: Waha::MensagemAtrasada::ESPERA).perform_later(proxima) if proxima
   end
 
   def self.trava(message) = "#{chave(message)}:trava"
