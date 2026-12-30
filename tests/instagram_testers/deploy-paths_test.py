@@ -6,9 +6,16 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = ('deploy-autonomia-blue-green.yml', 'deploy-hub2you-blue-green.yml')
-HUB2YOU_BUILDS = ('Build and push image', 'Build and push image without the private cache', 'Save the private build cache')
+IMAGE_BUILDS = ('Build and push image', 'Build and push image without the private cache', 'Save the private build cache')
 ECR_CACHE = 'type=registry,ref=${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:buildcache'
-GITHUB_CACHE = 'type=registry,ref=ghcr.io/autonom-ia2/chat-build-cache:hub2you'
+# Cada stack com a sua tag: um deploy nunca grava por cima do cache do outro.
+GITHUB_CACHES = {
+    WORKFLOWS[0]: 'ghcr.io/autonom-ia2/chat-build-cache:autonomia',
+    WORKFLOWS[1]: 'ghcr.io/autonom-ia2/chat-build-cache:hub2you',
+}
+# Teto da primeira tentativa, em minutos.
+FIRST_BUILD_CEILING = {WORKFLOWS[0]: 20, WORKFLOWS[1]: 25}
+CLEAN_BUILDER = 'Start a clean builder for the second build'
 VPS_ONLY = (
     'scripts/instagram_testers/session-manager.mjs',
     'scripts/instagram_testers/browser-operations.mjs',
@@ -212,47 +219,82 @@ class DeployImageBuildTest(unittest.TestCase):
             self.assertIn(flag, command)
 
     def test_both_stacks_build_the_image_the_same_way(self):
-        # Só o cache muda entre os stacks (#4069): o que entra na imagem e onde ela é publicada são iguais.
-        def image(step):
-            start = step.index('        uses: docker/build-push-action@v6')
-            return step[start:next(i for i, line in enumerate(step) if 'Cache das camadas' in line or 'cache-from:' in line)]
+        # Só a tag do cache e o teto da primeira tentativa mudam entre os stacks (#4069, #4274).
+        for name in IMAGE_BUILDS:
+            autonomia, hub2you = ('\n'.join(build_step(workflow, name)).replace(GITHUB_CACHES[workflow], 'CACHE')
+                                  .replace(f'timeout-minutes: {FIRST_BUILD_CEILING[workflow]}\n', 'timeout-minutes: TETO\n')
+                                  for workflow in WORKFLOWS)
+            with self.subTest(name=name):
+                self.assertEqual(autonomia, hub2you)
 
-        autonomia, hub2you = (image(build_step(workflow)) for workflow in WORKFLOWS)
-        self.assertEqual(autonomia, hub2you)
-        self.assertEqual(hub2you, image(build_step(WORKFLOWS[1], 'Build and push image without the private cache')))
+        # A segunda tentativa publica a mesma imagem da primeira.
+        def image(step):
+            return step[step.index('        uses: docker/build-push-action@v6'):
+                        next(i for i, line in enumerate(step) if 'cache-from:' in line)]
+
+        for workflow in WORKFLOWS:
+            first, retry = (image(build_step(workflow, name)) for name in IMAGE_BUILDS[:2])
+            self.assertEqual(first, retry)
 
     def test_layer_cache_stays_in_a_private_registry(self):
         # O cache do Actions (type=gha) de um repositório público é restaurável por PR de fork.
-        for workflow, names in ((WORKFLOWS[0], ['Build and push image']), (WORKFLOWS[1], HUB2YOU_BUILDS)):
-            for name in names:
+        for workflow in WORKFLOWS:
+            for name in IMAGE_BUILDS:
                 step = '\n'.join(build_step(workflow, name))
                 with self.subTest(workflow=workflow, name=name):
                     for leak in ('type=gha', 'type=local', 'type=inline', 'build-args', 'secrets', 'secret-files'):
                         self.assertNotIn(leak, step)
-        autonomia = '\n'.join(build_step(WORKFLOWS[0]))
-        self.assertIn(f'cache-from: {ECR_CACHE}', autonomia)
-        self.assertIn(f'cache-to: {ECR_CACHE},mode=max,', autonomia)
 
-    def test_the_github_cache_never_holds_or_breaks_the_hub2you_deploy(self):
-        source = (ROOT / '.github/workflows' / WORKFLOWS[1]).read_text()
-        first, retry, save = ('\n'.join(build_step(WORKFLOWS[1], name)) for name in HUB2YOU_BUILDS)
-        both = f'cache-from: |\n            {GITHUB_CACHE}\n            {ECR_CACHE}'
-        for step in (first, save):
-            self.assertIn('        continue-on-error: true\n        timeout-minutes: ', step)
-            self.assertIn(both, step)
-        # Sem o cache no ar a primeira nem começa; falhou, estourou o teto ou foi pulada, a segunda roda pelo ECR.
-        self.assertIn("        id: private-cache\n        continue-on-error: true\n        timeout-minutes: 1\n", source)
-        self.assertIn("        id: build\n        if: steps.private-cache.outcome == 'success'\n", first)
-        self.assertIn("        if: steps.build.outcome != 'success'", retry)
-        self.assertNotIn('continue-on-error', retry)
-        self.assertNotIn('ghcr.io', retry)
-        self.assertNotIn('cache-to', first + retry)
-        self.assertIn(f'cache-to: {GITHUB_CACHE},mode=max,', save)
-        self.assertNotIn('push: true', save)
-        order = [source.index(f'      - name: {name}\n') for name in (
-            'Log in to the private build cache', 'Check the private build cache', HUB2YOU_BUILDS[0], HUB2YOU_BUILDS[1], 'Publish runtime image parameter', HUB2YOU_BUILDS[2],
-            'Wait for green SSM and local health')]
-        self.assertEqual(order, sorted(order))
+    def test_the_github_cache_never_holds_or_breaks_a_deploy(self):
+        for workflow, package in GITHUB_CACHES.items():
+            with self.subTest(workflow=workflow):
+                source = (ROOT / '.github/workflows' / workflow).read_text()
+                first, retry, save = ('\n'.join(build_step(workflow, name)) for name in IMAGE_BUILDS)
+                both = f'cache-from: |\n            type=registry,ref={package}\n            {ECR_CACHE}'
+                # Os tetos fazem parte da garantia: a primeira mais ~27 min da segunda cabem nos 60 que a green espera.
+                for step, ceiling in ((first, FIRST_BUILD_CEILING[workflow]), (save, 5)):
+                    self.assertIn(f'        continue-on-error: true\n        timeout-minutes: {ceiling}\n', step)
+                    self.assertIn(both, step)
+                # Sem o cache no ar a primeira nem começa; falhou, estourou o teto ou foi pulada, a segunda roda pelo ECR.
+                self.assertIn("        id: private-cache\n        continue-on-error: true\n        timeout-minutes: 1\n"
+                              f"        run: docker buildx imagetools inspect {package} >/dev/null\n", source)
+                self.assertIn("        id: build\n        if: steps.private-cache.outcome == 'success'\n", first)
+                self.assertIn("        if: steps.build.outcome != 'success'", retry)
+                self.assertNotIn('continue-on-error', retry)
+                self.assertNotIn('ghcr.io', retry)
+                self.assertNotIn('cache-to', first + retry)
+                self.assertIn(f'cache-to: type=registry,ref={package},mode=max,', save)
+                self.assertNotIn('push: true', save)
+                # 720 consultas de 5 s são 60 min.
+                wait = source[source.index('          wait_for_image() {\n'):]
+                wait = wait[:wait.index('\n          }\n')]
+                self.assertIn('for attempt in $(seq 1 720); do', wait)
+                self.assertIn('              sleep 5\n', wait)
+                # Duas tentativas podem passar do login de 1 h da AWS.
+                refresh = '\n'.join(build_step(workflow, 'Refresh AWS credentials after the second build'))
+                self.assertIn("        if: steps.build.outcome == 'failure'\n        uses: aws-actions/configure-aws-credentials@", refresh)
+                order = [source.index(f'      - name: {name}\n') for name in (
+                    'Log in to the private build cache', 'Check the private build cache', IMAGE_BUILDS[0], IMAGE_BUILDS[1],
+                    'Refresh AWS credentials after the second build', 'Publish runtime image parameter', IMAGE_BUILDS[2],
+                    'Wait for green SSM and local health')]
+                self.assertEqual(order, sorted(order))
+
+    def test_the_second_build_does_not_depend_on_the_package(self):
+        # #4274: no builder da primeira tentativa ficam camadas que ainda viriam do pacote; fora do ar, a segunda cairia
+        # junto. Só depois de a primeira falhar, e logo antes da segunda.
+        workflow = WORKFLOWS[0]
+        source = (ROOT / '.github/workflows' / workflow).read_text()
+        self.assertIn('      - name: Set up Docker Buildx\n        id: builder\n', source)
+        clean = '\n'.join(build_step(workflow, CLEAN_BUILDER))
+        for line in ("        if: steps.build.outcome == 'failure'\n", '        continue-on-error: true\n', '        timeout-minutes: 3\n',
+                     '          OLD_BUILDER: ${{ steps.builder.outputs.name }}\n'):
+            self.assertIn(line, clean)
+        # O novo vira o ativo e o antigo some mesmo quando criar o novo falha: nenhum caminho volta ao antigo.
+        create = clean.index('docker buildx create --driver docker-container --bootstrap --use || ')
+        self.assertLess(create, clean.index('docker buildx rm --force "$OLD_BUILDER"'))
+        steps = [line for line in source.splitlines() if line.startswith('      - name: ')]
+        first = steps.index(f'      - name: {IMAGE_BUILDS[0]}')
+        self.assertEqual(steps[first + 1:first + 3], [f'      - name: {CLEAN_BUILDER}', f'      - name: {IMAGE_BUILDS[1]}'])
 
 
 if __name__ == '__main__':
