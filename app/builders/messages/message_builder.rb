@@ -21,7 +21,14 @@ class Messages::MessageBuilder
     @items = content_attributes&.dig(:items)
   end
 
+  # #4259: a do WhatsApp que o conector manda duas vezes, com o mesmo id, entra uma vez só.
   def perform
+    @message = Waha::UmaVezSo.new(@user, @conversation, @params, content_attributes).mensagem { criar }
+  end
+
+  private
+
+  def criar
     @message = @conversation.messages.build(message_params)
     # #2067: o ícone "ficar com a conversa ao enviar" do painel e o dono que a tela viu; nil quando o pedido não diz ou a
     # conta está com a flag desligada (Conversations::FicarAoEnviar).
@@ -34,8 +41,6 @@ class Messages::MessageBuilder
     @message.save!
     @message
   end
-
-  private
 
   # Extracts content attributes from the given params.
   # - Converts ActionController::Parameters to a regular hash if needed.

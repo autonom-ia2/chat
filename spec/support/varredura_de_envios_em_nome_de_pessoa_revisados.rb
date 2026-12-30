@@ -75,7 +75,7 @@ module VarreduraDeEnviosEmNomeDePessoa
       'API pública da caixa: contato',
     'app/mailboxes/mailbox_helper.rb#MailboxHelper#create_message' => 'e-mail recebido: contato',
     # O próprio builder: os parâmetros vêm de quem chama, e quem chama é varrido.
-    'app/builders/messages/message_builder.rb#Messages::MessageBuilder#perform' => 'o builder; os chamadores são varridos',
+    'app/builders/messages/message_builder.rb#Messages::MessageBuilder#criar' => 'o builder; os chamadores são varridos',
     # Campanha: a marca existe, mas não como chave literal visível aqui.
     'app/builders/campaigns/campaign_conversation_builder.rb#Campaigns::CampaignConversationBuilder#perform' =>
       'campanha: o MessageBuilder grava o `campaign_id` dos parâmetros em additional_attributes',

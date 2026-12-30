@@ -34,7 +34,7 @@ RSpec.describe 'Histórico entregue pelo conector do WhatsApp', :aggregate_failu
       expect(response).to have_http_status(:ok)
       mensagens = Message.importadas(trazida.id).reorder(:created_at).to_a
       expect(mensagens.map { |m| [m.message_type, m.content, m.created_at, m.source_id] })
-        .to eq([['incoming', 'Quero renovar', ontem, "false_#{chat}_A1"], ['outgoing', 'Claro!', ontem + 1.minute, "true_#{chat}_A2"]])
+        .to eq([['incoming', 'Quero renovar', ontem, 'A1'], ['outgoing', 'Claro!', ontem + 1.minute, 'A2']])
       expect([recebida, nossa].map { |corpo| corpo['message_id'] }).to eq(mensagens.map(&:id))
       expect(recebida).to include('resultado' => 'criada', 'motivo' => nil, 'continuar' => true, 'created_at' => ontem.to_i,
                                   'conversation_id' => mensagens.first.conversation.display_id, 'esperar_ms' => be_between(100, 5000))

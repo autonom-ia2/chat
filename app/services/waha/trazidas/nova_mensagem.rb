@@ -19,7 +19,7 @@ class Waha::Trazidas::NovaMensagem
   def criar!
     mensagem = @conversa.messages.new(
       account_id: @conversa.account_id, inbox_id: @conversa.inbox_id, message_type: @pacote.nossa? ? :outgoing : :incoming,
-      sender: (@conversa.contact unless @pacote.nossa?), content: texto, source_id: @pacote.id, created_at: @pacote.data,
+      sender: (@conversa.contact unless @pacote.nossa?), content: texto, source_id: @pacote.id_curto, created_at: @pacote.data,
       status: @pacote.nossa? ? @pacote.status : :sent, content_attributes: atributos,
       additional_attributes: { Waha::Trazida::CHAVE => @trazida.id }, literal_content: true
     )

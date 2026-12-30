@@ -41,7 +41,7 @@ module Autonomia
             message.activity? ||       # eventos de atividade não são respondíveis
             message.voice_call? ||     # o cartão da ligação (#3759): quem atende é a voz, e o turno de depois escreve
             message.conversation_id.blank? ||
-            ::Imap::EmailAtrasado.marcado?(message) # #3794 (D14): e-mail com mais de 24 h fica com a equipe
+            ::MensagemComAEquipe.marcada?(message) # #3794 (D14) e #4265: e-mail com mais de 24 h e lista de transmissão
         end
 
         # Aviso de "mensagem não suportada" do WhatsApp com recuperação em curso (chat#1489): a conta tem a flag

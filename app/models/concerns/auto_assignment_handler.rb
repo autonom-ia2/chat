@@ -8,6 +8,14 @@ module AutoAssignmentHandler
     after_save :run_auto_assignment, unless: -> { saved_change_to_id? && nasceu_da_trazida? }
   end
 
+  # A conversa já aberta que saiu do nome do robô (#4265): vai para alguém da equipe, se a caixa distribui sozinha.
+  def distribuir_a_equipe
+    return unless should_run_auto_assignment?
+    return ::AutoAssignment::AssignmentJob.enqueue_for_inbox(inbox_id) if inbox.auto_assignment_v2_enabled?
+
+    ::AutoAssignment::AgentAssignmentService.new(conversation: self, allowed_agent_ids: legacy_allowed_agent_ids).perform
+  end
+
   private
 
   # Legacy (V1) assignment for status changes runs inside the same save, so status and

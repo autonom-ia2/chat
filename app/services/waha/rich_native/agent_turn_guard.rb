@@ -67,7 +67,7 @@ module Waha::RichNative::AgentTurnGuard
   def conta_na_pergunta?(message)
     return super unless c2y_waha_with_flag?
 
-    Waha::RichNative::TurnKinds.kind(message).nil?
+    super && Waha::RichNative::TurnKinds.kind(message).nil?
   end
 
   # A mensagem que chega no meio do turno (#3225, Autonomia::Agents::Operate::NoMeioDoTurno) passa pelas mesmas regras: o
