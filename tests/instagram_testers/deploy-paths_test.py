@@ -13,6 +13,9 @@ GITHUB_CACHES = {
     WORKFLOWS[0]: 'ghcr.io/autonom-ia2/chat-build-cache:autonomia',
     WORKFLOWS[1]: 'ghcr.io/autonom-ia2/chat-build-cache:hub2you',
 }
+# Teto da primeira tentativa, em minutos.
+FIRST_BUILD_CEILING = {WORKFLOWS[0]: 20, WORKFLOWS[1]: 25}
+CLEAN_BUILDER = 'Start a clean builder for the second build'
 VPS_ONLY = (
     'scripts/instagram_testers/session-manager.mjs',
     'scripts/instagram_testers/browser-operations.mjs',
@@ -216,9 +219,10 @@ class DeployImageBuildTest(unittest.TestCase):
             self.assertIn(flag, command)
 
     def test_both_stacks_build_the_image_the_same_way(self):
-        # Só a tag do cache muda entre os stacks (#4069, #4274).
+        # Só a tag do cache e o teto da primeira tentativa mudam entre os stacks (#4069, #4274).
         for name in IMAGE_BUILDS:
             autonomia, hub2you = ('\n'.join(build_step(workflow, name)).replace(GITHUB_CACHES[workflow], 'CACHE')
+                                  .replace(f'timeout-minutes: {FIRST_BUILD_CEILING[workflow]}\n', 'timeout-minutes: TETO\n')
                                   for workflow in WORKFLOWS)
             with self.subTest(name=name):
                 self.assertEqual(autonomia, hub2you)
@@ -247,8 +251,8 @@ class DeployImageBuildTest(unittest.TestCase):
                 source = (ROOT / '.github/workflows' / workflow).read_text()
                 first, retry, save = ('\n'.join(build_step(workflow, name)) for name in IMAGE_BUILDS)
                 both = f'cache-from: |\n            type=registry,ref={package}\n            {ECR_CACHE}'
-                # Os tetos fazem parte da garantia: 25 min da primeira mais ~24 da segunda cabem nos 60 que a green espera.
-                for step, ceiling in ((first, 25), (save, 5)):
+                # Os tetos fazem parte da garantia: a primeira mais ~27 min da segunda cabem nos 60 que a green espera.
+                for step, ceiling in ((first, FIRST_BUILD_CEILING[workflow]), (save, 5)):
                     self.assertIn(f'        continue-on-error: true\n        timeout-minutes: {ceiling}\n', step)
                     self.assertIn(both, step)
                 # Sem o cache no ar a primeira nem começa; falhou, estourou o teto ou foi pulada, a segunda roda pelo ECR.
@@ -274,6 +278,21 @@ class DeployImageBuildTest(unittest.TestCase):
                     'Refresh AWS credentials after the second build', 'Publish runtime image parameter', IMAGE_BUILDS[2],
                     'Wait for green SSM and local health')]
                 self.assertEqual(order, sorted(order))
+
+    def test_the_second_build_does_not_depend_on_the_package(self):
+        # #4274: no builder da primeira tentativa ficam camadas que ainda viriam do pacote; fora do ar, a segunda cairia
+        # junto. Só depois de a primeira falhar, e logo antes da segunda.
+        workflow = WORKFLOWS[0]
+        source = (ROOT / '.github/workflows' / workflow).read_text()
+        self.assertEqual(build_step(workflow, CLEAN_BUILDER)[1:], [
+            "        if: steps.build.outcome == 'failure'",
+            '        continue-on-error: true',
+            '        timeout-minutes: 2',
+            '        uses: docker/setup-buildx-action@v3',
+            ''])
+        steps = [line for line in source.splitlines() if line.startswith('      - name: ')]
+        first = steps.index(f'      - name: {IMAGE_BUILDS[0]}')
+        self.assertEqual(steps[first + 1:first + 3], [f'      - name: {CLEAN_BUILDER}', f'      - name: {IMAGE_BUILDS[1]}'])
 
 
 if __name__ == '__main__':
