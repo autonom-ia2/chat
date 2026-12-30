@@ -247,8 +247,9 @@ class DeployImageBuildTest(unittest.TestCase):
                 source = (ROOT / '.github/workflows' / workflow).read_text()
                 first, retry, save = ('\n'.join(build_step(workflow, name)) for name in IMAGE_BUILDS)
                 both = f'cache-from: |\n            type=registry,ref={package}\n            {ECR_CACHE}'
-                for step in (first, save):
-                    self.assertIn('        continue-on-error: true\n        timeout-minutes: ', step)
+                # Os tetos fazem parte da garantia: 25 min da primeira mais ~24 da segunda cabem nos 60 que a green espera.
+                for step, ceiling in ((first, 25), (save, 5)):
+                    self.assertIn(f'        continue-on-error: true\n        timeout-minutes: {ceiling}\n', step)
                     self.assertIn(both, step)
                 # Sem o cache no ar a primeira nem começa; falhou, estourou o teto ou foi pulada, a segunda roda pelo ECR.
                 self.assertIn("        id: private-cache\n        continue-on-error: true\n        timeout-minutes: 1\n"
@@ -260,8 +261,14 @@ class DeployImageBuildTest(unittest.TestCase):
                 self.assertNotIn('cache-to', first + retry)
                 self.assertIn(f'cache-to: type=registry,ref={package},mode=max,', save)
                 self.assertNotIn('push: true', save)
-                # A green espera as duas tentativas: 720 consultas de 5 s são 60 min.
-                self.assertIn('for attempt in $(seq 1 720); do', source)
+                # 720 consultas de 5 s são 60 min.
+                wait = source[source.index('          wait_for_image() {\n'):]
+                wait = wait[:wait.index('\n          }\n')]
+                self.assertIn('for attempt in $(seq 1 720); do', wait)
+                self.assertIn('              sleep 5\n', wait)
+                # Duas tentativas podem passar do login de 1 h da AWS.
+                refresh = '\n'.join(build_step(workflow, 'Refresh AWS credentials after the second build'))
+                self.assertIn("        if: steps.build.outcome == 'failure'\n        uses: aws-actions/configure-aws-credentials@", refresh)
                 order = [source.index(f'      - name: {name}\n') for name in (
                     'Log in to the private build cache', 'Check the private build cache', IMAGE_BUILDS[0], IMAGE_BUILDS[1],
                     'Refresh AWS credentials after the second build', 'Publish runtime image parameter', IMAGE_BUILDS[2],
