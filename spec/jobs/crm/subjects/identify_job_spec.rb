@@ -31,6 +31,20 @@ RSpec.describe Crm::Subjects::IdentifyJob do
     expect(Crm::Subjects::Identifier).not_to have_received(:new)
   end
 
+  # #4265: a propaganda não toma a vez da resposta do cliente, que é quem para a cadência e pode ser um "pare".
+  it 'a mensagem de lista de transmissão que ficou com a equipe não toma a vez' do
+    message = incoming('Não me mande mais mensagens')
+    incoming('Promoção').update!(content_attributes: { Waha::ListaDeTransmissao::COM_A_EQUIPE => true })
+    cancelador = instance_double(Crm::FollowUps::AutoFollowupCanceler, maybe_cancel: nil)
+    allow(Crm::Assunto).to receive(:funil_atual).and_return(instance_double(Crm::Card))
+    allow(Crm::FollowUps::AutoFollowupCanceler).to receive(:new).and_return(cancelador)
+
+    described_class.perform_now(conversation.id, message.id)
+
+    expect(identifier).to have_received(:perform)
+    expect(Crm::FollowUps::AutoFollowupCanceler).to have_received(:new).with(card: anything, message: message)
+  end
+
   it 'uma resposta da equipe na espera não impede a pergunta' do
     message = incoming('Quero agentes de IA')
     create(:message, account: account, inbox: conversation.inbox, conversation: conversation, message_type: :outgoing, content: 'Claro!')

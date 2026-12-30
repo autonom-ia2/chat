@@ -6,29 +6,34 @@
 # primeira se perder, o da seguinte solta as duas.
 class Waha::FilaDoRoboDeFora
   CHAVE = 'waha:fila_do_robo_de_fora:%<conversa>d'.freeze
-  TTL = 1.hour
+  TTL = 1.day
 
   # -> true quando a mensagem ficou na fila (e o job dela, marcado).
   def self.segurar?(message)
     return false unless message.incoming? && Waha::RichNative::Inbound.waha_inbox?(message)
     return false unless entrou?(message)
 
-    Waha::MensagemAtrasadaJob.set(wait: Waha::MensagemAtrasada::ESPERA).perform_later(message)
+    Waha::MensagemAtrasadaJob.set(wait: Waha::MensagemAtrasada::ESPERA).perform_later(message, na_fila: true)
     true
   end
 
   # Entrega ao bloco, na ordem, as que já podem ir: até `message` e as de trás dela, parando na próxima atrasada que
-  # ainda espera a vez. O `lrem` diz quem tirou: cada uma sai uma vez só, mesmo com dois jobs ao mesmo tempo.
+  # ainda espera a vez. Cada uma só sai depois de entregue: se o bloco falhar, ela continua na frente, e quem chega
+  # enquanto isso fica atrás. Quem chama segura a `trava` da conversa.
   def self.soltar(message)
     chave = chave(message)
     while (id = Redis::Alfred.lrange(chave, 0, 0).first)
       primeira = Message.find_by(id: id)
       break if primeira && primeira != message && esperando?(primeira)
 
-      tirou = Redis::Alfred.lrem(chave, id).positive?
-      yield primeira if tirou && primeira
+      yield primeira if primeira
+      Redis::Alfred.lrem(chave, id)
     end
   end
+
+  def self.tirar(message) = Redis::Alfred.lrem(chave(message), message.id)
+
+  def self.trava(message) = "#{chave(message)}:trava"
 
   # A atrasada sempre entra; a que chegou na hora, só atrás de outra (`rpushx`: só se a lista existe).
   def self.entrou?(message)

@@ -137,8 +137,9 @@ RSpec.describe Waha::MensagemAtrasada do
     it 'recebe a atrasada um pouco depois, se ninguém respondeu' do
       mensagem = do_cliente
 
-      expect { AgentBotListener.instance.message_created(aviso_de(mensagem)) }.to have_enqueued_job(Waha::MensagemAtrasadaJob).with(mensagem)
-      expect { Waha::MensagemAtrasadaJob.perform_now(mensagem) }.to have_enqueued_job(AgentBots::WebhookJob)
+      expect { AgentBotListener.instance.message_created(aviso_de(mensagem)) }
+        .to have_enqueued_job(Waha::MensagemAtrasadaJob).with(mensagem, na_fila: true)
+      expect { Waha::MensagemAtrasadaJob.perform_now(mensagem, na_fila: true) }.to have_enqueued_job(AgentBots::WebhookJob)
     end
 
     it 'não recebe a atrasada, se a resposta pelo celular chegou logo atrás' do
@@ -157,6 +158,7 @@ RSpec.describe Waha::MensagemAtrasada do
 
     describe 'a ordem das mensagens do cliente' do
       def chega(mensagem) = AgentBotListener.instance.message_created(aviso_de(mensagem))
+      def chegou_a_vez(mensagem) = Waha::MensagemAtrasadaJob.perform_now(mensagem, na_fila: true)
 
       # Os textos que o robô de fora recebeu, na ordem.
       def ao_robo
@@ -171,10 +173,10 @@ RSpec.describe Waha::MensagemAtrasada do
         chega(seguinte)
         expect(ao_robo).to be_empty
 
-        Waha::MensagemAtrasadaJob.perform_now(atrasada)
+        chegou_a_vez(atrasada)
         expect(ao_robo).to eq(%w[primeira segunda])
 
-        Waha::MensagemAtrasadaJob.perform_now(seguinte)
+        chegou_a_vez(seguinte)
         expect(ao_robo).to eq(%w[primeira segunda])
       end
 
@@ -185,7 +187,7 @@ RSpec.describe Waha::MensagemAtrasada do
         chega(seguinte)
         pelo_celular(5.minutes.ago)
 
-        Waha::MensagemAtrasadaJob.perform_now(atrasada)
+        chegou_a_vez(atrasada)
 
         expect(ao_robo).to eq(%w[segunda])
       end
@@ -200,11 +202,11 @@ RSpec.describe Waha::MensagemAtrasada do
         chega(terceira)
         travel 11.seconds
 
-        Waha::MensagemAtrasadaJob.perform_now(primeira)
+        chegou_a_vez(primeira)
         expect(ao_robo).to eq(%w[primeira])
 
         travel 10.seconds
-        Waha::MensagemAtrasadaJob.perform_now(segunda)
+        chegou_a_vez(segunda)
         expect(ao_robo).to eq(%w[primeira segunda terceira])
       end
 
@@ -215,15 +217,81 @@ RSpec.describe Waha::MensagemAtrasada do
         chega(seguinte)
         atrasada.destroy!
 
-        Waha::MensagemAtrasadaJob.perform_now(seguinte)
+        chegou_a_vez(seguinte)
 
         expect(ao_robo).to eq(%w[segunda])
+      end
+
+      it 'falhou no meio: ela continua na frente e vai na nova tentativa, uma vez só' do
+        atrasada = do_cliente(content: 'primeira')
+        seguinte = do_cliente(Time.current, content: 'segunda')
+        chega(atrasada)
+        chega(seguinte)
+        allow(described_class).to receive(:respondida?).and_raise(ActiveRecord::ConnectionNotEstablished)
+
+        expect { chegou_a_vez(atrasada) }.to have_enqueued_job(Waha::MensagemAtrasadaJob).with(atrasada, na_fila: true)
+        expect(ao_robo).to be_empty
+
+        allow(described_class).to receive(:respondida?).and_call_original
+        chegou_a_vez(seguinte)
+        chegou_a_vez(atrasada)
+        expect(ao_robo).to eq(%w[primeira segunda])
+      end
+
+      it 'falhou em todas as tentativas: sai da fila e não prende a seguinte' do
+        atrasada = do_cliente(content: 'primeira')
+        seguinte = do_cliente(Time.current, content: 'segunda')
+        chega(atrasada)
+        chega(seguinte)
+        allow(described_class).to receive(:respondida?).and_call_original
+        allow(described_class).to receive(:respondida?).with(atrasada).and_raise(ActiveRecord::StatementInvalid)
+        tentativa = Waha::MensagemAtrasadaJob.new(atrasada, na_fila: true)
+
+        expect { 6.times { tentativa.perform_now } }.to raise_error(ActiveRecord::StatementInvalid)
+        chegou_a_vez(seguinte)
+
+        expect(ao_robo).to eq(%w[segunda])
+      end
+
+      it 'com outro job soltando a mesma conversa, espera e tenta de novo' do
+        atrasada = do_cliente(content: 'primeira')
+        chega(atrasada)
+        trava = Waha::FilaDoRoboDeFora.trava(atrasada)
+
+        Redis::LockManager.new.with_lock(trava, 30.seconds) do
+          expect { chegou_a_vez(atrasada) }.to have_enqueued_job(Waha::MensagemAtrasadaJob).with(atrasada, na_fila: true)
+          expect(ao_robo).to be_empty
+        end
+        chegou_a_vez(atrasada)
+
+        expect(ao_robo).to eq(%w[primeira])
+      end
+
+      it 'a que chega enquanto a da frente está sendo entregue vai depois dela' do
+        atrasada = do_cliente(content: 'primeira')
+        seguinte = do_cliente(Time.current, content: 'segunda')
+        chega(atrasada)
+        entregues = []
+
+        Waha::FilaDoRoboDeFora.soltar(atrasada) do |da_vez|
+          chega(seguinte) if da_vez == atrasada
+          entregues << da_vez
+        end
+
+        expect(entregues).to eq([atrasada, seguinte])
+        expect(ao_robo).to be_empty
+      end
+
+      it 'o job agendado pela versão anterior, sem fila, avisa o robô' do
+        Waha::MensagemAtrasadaJob.perform_now(do_cliente(content: 'primeira'))
+
+        expect(ao_robo).to eq(%w[primeira])
       end
 
       it 'depois que a atrasada saiu, a próxima vai na hora' do
         atrasada = do_cliente(content: 'primeira')
         chega(atrasada)
-        Waha::MensagemAtrasadaJob.perform_now(atrasada)
+        chegou_a_vez(atrasada)
 
         chega(do_cliente(Time.current, content: 'segunda'))
 
