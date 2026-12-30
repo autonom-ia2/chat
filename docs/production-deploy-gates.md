@@ -81,14 +81,15 @@ medido em 25/09, o `bundle install` da etapa `pre-builder` levava cerca de 19 do
 O pacote é do repositório privado `autonom-ia2/chat-build-cache`, e o acesso deste repositório é dado em
 "Manage Actions access", com papel Write. PR de fork não grava nele, porque o token dele é só de leitura. O conteúdo sai
 deste repositório, que é público, e não leva segredo. O deploy não depende dele: sem
-resposta em 1 min, o build vai direto pelo ECR; se falhar ou passar do teto (20 min no Autonomia, 25 no Hub2You), repete
+resposta em 1 min, o build vai direto pelo ECR; se falhar ou passar do teto de 20 min, repete
 sem ele; e a gravação roda depois que a imagem foi publicada, enquanto a green sobe, com teto de 5 min. O `buildcache` do ECR é só
 reserva de leitura: ninguém o grava mais, e a regra das 10 últimas imagens o apaga poucos deploys depois da troca. Daí em
 diante, a segunda tentativa é um build sem cache, de 16 a 27 min, e a green espera por ela. O armazenamento desse registro
 é grátis hoje, e o GitHub avisa um mês antes se passar a cobrar.
-No Autonomia, a segunda tentativa usa um builder novo, e o antigo é apagado (#4274). O builder da primeira guarda camadas que ainda viriam do
-pacote: com o GitHub Packages bloqueado no meio do build, repetir no mesmo builder falhou no ensaio de 30/12. O Hub2You
-ainda repete no mesmo builder.
+A segunda tentativa usa um builder novo, e o antigo é apagado (#4274, #4276). O builder da primeira guarda camadas que
+ainda viriam do pacote: com o GitHub Packages bloqueado no meio do build, repetir no mesmo builder falhou no ensaio de
+30/12. O teto é de 20 min para as duas caberem nos 60 que a green espera. Um build legítimo que passe disso é refeito do
+zero: em 937 deploys do Hub2You, 4 passaram, e o mais longo levou 27 min.
 No primeiro deploy de um stack com a tag nova, o passo "Check the private build cache" falha sem parar o deploy, porque o
 cache ainda não existe, e o build usa o ECR.
 Voltar atrás: reverter o PR do stack; o primeiro deploy pode ser lento se o `buildcache` do ECR já tiver saído.
