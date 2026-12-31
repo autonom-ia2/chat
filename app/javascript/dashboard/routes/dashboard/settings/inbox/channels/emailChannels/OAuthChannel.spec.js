@@ -231,7 +231,9 @@ describe('OAuthChannel secret expiry', () => {
     await wrapper.find('form').trigger('submit');
     await flushPromises();
 
+    // Dia 1º: somar meses a partir do dia 31 pularia para o mês seguinte.
     const esperado = new Date();
+    esperado.setDate(1);
     esperado.setMonth(esperado.getMonth() + 24);
     const [, dados] = EmailOauthAppAPI.update.mock.calls[0];
     expect(dados.segredoVenceEstimado).toBe(false);
@@ -255,7 +257,9 @@ describe('OAuthChannel secret expiry', () => {
     await wrapper.find('form').trigger('submit');
     await flushPromises();
 
+    // Dia 1º: somar meses a partir do dia 31 pularia para o mês seguinte.
     const esperado = new Date();
+    esperado.setDate(1);
     esperado.setMonth(esperado.getMonth() + 6);
     const [, dados] = EmailOauthAppAPI.update.mock.calls[0];
     expect(dados.segredoVenceEstimado).toBe(true);
