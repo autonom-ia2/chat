@@ -302,7 +302,10 @@ module Crm
         return if conversation.blank?
 
         # O cartão da ligação da API oficial (#3759) não é resposta escrita: a ligação tocando não para a cadência.
-        recebidas = ::Crm::Ai::Ligacoes.sem_cartoes(conversation.messages.sem_importadas.incoming)
+        # Nem a propaganda por lista de transmissão que ficou com a equipe (#4265).
+        recebidas = ::Waha::ListaDeTransmissao.sem_as_da_equipe(
+          ::Crm::Ai::Ligacoes.sem_cartoes(conversation.messages.sem_importadas.incoming)
+        )
         last_incoming = recebidas.reorder(id: :desc).first
         baseline = reply_baseline_at
         return if last_incoming.blank? || baseline.blank? || last_incoming.created_at <= baseline

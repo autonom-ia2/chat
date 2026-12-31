@@ -44,8 +44,9 @@ class AgentBotListener < BaseListener
     # #3794 (D14) e #4265: e-mail com mais de 24 h e mensagem de lista de transmissão ficam com a equipe.
     return if MensagemComAEquipe.marcada?(message)
 
-    # #4265: a que chegou atrasada espera um pouco, para a resposta que a equipe deu pelo celular chegar também.
-    return Waha::MensagemAtrasadaJob.set(wait: Waha::MensagemAtrasada::ESPERA).perform_later(message) if Waha::MensagemAtrasada.atrasada?(message)
+    # #4265: a que chegou atrasada espera um pouco, para a resposta que a equipe deu pelo celular chegar também, e as
+    # seguintes do cliente esperam atrás dela.
+    return if Waha::FilaDoRoboDeFora.segurar?(message)
 
     avisar_robos(message)
   end

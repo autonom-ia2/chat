@@ -14,6 +14,7 @@
 #   * nota privada e evento de sistema (activity) não são conversa com o cliente. A ligação atendida é (#3637): a linha
 #     dela move a âncora; a que ninguém atendeu, não.
 # A mensagem trazida do histórico (#3326) também fica fora: a régua contaria de semanas atrás e escreveria ao cliente.
+# E a propaganda por lista de transmissão que ficou com a equipe (#4265): não é o cliente falando com a empresa.
 #
 # Planner e runner usam esta mesma classe de propósito: foi cópia divergente da mesma regra que
 # já produziu bug antes neste subsistema.
@@ -36,7 +37,7 @@ class Crm::FollowUps::CadenceAnchor
 
     mensagens = Crm::Ai::Ligacoes.com_linhas(@conversation.messages.sem_importadas.where(private: false),
                                              @conversation.account_id, @conversation.id)
-                                 .reorder(id: :desc).limit(SCAN_LIMIT).to_a
+    mensagens = ::Waha::ListaDeTransmissao.sem_as_da_equipe(mensagens).reorder(id: :desc).limit(SCAN_LIMIT).to_a
     ligacoes = Crm::Ai::Ligacoes::Leitura.new(@conversation.account_id).carregar(mensagens)
     mensagens.find { |message| conta?(message, ligacoes) }&.created_at
   end

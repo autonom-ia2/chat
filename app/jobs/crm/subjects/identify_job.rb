@@ -57,8 +57,10 @@ class Crm::Subjects::IdentifyJob < ApplicationJob
     return 'mensagem_sumida' if message.blank?
 
     # Vale também para a mensagem recuperada pelo WhatsApp Híbrido (#1638): se o cliente já mandou outra depois, a
-    # decisão da mais nova manda e a recuperada não é perguntada de novo.
-    return mais_nova! if conversation.messages.sem_importadas.incoming.exists?(id: (message.id + 1)..)
+    # decisão da mais nova manda e a recuperada não é perguntada de novo. A de lista de transmissão que ficou com a
+    # equipe não é resposta do cliente (#4265): não toma a vez desta.
+    recebidas = ::Waha::ListaDeTransmissao.sem_as_da_equipe(conversation.messages.sem_importadas.incoming)
+    return mais_nova! if recebidas.exists?(id: (message.id + 1)..)
 
     decidir(conversation, message)
   end
