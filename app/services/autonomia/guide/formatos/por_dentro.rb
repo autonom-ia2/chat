@@ -98,7 +98,7 @@ class Autonomia::Guide::Formatos::PorDentro
   end
 
   def pelo_esquema(esquema, valor, caminho)
-    Esquemas.validador(esquema).validate(valor).map do |erro|
+    Esquemas.validador(::Autonomia::Guide::Formatos::SoORamoEscolhido.de(esquema)).validate(valor).map do |erro|
       motivo, validos = explicar(erro)
       { caminho: "#{caminho}#{erro['data_pointer']}", motivo: com_descricao(motivo, erro['schema']), validos: validos }.compact
     end
