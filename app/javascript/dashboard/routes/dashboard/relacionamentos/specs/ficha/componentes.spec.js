@@ -86,6 +86,10 @@ const card = (id, extra = {}) => ({
 // Com a máquina carregada, o primeiro mount do arquivo passa dos 5 s padrão.
 vi.setConfig({ testTimeout: 30000 });
 
+// A data do ano corrente sai sem o ano: o dia do teste fica parado.
+beforeEach(() => vi.setSystemTime(AGORA));
+afterEach(() => vi.useRealTimers());
+
 describe('CabecalhoDaPessoa', () => {
   const montar = props =>
     mount(CabecalhoDaPessoa, { props, global: { stubs } });

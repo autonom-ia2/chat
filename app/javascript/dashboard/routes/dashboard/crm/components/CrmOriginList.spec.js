@@ -30,6 +30,10 @@ const SCRIPT_SCHEME = ['java', 'script:'].join('');
 const mountList = campaigns => mount(CrmOriginList, { props: { campaigns } });
 
 describe('CrmOriginList', () => {
+  // The short date has no year only within the current year.
+  beforeEach(() => vi.setSystemTime(new Date('2026-07-20T12:00:00Z')));
+  afterEach(() => vi.useRealTimers());
+
   it('lists every touch in the order received, marking first and last', () => {
     const wrapper = mountList([ctwaTouch, siteTouch]);
     const touches = wrapper.findAll('[data-crm-origin-touch]');

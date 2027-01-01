@@ -116,6 +116,8 @@ const abrirGaveta = async (w, seguro) => {
 };
 
 beforeEach(() => {
+  // A data do ano corrente sai sem o ano: o dia do teste fica parado.
+  vi.setSystemTime(new Date(2026, 10, 12, 12));
   // "Ver PDF" pede o link e, no teste, não abre aba nenhuma.
   abrirPdf.mockImplementation(async pedirLink => {
     try {
@@ -129,6 +131,7 @@ beforeEach(() => {
 afterEach(() => {
   aberta?.unmount();
   aberta = null;
+  vi.useRealTimers();
 });
 
 describe('os seguros de quem está na conversa', () => {
