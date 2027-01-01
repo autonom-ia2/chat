@@ -17,7 +17,7 @@ export const PROBLEMAS = ['sem_canal', 'pausado', 'conexao', 'sem_produto'];
 
 // A conexão vista do Agente. A tela é escolhida pela CAUSA antes do status (a mesma regra da aba Conexão): senha só
 // com `credential_rejected`, vagas só com `sessions_full`; `offline` sem causa conhecida é o Aggilizador fora.
-//   pronta | nao_lida | sem_conexao | conectando | senha | vagas | recusou | caiu | fora | suporte
+//   pronta | nao_lida | sem_conexao | conectando | senha | vagas | recusou | caiu | fora | bloqueado | suporte
 export const situacaoDaConexao = dados => {
   if (!dados?.status) return 'nao_lida';
   const { status } = dados;
@@ -32,6 +32,8 @@ export const situacaoDaConexao = dados => {
   ) {
     return 'fora';
   }
+  // O Aggilizador não deixa a plataforma entrar (#3955): já está com a gente, e a pessoa não tem o que pedir.
+  if (causa === FAILURE_CAUSES.ACCESS_BLOCKED) return 'bloqueado';
   if (causa) return 'suporte';
   if (status === CONNECTION_STATES.NOT_CONFIGURED) return 'sem_conexao';
   // Lendo os produtos de novo ("Conferir agora"): a conexão já foi lida uma vez e continua valendo.

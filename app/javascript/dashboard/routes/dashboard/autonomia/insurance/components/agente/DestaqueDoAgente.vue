@@ -238,6 +238,17 @@ const conexaoDoTopo = situacao => {
         pode: true,
         ajudaDepois: tentativas.value > 0 && !conferindo.value,
       };
+    case 'bloqueado':
+      return {
+        tom: 'azul',
+        icone: 'i-lucide-wrench',
+        titulo: t(`${c}.BLOQUEADO.TITULO`),
+        texto: t(`${c}.BLOQUEADO.TEXTO`, com.value),
+        botao: t(`${c}.BLOQUEADO.BOTAO`),
+        acao: 'ajuda',
+        secundario: true,
+        pode: true,
+      };
     default:
       return {
         tom: 'ambar',

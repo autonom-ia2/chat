@@ -186,7 +186,7 @@ class Autonomia::Insurance::Connections::Sync
     {
       'last_failure' => saudavel ? nil : sanitize_deep(payload['failure']),
       'last_evidence' => sanitize_deep(payload['evidence']),
-      'layers' => sanitize_deep(payload['layers'])
+      'layers' => @camadas = sanitize_deep(payload['layers'])
     }
   end
 
@@ -271,7 +271,9 @@ class Autonomia::Insurance::Connections::Sync
 
     @connection.with_lock do
       metadata = @connection.metadata.to_h
-      metadata = metadata.merge('last_failure' => failure_gravavel(failure)) unless failure == :manter
+      unless failure == :manter
+        metadata = metadata.merge(::Autonomia::Insurance::Connections::CamadasDaFalha.diagnostico(sanitize_deep(failure), @camadas))
+      end
       contada = failure == :manter || !recusa_nova ? nil : failure
       @connection.update!(atributos.merge(metadata: com_acompanhamento(metadata, status, contada)))
       ::Autonomia::Insurance::SenhaRecusada.acompanhar!(@connection)
@@ -333,12 +335,6 @@ class Autonomia::Insurance::Connections::Sync
     return :manter if erro.causa == :espera_do_login
 
     erro.details.to_h['failure']
-  end
-
-  # Só Hash é diagnóstico: um adapter que mandasse texto no lugar viraria `last_failure` String, e a
-  # tela e o healthcheck leem chaves dele.
-  def failure_gravavel(failure)
-    failure.is_a?(Hash) && failure.present? ? sanitize_deep(failure) : nil
   end
 
   def sanitize(message)

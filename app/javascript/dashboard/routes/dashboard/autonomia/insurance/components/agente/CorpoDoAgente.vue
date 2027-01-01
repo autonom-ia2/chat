@@ -47,7 +47,15 @@ const {
 // e "volta a valer" (como na aba Conexão); sem produto não há lista; o rodapé em pausa não fala em pausar, e sem canal
 // não aparece.
 const P = `${NS}.PROBLEMA`;
-const CONEXAO_PARADA = ['senha', 'vagas', 'recusou', 'caiu', 'fora', 'suporte'];
+const CONEXAO_PARADA = [
+  'senha',
+  'vagas',
+  'recusou',
+  'caiu',
+  'fora',
+  'bloqueado',
+  'suporte',
+];
 const oQueCota = computed(() => {
   const com = { agente: nome.value };
   if (estado.value === 'sem_produto') return null;
