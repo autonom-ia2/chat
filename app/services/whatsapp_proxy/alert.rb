@@ -17,7 +17,7 @@ module WhatsappProxy::Alert
   SO_NO_LOG = %w[sessao_fora_24h aparelho_desvinculado sessao_instavel_trocada ip_em_quarentena troca_desfeita motor_indisponivel
                  falha_geral_fim falha_geral_perdida credencial_mascarada proxy_manual_detectado].freeze
 
-  # data: session:, ip:, pool:, count:, total:, date:, hours:, serving:, free:, stranded:, stopped:, without_proxy: — viram
+  # data: session:, ip:, pool:, count:, total:, date:, hours:, minutes:, serving:, free:, stranded:, stopped:, without_proxy: — viram
   # o texto do aviso já higienizados; subject: e window: trocam o assunto e a janela do limite de frequência.
   def notify!(code, message, level: :warning, **data)
     Rails.logger.public_send(level == :error ? :error : :warn, "[whatsapp_proxy][alerta] #{code}: #{message}")
@@ -53,7 +53,8 @@ module WhatsappProxy::Alert
     owner = data[:session] && WhatsappProxy::SessionOwner.find(data[:session])
     { caixa: owner&.inbox_id, conta: owner&.account_id, ip: mask(data[:ip]), plano: data[:pool], n: data[:count],
       total: data[:total], data: data[:date], horas: data[:hours], servem: data[:serving], livres: data[:free],
-      presos: data[:stranded], parados: data[:stopped], sem_proxy: data[:without_proxy] }.transform_values { |value| value.nil? ? '—' : value }
+      presos: data[:stranded], parados: data[:stopped], sem_proxy: data[:without_proxy],
+      minutos: data[:minutes] }.transform_values { |value| value.nil? ? '—' : value }
   end
 
   # "10.20.30.40:6000" → "10.20.x.x": dá para achar o IP no painel da Webshare sem expô-lo inteiro.

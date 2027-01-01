@@ -2,7 +2,7 @@ require 'rails_helper'
 
 RSpec.describe WhatsappProxy::ApplyJob do
   let(:webshare) { instance_double(Webshare::Client, configured?: true, replacements: {}) }
-  let(:client) { instance_double(Waha::Client, update_session: {}, list_sessions: [], list_apps: []) }
+  let(:client) { instance_double(Waha::Client, update_session: {}, list_sessions: [], list_apps: [], probe_proxy: {}) }
   let(:proxy) { webshare_proxy(id: 2, address: '10.0.0.2') }
   let(:account) { create(:account) }
   let(:session) { '5511900000001' }
@@ -51,6 +51,20 @@ RSpec.describe WhatsappProxy::ApplyJob do
       .with(session, config: hash_including('proxy' => hash_including('server' => '10.0.0.2:6000'))).once
     expect(WhatsappProxy::Assignment.last).to have_attributes(credential_digest: proxy.credential_digest, previous_proxy_address: nil,
                                                               previous_pool: nil, apply_failures: 0)
+  end
+
+  # #4278: a troca espera na fila, e o número volta sozinho no IP que tinha falhado no teste.
+  it 'cancels the change, without touching the engine, when the number came back on its own' do
+    moved_from_old!
+    WhatsappProxy::Quarantine.no_answer!('10.0.0.9', 'datacenter')
+    allow(client).to receive(:get_session).and_return(remote(server: '10.0.0.9:6000', username: 'x'))
+
+    described_class.perform_now(session)
+
+    expect(client).not_to have_received(:update_session)
+    expect(WhatsappProxy::Assignment.last).to have_attributes(proxy_address: '10.0.0.9', webshare_proxy_id: '9', previous_pool: nil,
+                                                              apply_failures: 0, apply_scheduled_at: nil)
+    expect(WhatsappProxy::Quarantine.addresses).to be_empty
   end
 
   it 'confirms without PUT when the engine already has this proxy; the backoff, already over, is cleared' do

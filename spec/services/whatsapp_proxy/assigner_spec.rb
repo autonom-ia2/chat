@@ -3,7 +3,7 @@ require 'rails_helper'
 RSpec.describe WhatsappProxy::Assigner do
   let(:account) { create(:account) }
   let(:other_account) { create(:account) }
-  let(:engine) { instance_double(Waha::Client, list_sessions: []) }
+  let(:engine) { instance_double(Waha::Client, list_sessions: [], probe_proxy: {}) }
   let(:isp_list) { [] }
   let(:datacenter_list) { [] }
   let(:assigner) do
@@ -275,6 +275,117 @@ RSpec.describe WhatsappProxy::Assigner do
 
       expect(assigner.for('5511900000001')).to be_nil
       expect(WhatsappProxy::Assignment.count).to eq(0)
+    end
+  end
+
+  # #4278: a Webshare chama de válido um IP que o servidor do motor não alcança.
+  describe 'IP tested from the engine before it is given' do
+    let(:campinas) { webshare_proxy(id: 5, address: '10.0.0.5', city: 'Campinas') }
+    let(:datacenter_list) { [sao_paulo, rio, campinas] }
+
+    before { waha_session!('5511900000001', account) }
+
+    def connected_on(name, proxy, owner: other_account)
+      waha_session!(name, owner)
+      assign_proxy!(name, proxy, account: owner)
+      { 'name' => name, 'status' => 'WORKING', 'config' => { 'proxy' => { 'server' => proxy.server } } }
+    end
+
+    it 'skips the IP that does not answer, quarantines it with its own reason and gives the next one' do
+      stub_probe(engine, dead: ['10.0.0.2'])
+
+      expect(assigner.for('5511900000001').address).to eq('10.0.0.1')
+      expect(WhatsappProxy::Quarantine.sole).to have_attributes(proxy_address: '10.0.0.2', reason: WhatsappProxy::Quarantine::NO_ANSWER)
+    end
+
+    it 'does not condemn an IP on a single failed attempt' do
+      attempts = Hash.new(0)
+      allow(engine).to receive(:probe_proxy) do |config, **|
+        first_of_sao_paulo = config[:server] == '10.0.0.2:6000' && (attempts[config[:server]] += 1) == 1
+        first_of_sao_paulo ? { 'ok' => false, 'error' => { 'code' => 'PROXY_TIMEOUT' } } : { 'ok' => true }
+      end
+
+      expect(assigner.for('5511900000001').address).to eq('10.0.0.2')
+      expect(WhatsappProxy::Quarantine.count).to eq(0)
+    end
+
+    it 'behaves as before when the engine cannot tell (down, without the test, strange answer)' do
+      [Waha::Client::NotFound.new('404'), Waha::Client::Timeout.new('x')].each do |error|
+        allow(engine).to receive(:probe_proxy).and_raise(error)
+        expect(described_class.new(engine: engine, pools: { isp: fake_pool('isp', []), datacenter: fake_pool('datacenter', datacenter_list) })
+                 .for('5511900000001').address).to eq('10.0.0.2')
+        WhatsappProxy::Assignment.delete_all
+      end
+
+      allow(engine).to receive(:probe_proxy).and_return('<html>')
+      expect(assigner.for('5511900000001').address).to eq('10.0.0.2')
+      expect(WhatsappProxy::Quarantine.count).to eq(0)
+    end
+
+    it 'with almost nothing answering, blames the network: nothing in quarantine, an alert, and the IP of before' do
+      stub_probe(engine, dead: %w[10.0.0.1 10.0.0.2 10.0.0.5])
+
+      log = capture_log { expect(assigner.for('5511900000001').address).to eq('10.0.0.2') }
+
+      expect(WhatsappProxy::Quarantine.count).to eq(0)
+      expect(log).to include('ips_sem_resposta')
+      expect(log).not_to include('senha-', 'user-')
+    end
+
+    it 'waits for an IP when the network is fine and no free IP answers' do
+      allow(engine).to receive(:list_sessions).and_return([connected_on('5511900000051', campinas)])
+      datacenter_list.delete(rio)
+      stub_probe(engine, dead: ['10.0.0.2'])
+
+      expect(assigner.for('5511900000001')).to be_nil
+      expect(assigner.waiting_for_ip?('5511900000001')).to be(true)
+      expect(WhatsappProxy::Assignment.find_by(session_name: '5511900000001')).to be_nil
+    end
+
+    it 'stops at the limit of tests of one request, without giving an IP nobody tested' do
+      free = (11..18).map { |i| webshare_proxy(id: i, address: "10.0.1.#{i}") }
+      used = (21..23).map { |i| webshare_proxy(id: i, address: "10.0.1.#{i}") }
+      datacenter_list.replace(free + used)
+      allow(engine).to receive(:list_sessions).and_return(used.map { |proxy| connected_on("55119000000#{proxy.id}", proxy, owner: create(:account)) })
+      stub_probe(engine, dead: free.map(&:address))
+
+      with_modified_env(WEBSHARE_DATACENTER_PROXY_ADDRESSES: datacenter_list.map(&:address).join(',')) do
+        expect(assigner.for('5511900000001')).to be_nil
+      end
+
+      expect(assigner.waiting_for_ip?('5511900000001')).to be(true)
+      expect(assigner.exhausted?('5511900000001')).to be(false)
+    end
+
+    it 'tests outside the database lock, and chooses again when someone took the IP meanwhile' do
+      locked = false
+      allow(WhatsappProxy::Assignment).to receive(:exclusively).and_wrap_original do |original, &block|
+        locked = true
+        original.call(&block)
+      ensure
+        locked = false
+      end
+      tested_under_lock = false
+      tested = []
+      probe = instance_double(WhatsappProxy::Probe, answers?: false)
+      allow(probe).to receive(:known?) { |proxy| tested.include?(proxy.address) }
+      allow(probe).to receive(:test!) do |proxies|
+        tested_under_lock ||= locked
+        connected_on('5511900000052', sao_paulo) if tested.empty?
+        tested.concat(proxies.map(&:address))
+      end
+      allow(assigner).to receive(:probe).and_return(probe)
+
+      expect(assigner.for('5511900000001').address).to eq('10.0.0.1')
+      expect(tested_under_lock).to be(false)
+    end
+
+    it 'does not test the IP the number already has' do
+      assign_proxy!('5511900000001', rio, account: account)
+
+      assigner.for('5511900000001')
+
+      expect(engine).not_to have_received(:probe_proxy)
     end
   end
 

@@ -29,6 +29,7 @@ module Waha
     LIMITE_DA_TELA = { timeout: 3, max_retries: 0 }.freeze
 
     include Waha::Client::FotoDePerfil
+    include Waha::Client::SemCredencial
     prepend Waha::Client::SemIpNaoLiga
 
     def initialize(config: Waha::Config)
@@ -177,6 +178,8 @@ module Waha
     include Waha::Client::Ligacoes
     # ---- ESPERA E PASSAGEM DA LIGAÇÃO (#3512): Waha::Client::Espera ----
     include Waha::Client::Espera
+    # ---- TESTE DO PROXY A PARTIR DO MOTOR (#4278): Waha::Client::TesteDeProxy ----
+    include Waha::Client::TesteDeProxy
 
     # ---- APPS (conector de mensagens): Waha::Client::Apps ----
     include Waha::Client::Apps
@@ -264,10 +267,6 @@ module Waha
       raise Error, "WAHA #{method.upcase} #{path} falhou: #{scrub(e.message, body)}"
     end
 
-    def error_detail(response, body)
-      scrub(scrub("#{response.code}: #{response.body.to_s[0, 300]}", body), parsed_or_nil(response))
-    end
-
     def motivo_do_corpo(response)
       corpo = parsed_or_nil(response)
       corpo['error'].to_s.presence if corpo.is_a?(Hash)
@@ -277,14 +276,6 @@ module Waha
       response.parsed_response
     rescue StandardError
       nil
-    end
-
-    # A credencial do proxy da sessão (#1516) vai no corpo do pedido e volta em claro nas respostas do motor: se aparecer
-    # num erro (pedido ou resposta), não chega ao log.
-    def scrub(text, body)
-      proxy = body.is_a?(Hash) ? body.with_indifferent_access.dig(:config, :proxy) : nil
-      secrets = proxy.is_a?(Hash) ? proxy.values_at(:password, :username).compact_blank.map(&:to_s) : []
-      secrets.reduce(text.to_s) { |scrubbed, secret| scrubbed.gsub(secret, '[FILTERED]') }
     end
 
     # GET cru (bytes) para imagens.

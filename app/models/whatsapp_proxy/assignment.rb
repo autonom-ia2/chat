@@ -130,8 +130,12 @@ class WhatsappProxy::Assignment < ApplicationRecord
   def revert_failed_apply!(credential_digest: previous_credential_digest)
     return update!(failure.merge(apply_scheduled_at: nil)) unless awaiting_confirmation?
 
-    restored = PREVIOUS.transform_values { |previous| self[previous] }
-    update!(restored.merge(settled).merge(failure).merge(credential_digest: credential_digest))
+    update!(previous_state.merge(settled).merge(failure).merge(credential_digest: credential_digest))
+  end
+
+  # O número voltou sozinho no IP de antes, com a troca ainda na fila (#4278): fica nele, sem contar falha.
+  def stay_on_previous!
+    update!(previous_state.merge(settled))
   end
 
   # Antes do PUT: o IP que o motor usa de fato vira o estado guardado, se ainda não há um (troca que resolveu o mesmo
@@ -181,6 +185,10 @@ class WhatsappProxy::Assignment < ApplicationRecord
   end
 
   private
+
+  def previous_state
+    PREVIOUS.transform_values { |previous| self[previous] }
+  end
 
   def one_account_per_ip
     return unless self.class.sharing_ip(proxy_address, except_session: session_name).where.not(account_id: account_id).exists?

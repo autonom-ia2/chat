@@ -17,6 +17,15 @@ module WebshareProxyHelpers
                                                                             replacements: replacements))
   end
 
+  # O teste de IP feito pelo motor (#4278): os endereços de `dead` não respondem; os outros, sim. `dead` pode mudar no meio do teste.
+  def stub_probe(engine, dead: [], code: 'PROXY_TIMEOUT')
+    allow(engine).to receive(:probe_proxy) do |config, **|
+      next { 'ok' => true, 'status' => 200 } unless dead.include?(WhatsappProxy::Server.host(config[:server]))
+
+      { 'ok' => false, 'error' => { 'code' => code } }
+    end
+  end
+
   # Sessão WAHA comum (canal API provider=waha) de uma conta.
   def waha_session!(name, account)
     create(:channel_api, account: account, additional_attributes: { 'provider' => 'waha', 'session' => name })

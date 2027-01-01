@@ -51,9 +51,41 @@ module WhatsappProxy::Health
     redis { ::Redis::Alfred.set(off_since_key(session_name), Time.current.to_i.to_s, nx: true, ex: OFF_SINCE_TTL) }
   end
 
-  def off_for_long?(session_name)
+  # No começo de cada rodada, para todos, também em falha geral (#4278): sem isto, quem ficou preso nela parecia recém-caído.
+  def track_off!(session_name, status)
+    return mark_off(session_name) if UNSTABLE_STATUSES.include?(status)
+
+    clear_off!(session_name) if status == 'WORKING'
+  end
+
+  def off_since(session_name)
     since = redis { ::Redis::Alfred.get(off_since_key(session_name)) }
-    since.present? && Time.zone.at(since.to_i) < OFF_LONG.ago
+    Time.zone.at(since.to_i) if since.present?
+  end
+
+  def off_for?(session_name, duration)
+    since = off_since(session_name)
+    since.present? && since <= duration.ago
+  end
+
+  def off_for_long?(session_name)
+    off_for?(session_name, OFF_LONG)
+  end
+
+  # Um reinício por dia da sessão presa com o IP respondendo (#4278). false também com o Redis fora: sem contar, não reinicia.
+  RESTART_COOLDOWN = 24.hours.to_i
+
+  def claim_restart!(session_name)
+    redis { ::Redis::Alfred.set(restart_key(session_name), Time.current.to_i.to_s, nx: true, ex: RESTART_COOLDOWN) } ? true : false
+  end
+
+  def restarted_at(session_name)
+    at = redis { ::Redis::Alfred.get(restart_key(session_name)) }
+    Time.zone.at(at.to_i) if at.present?
+  end
+
+  def restart_key(session_name)
+    "whatsapp_proxy:restart:#{session_name}"
   end
 
   def off_since_key(session_name)

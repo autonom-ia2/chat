@@ -24,6 +24,7 @@ RSpec.describe WhatsappProxy::ReconcileJob do
     allow(Webshare::Client).to receive(:new).with(pool: 'isp').and_return(isp)
     allow(Webshare::Client).to receive(:new).with(pool: 'datacenter').and_return(datacenter)
     allow(Waha::Client).to receive(:new).and_return(engine)
+    allow(engine).to receive(:probe_proxy).and_return({}) # "não sei": tudo como antes do teste de IP (#4278)
     allow(engine).to receive(:list_sessions) { engine_view(statuses, engine: engine_state, passwords: passwords, extra: extra_sessions) }
   end
 
@@ -296,7 +297,8 @@ RSpec.describe WhatsappProxy::ReconcileJob do
       expect(log.scan('[alerta] falha_geral_fim:').size).to eq(1)
     end
 
-    it 'keeps a long outage as an outage: 3 of 4 IPs off for 2 hours → no quarantine, no change (HIGH1)' do
+    # Até a #4278, uma falha geral longa nunca trocava IP, e quem estava num IP morto ficava preso. Sem prova do teste, segue assim.
+    it 'keeps a long outage as an outage: 3 of 4 IPs off for 2 hours, test without an answer → no quarantine, no change (HIGH1)' do
       start = Time.current
       travel_to(start) { round(proxied('WORKING', 'WORKING', 'WORKING', 'WORKING')) }
       log = capture_log do
@@ -308,6 +310,21 @@ RSpec.describe WhatsappProxy::ReconcileJob do
       expect(log.scan('[alerta] falha_geral:').size).to eq(1)
       episode_id = JSON.parse(Redis::Alfred.get(WhatsappProxy::Outage.episode_key('datacenter')))['id']
       expect(Redis::Alfred.ttl("whatsapp_proxy:alert:falha_geral:#{episode_id}")).to be > 1.hour.to_i
+    end
+
+    it 'during a long outage, moves the numbers whose IP does not answer the engine, and only them (#4278)' do
+      (1..4).each { |i| Redis::Alfred.delete("whatsapp_proxy:off_since:551190000010#{i}") }
+      stub_probe(engine, dead: %w[10.0.0.1 10.0.0.2])
+      start = Time.current
+      travel_to(start) { round(proxied('WORKING', 'WORKING', 'WORKING', 'WORKING')) }
+      (1..2).each { |step| travel_to(start + (step * 10).minutes) { round(proxied('STARTING', 'STARTING', 'FAILED', 'WORKING')) } }
+      expect(scheduled_sessions).to be_empty
+
+      travel_to(start + 30.minutes) { round(proxied('STARTING', 'STARTING', 'FAILED', 'WORKING')) }
+
+      expect(WhatsappProxy::Outage.active?('datacenter')).to be(true)
+      expect(scheduled_sessions).to contain_exactly('5511900000101', '5511900000102')
+      expect(WhatsappProxy::Quarantine.addresses).to contain_exactly('10.0.0.1', '10.0.0.2')
     end
 
     it 'never stays silent: a 13 h outage sends 1 start, 2 still-on and 1 end alerts' do

@@ -9,7 +9,7 @@
 class WhatsappProxy::Migrator
   Result = Struct.new(:outcome, :detail)
 
-  def initialize(client: Waha::Client.new, assigner: WhatsappProxy::Assigner.new, updater: nil)
+  def initialize(client: Waha::Client.new, assigner: WhatsappProxy::Assigner.new(pace: WhatsappProxy::Probe::JOB), updater: nil)
     @client = client
     @assigner = assigner
     @updater = updater || WhatsappProxy::SessionUpdater.new(client: client)

@@ -72,6 +72,21 @@ RSpec.describe WhatsappProxy::Alert do
       expect(described_class::SO_NO_LOG).to all(satisfy { |code| log.include?("[alerta] #{code}") })
     end
 
+    # #4278: o aviso diz a caixa, há quanto tempo e o que fazer, sem termo técnico nem dado da pessoa.
+    it 'says in plain words which inbox did not come back, for how long and what to do', :aggregate_failures do
+      channel
+      platform.update!(locale: 'pt_BR')
+      Redis::Alfred.delete('whatsapp_proxy:alert:numero_nao_voltou:5511987654321')
+      with_modified_env(WHATSAPP_PROXY_ALERT_ACCOUNT_ID: platform.id.to_s) do
+        described_class.notify!('numero_nao_voltou', 'x', level: :error, session: '5511987654321', minutes: 130)
+      end
+
+      aviso = avisos(platform).sole
+      expect(aviso.gravidade).to eq('urgente')
+      expect(aviso.texto).to include("a caixa #{channel.inbox.id}", 'há 2 horas', 'O que fazer', 'QR Code')
+      expect(aviso.texto).not_to include('5511987654321', channel.inbox.name)
+    end
+
     it 'only logs without the variable' do
       channel
       log = capture_log do

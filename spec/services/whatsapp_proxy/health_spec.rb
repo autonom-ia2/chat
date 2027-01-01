@@ -59,6 +59,17 @@ RSpec.describe WhatsappProxy::Health do
     expect(described_class.drops(session)).to eq(1)
   end
 
+  it 'restarts at most once a day, and never with Redis down (#4278)' do
+    Redis::Alfred.delete("whatsapp_proxy:restart:#{session}")
+
+    expect([described_class.claim_restart!(session), described_class.claim_restart!(session)]).to eq([true, false])
+    expect(described_class.restarted_at(session)).to be_within(5.seconds).of(Time.current)
+
+    Redis::Alfred.delete("whatsapp_proxy:restart:#{session}")
+    allow(Redis::Alfred).to receive(:set).and_raise(Redis::CannotConnectError)
+    expect(described_class.claim_restart!(session)).to be(false)
+  end
+
   it 'never swaps when Redis is down' do
     allow(Redis::Alfred).to receive_messages(incr: nil, get: nil)
     allow(Redis::Alfred).to receive(:incr).and_raise(Redis::CannotConnectError)

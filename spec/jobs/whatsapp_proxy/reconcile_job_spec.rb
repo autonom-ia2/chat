@@ -25,6 +25,7 @@ RSpec.describe WhatsappProxy::ReconcileJob do
     allow(Webshare::Client).to receive(:new).with(pool: 'isp').and_return(isp)
     allow(Webshare::Client).to receive(:new).with(pool: 'datacenter').and_return(datacenter)
     allow(Waha::Client).to receive(:new).and_return(engine)
+    allow(engine).to receive(:probe_proxy).and_return({}) # "não sei": tudo como antes do teste de IP (#4278)
     allow(engine).to receive(:list_sessions) { engine_view(statuses, engine: engine_state, passwords: passwords, extra: extra_sessions) }
   end
 
@@ -444,7 +445,8 @@ RSpec.describe WhatsappProxy::ReconcileJob do
     expect(log).to include('[alerta] webshare_indisponivel')
   end
 
-  it 'changes at most MAX_CHANGES sessions per run and warns when the whole list changed' do
+  # #4278: quem está fora com o IP sumido não fica preso ao limite de 5 por rodada; sai em grupos de 5 por minuto.
+  it 'changes every number that is off with its IP gone, in groups, and warns when the whole list changed' do
     7.times do |i|
       owner = create(:account)
       name = "55119000000#{i}0"
@@ -455,9 +457,23 @@ RSpec.describe WhatsappProxy::ReconcileJob do
 
     log = capture_log { described_class.perform_now }
 
-    expect(apply_jobs.size).to eq(described_class::MAX_CHANGES)
+    waits = scheduled_sessions.map { |name| ((scheduled_at(name) - Time.current) / 60).round }
+    expect(waits.tally).to eq(0 => described_class::MASS_GROUP, 1 => 2)
     expect(log).to include('troca_em_massa')
     expect(log).not_to include('senha-')
+  end
+
+  it 'keeps MAX_CHANGES and the spacing for numbers that are connected' do
+    7.times do |i|
+      waha!("55119000000#{i}0", create(:account), proxy: webshare_proxy(id: i + 1, address: "10.0.0.#{i + 1}"))
+      clear_counters("55119000000#{i}0")
+    end
+    allow(datacenter).to receive(:proxies).and_return((1..10).map { |i| webshare_proxy(id: i + 100, address: "10.1.0.#{i}") })
+
+    2.times { described_class.perform_now }
+
+    expect(apply_jobs.size).to eq(described_class::MAX_CHANGES)
+    expect(scheduled_sessions.map { |name| scheduled_at(name) }.min).to be >= (described_class::SPACING - 5.seconds).from_now
   end
 
   it 'skips sessions the engine does not have and deletes assignments without an inbox' do
