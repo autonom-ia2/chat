@@ -501,7 +501,7 @@ RSpec.describe Waha::InboxProvisioner do
       end
 
       it 'gives the new inbox a datacenter IP through the real Assigner (fake Webshare and engine)' do
-        engine = instance_double(Waha::Client, list_sessions: [])
+        engine = instance_double(Waha::Client, list_sessions: [], probe_proxy: { 'ok' => true })
         datacenter = fake_pool('datacenter', [webshare_proxy(id: 3, address: '10.0.0.3'), webshare_proxy(id: 4, address: '10.0.0.4')])
         real = WhatsappProxy::Assigner.new(engine: engine, pools: { isp: fake_pool('isp', []), datacenter: datacenter })
         WhatsappProxy::Assignment.create!(session_name: 'outra', account_id: create(:account).id, pool: 'datacenter',

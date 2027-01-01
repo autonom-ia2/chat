@@ -50,10 +50,12 @@ RSpec.describe Whatsapp::Templates::FotoDoEnvio do
       contact_inbox = create(:contact_inbox, contact: contact, inbox: inbox, source_id: '5511987654321')
       create(:conversation, account: account, inbox: inbox, contact: contact, contact_inbox: contact_inbox)
     end
+    # Sempre à frente: a oferta vencida é recusada no envio.
+    let(:validade) { 1.week.from_now.to_i }
     let(:message) do
       params = { content: 'Oi Ana, aproveite.', private: false,
                  template_params: { name: 'oferta_relampago', language: 'pt_BR', category: 'MARKETING',
-                                    processed_params: { body: { '1' => 'Ana' }, limited_time_offer: { expiration_time_ms: 1_798_761_600_000 },
+                                    processed_params: { body: { '1' => 'Ana' }, limited_time_offer: { expiration_time_ms: validade * 1000 },
                                                         buttons: [{ type: 'copy_code', parameter: 'SEGREDO9' },
                                                                   { type: 'url', parameter: 'AB3K' }] } } }
       Messages::MessageBuilder.new(agent, conversation, ActionController::Parameters.new(params)).perform
@@ -65,7 +67,7 @@ RSpec.describe Whatsapp::Templates::FotoDoEnvio do
       Whatsapp::SendOnWhatsappService.new(message: message).perform
 
       expect(enviado_de(message)).to eq(
-        'versao' => 1, 'oferta' => { 'texto' => 'Só hoje!', 'expira_em' => 1_798_761_600 },
+        'versao' => 1, 'oferta' => { 'texto' => 'Só hoje!', 'expira_em' => validade },
         'botoes' => [{ 'tipo' => 'copy_code', 'texto' => 'Copiar código' },
                      { 'tipo' => 'url', 'texto' => 'Ver proposta', 'url' => 'https://loja.com.br/b/AB3K' }]
       )

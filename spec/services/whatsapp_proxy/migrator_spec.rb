@@ -7,7 +7,7 @@ RSpec.describe WhatsappProxy::Migrator do
   let(:client) { instance_double(Waha::Client) }
   let(:updater) { instance_double(WhatsappProxy::SessionUpdater) }
   let(:assigner) do
-    WhatsappProxy::Assigner.new(engine: instance_double(Waha::Client, list_sessions: []),
+    WhatsappProxy::Assigner.new(engine: instance_double(Waha::Client, list_sessions: [], probe_proxy: {}),
                                 pools: { datacenter: fake_pool('datacenter', [proxy]), isp: fake_pool('isp', []) })
   end
   let(:migrator) { described_class.new(client: client, assigner: assigner, updater: updater) }

@@ -190,6 +190,19 @@ RSpec.describe Waha::Client do
     }
   end
 
+  it 'never puts a proxy credential in the reason of the error either (#4278)' do
+    secret = 'outra-chave'
+    body = { error: "proxy outro-user:#{secret} recusado", config: { proxy: { username: 'outro-user', password: secret } } }
+    stub_request(:get, 'https://waha.example/api/sessions/5511999999999')
+      .to_return(status: 409, headers: { 'Content-Type' => 'application/json' }, body: body.to_json)
+
+    expect { client.get_session('5511999999999') }.to raise_error(described_class::Error) { |error|
+      expect([error.message, error.motivo]).to all(include('[FILTERED]'))
+      expect([error.message, error.motivo].join).not_to include(secret)
+      expect([error.message, error.motivo].join).not_to include('outro-user')
+    }
+  end
+
   describe 'espera da ligação dentro do pedido da tela (#3599)' do
     let(:url) { 'https://waha.example/api/s1/c2y/calls/C1/hold' }
 

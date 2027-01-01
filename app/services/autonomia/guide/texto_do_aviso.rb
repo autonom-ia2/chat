@@ -83,12 +83,18 @@ class Autonomia::Guide::TextoDoAviso
     end
   end
 
-  # Alerta do proxy do WhatsApp (#1516): só nº de caixa/conta, plano e IP mascarado.
+  # Alerta do proxy do WhatsApp (#1516): só nº de caixa/conta, plano e IP mascarado. `tempo`: há quanto tempo está fora (#4278).
   def whatsapp_proxy(codigo, detalhes)
-    I18n.with_locale(@locale) { t("whatsapp_proxy.#{codigo}", **detalhes) }
+    I18n.with_locale(@locale) { t("whatsapp_proxy.#{codigo}", **detalhes, tempo: tempo_fora(detalhes[:minutos])) }
   end
 
   private
+
+  def tempo_fora(minutos)
+    return '—' unless minutos.is_a?(Integer)
+
+    minutos < 60 ? t('tempo_fora.minutos', count: minutos) : t('tempo_fora.horas', count: minutos / 60)
+  end
 
   # O aviso de gasto que ficou para o resumo do dia seguinte: o "hoje" dele já passou, e fica só a data (#4085).
   def gasto_adiado(aviso)

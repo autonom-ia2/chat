@@ -3,12 +3,13 @@
 # - um IP por CONTA, até N números por IP (WHATSAPP_PROXY_MAX_NUMBERS_PER_IP, padrão 3): número novo reaproveita o IP da
 #   conta que ainda tem vaga; senão pega um IP livre (São Paulo primeiro). Duas contas nunca no mesmo IP;
 # - IP livre = da fatia desta stack, fora da tabela e fora do que o próprio motor já usa (proxy posto à mão sem registro);
+# - IP novo só é gravado depois de responder a um teste feito pelo motor (#4278, WhatsappProxy::Probe); "não sei" não impede;
 # - número importado (proxy posto à mão) só muda de plano/conta com WHATSAPP_PROXY_AUTO_MIGRATE=true; IP morto se troca.
 # `for` devolve o proxy da sessão ou nil (recurso desligado, sem chave, sessão sem dono, API ou motor fora, plano sem IP
 # livre, proxy externo, erro inesperado). O recurso só liga com WHATSAPP_PROXY_ENABLED=true.
 # A credencial só existe no Webshare::Proxy em memória: nada de usuário/senha em banco, Redis ou log.
 class WhatsappProxy::Assigner
-  SAO_PAULO_NAMES = %w[saopaulo saopaolo].freeze
+  include WhatsappProxy::IpChoice
 
   def self.feature_enabled?
     ENV.fetch('WHATSAPP_PROXY_ENABLED', 'false') == 'true'
@@ -19,13 +20,24 @@ class WhatsappProxy::Assigner
     pool.candidates.find { |proxy| proxy.address == assignment.proxy_address && proxy.port == assignment.proxy_port }
   end
 
-  def initialize(engine: Waha::Client.new, pools: {})
+  # O IP escolhido que ainda não foi testado: volta de dentro da trava para o teste sair fora dela.
+  Untested = Struct.new(:proxy)
+
+  # pace: o ritmo dos testes de IP. O padrão é o da tela; job e rake passam WhatsappProxy::Probe::JOB.
+  def initialize(engine: Waha::Client.new, pools: {}, pace: WhatsappProxy::Probe::SCREEN)
     @engine = engine
     @pools = pools.transform_keys(&:to_s)
+    @pace = pace
+    @probes = {}.compare_by_identity
   end
 
   def pool(name)
     @pools[name.to_s] ||= WhatsappProxy::Pool.new(name)
+  end
+
+  # Os testes de IP de um plano nesta rodada. Depende da lista de sessões do motor já lida.
+  def probe(pool)
+    @probes[pool] ||= WhatsappProxy::Probe.new(engine: @engine, pool: pool, sessions: @engine_list, pace: @pace)
   end
 
   def enabled?
@@ -46,23 +58,32 @@ class WhatsappProxy::Assigner
   end
 
   # Mesma decisão de `for`, com o dono já conhecido (a reconciliação busca cada plano uma vez por rodada).
-  # Webshare e motor são consultados ANTES da trava; dentro dela só a tabela.
+  # Webshare e motor são consultados ANTES da trava; dentro dela só a tabela. O teste do IP escolhido também sai fora dela, e a
+  # escolha é refeita lá dentro: se alguém pegou o IP nesse meio-tempo, sai outro.
   def resolve(session_name, owner, pool)
     exhausted.delete(session_name)
+    unanswered.delete(session_name)
     pool.proxies
     in_engine = engine_sessions(session_name)
-    WhatsappProxy::Assignment.exclusively do
-      assignment = WhatsappProxy::Assignment.find_by(session_name: session_name)
-      next if assignment&.external?
+    @pace[:rounds].times do
+      result = settle(session_name, owner, pool, in_engine)
+      return result unless result.is_a?(Untested)
 
-      kept(assignment, owner) || reassign(session_name, owner, assignment, pool, in_engine)
+      probe(pool).test!([result.proxy, *extras(session_name, pool, in_engine, result.proxy)])
     end
+    result = settle(session_name, owner, pool, in_engine)
+    result.is_a?(Untested) ? no_answer!(session_name, pool) : result
   end
 
   # O último `resolve` desta sessão não achou IP livre na fatia (#3451). Não é falha do motor: a reconciliação não põe a
   # sessão em recuo, e a troca sai sozinha na primeira rodada com IP livre.
   def exhausted?(session_name)
     exhausted.include?(session_name)
+  end
+
+  # Sem IP agora: nenhum livre, ou nenhum dos testados respondeu (#4278). Espera a próxima rodada, sem recuo.
+  def waiting_for_ip?(session_name)
+    exhausted?(session_name) || unanswered.include?(session_name)
   end
 
   # O motor recebeu este proxy e a troca foi conferida: guarda o HMAC da credencial (para notar troca de usuário/senha
@@ -119,6 +140,15 @@ class WhatsappProxy::Assigner
 
   private
 
+  def settle(session_name, owner, pool, in_engine)
+    WhatsappProxy::Assignment.exclusively do
+      assignment = WhatsappProxy::Assignment.find_by(session_name: session_name)
+      next if assignment&.external?
+
+      kept(assignment, owner) || reassign(session_name, owner, assignment, pool, in_engine)
+    end
+  end
+
   # Recurso desligado: nil calado (comportamento de antes). Ligado sem chave: nil com aviso.
   def ready?(session_name)
     return false unless self.class.feature_enabled?
@@ -142,6 +172,7 @@ class WhatsappProxy::Assigner
     others = WhatsappProxy::Assignment.where.not(session_name: session_name)
     candidate = pick(owner, pool, others, in_engine)
     return pool_exhausted!(session_name, pool) if candidate.nil?
+    return Untested.new(candidate) unless probe(pool).known?(candidate)
 
     log_reassign(session_name, assignment, candidate, pool)
     record = assignment || WhatsappProxy::Assignment.new(session_name: session_name)
@@ -151,28 +182,6 @@ class WhatsappProxy::Assigner
                      proxy_address: candidate.address, proxy_port: candidate.port, assigned_at: Time.current, credential_digest: nil
                    ))
     candidate
-  end
-
-  def pick(owner, pool, others, in_engine)
-    account_ip_with_room(owner, pool, others, in_engine) || free_ip(pool, others, in_engine)
-  end
-
-  # IP da própria conta (mesmo plano) com menos de N números; o mais cheio primeiro, para usar menos IPs. Fora: IP que
-  # o motor mostra numa sessão que não é desta conta neste IP (proxy posto à mão sem registro).
-  def account_ip_with_room(owner, pool, others, in_engine)
-    mine = others.where(account_id: owner.account_id, pool: pool.name)
-    counts = mine.group(:proxy_address).count
-    known = mine.pluck(:session_name, :proxy_address)
-    foreign = in_engine.reject { |pair| known.include?(pair) }.map(&:last)
-    max = WhatsappProxy::Assignment.max_numbers_per_ip
-    pool.candidates.select { |proxy| counts.fetch(proxy.address, max) < max && foreign.exclude?(proxy.address) }
-        .max_by { |proxy| [counts[proxy.address], proxy.address] }
-  end
-
-  def free_ip(pool, others, in_engine)
-    taken = others.distinct.pluck(:proxy_address) + in_engine.map(&:last)
-    pool.candidates.reject { |proxy| taken.include?(proxy.address) }
-        .min_by { |proxy| [sao_paulo?(proxy) ? 0 : 1, proxy.id] }
   end
 
   # [nome, host] das outras sessões do motor que têm proxy. Só o host: a credencial que o motor devolve é descartada.
@@ -189,11 +198,6 @@ class WhatsappProxy::Assigner
     warn_nil("motor não listou as sessões (#{e.class})", session_name)
   end
 
-  # A Webshare escreve "Sao Paulo", "Sao Paolo" ou "São Paulo".
-  def sao_paulo?(proxy)
-    SAO_PAULO_NAMES.include?(ActiveSupport::Inflector.transliterate(proxy.city_name).downcase.delete(' '))
-  end
-
   def log_reassign(session_name, assignment, candidate, pool)
     if assignment
       Rails.logger.warn("[whatsapp_proxy] session=#{session_name} sai de #{assignment.server} (#{assignment.pool}) " \
@@ -205,6 +209,16 @@ class WhatsappProxy::Assigner
 
   def exhausted
     @exhausted ||= Set.new
+  end
+
+  def unanswered
+    @unanswered ||= Set.new
+  end
+
+  def no_answer!(session_name, pool)
+    unanswered << session_name
+    Rails.logger.warn("[whatsapp_proxy] plano #{pool.name}: nenhum IP livre testado respondeu: session=#{session_name} espera IP")
+    nil
   end
 
   # Fatia vazia já alertou `fatia_vazia`: não é "plano esgotado". O alerta fica com quem chamou: a reconciliação junta

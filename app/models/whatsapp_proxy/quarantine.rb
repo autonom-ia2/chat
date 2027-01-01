@@ -3,11 +3,14 @@
 # (`quarantined_until`); à mão: `autonomia:whatsapp_proxy:liberar_quarentena[ip]`.
 # Teto: no máximo DAILY_LIMIT IPs por plano em 24 h — acima disso o problema não é IP a IP, e quarentenar mais queimaria
 # o plano inteiro.
+# IP que não responde ao motor (#4278, WhatsappProxy::Probe) também entra por 24 h, mas fora do teto: ali a prova é o teste do
+# próprio IP, e numa troca em massa da Webshare são muitos de uma vez. O motivo (`reason`) é o que separa os dois.
 class WhatsappProxy::Quarantine < ApplicationRecord
   self.table_name = 'whatsapp_proxy_quarantines'
 
   DURATION = 24.hours
   DAILY_LIMIT = 3
+  NO_ANSWER = 'não responde ao motor'.freeze
 
   validates :proxy_address, presence: true, uniqueness: true
   validates :pool, inclusion: { in: WhatsappProxy::Assignment::POOLS }
@@ -17,7 +20,7 @@ class WhatsappProxy::Quarantine < ApplicationRecord
 
   # Ainda cabe quarentena neste plano hoje? Sem vaga, alerta (uma vez por hora) e responde false.
   def self.room?(pool)
-    return true if where(pool: pool).where('updated_at > ?', DURATION.ago).count < DAILY_LIMIT
+    return true if where(pool: pool).where.not(reason: NO_ANSWER).where('updated_at > ?', DURATION.ago).count < DAILY_LIMIT
 
     WhatsappProxy::Alert.notify!('teto_de_quarentena', "plano #{pool} já teve #{DAILY_LIMIT} IPs em quarentena em 24 h",
                                  level: :error, pool: pool)
@@ -29,6 +32,19 @@ class WhatsappProxy::Quarantine < ApplicationRecord
     record.update!(pool: pool, quarantined_until: DURATION.from_now, reason: reason)
     notify_put(record) if notify
     record
+  end
+
+  # IP já em quarentena fica como está (prazo e motivo). Outro processo pondo o mesmo IP ao mesmo tempo: vale o dele.
+  def self.no_answer!(address, pool)
+    return if active.exists?(proxy_address: address)
+
+    transaction(requires_new: true) { put!(address, pool, NO_ANSWER) }
+  rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique
+    nil
+  end
+
+  def self.no_answer?(address)
+    active.exists?(proxy_address: address, reason: NO_ANSWER)
   end
 
   def self.notify_put(record)

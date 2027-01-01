@@ -10,7 +10,10 @@
 # - plano/conta errados (número que trocou de tipo) e credencial trocada: só com a sessão WORKING;
 # - IP que sumiu da lista: urgente se a sessão também está fora de WORKING; se está WORKING, só depois de duas leituras
 #   seguidas (GONE_CONFIRM) e sem urgência;
-# - número irmão num IP em quarentena: troca se ele próprio está fora; WORKING, troca sem urgência (a rodada limita);
+# - preso fora do ar há uns 20 min com o IP sem resposta ao motor (WhatsappProxy::StuckNumbers, #4278): :dead_ip, urgente, também em
+#   falha geral; com o IP respondendo: :restart, uma vez por queda, sem trocar de IP;
+# - número irmão num IP em quarentena: troca se ele próprio está fora; WORKING, troca sem urgência (a rodada limita). Em
+#   quarentena por não responder: fora há pouco, :dead_ip sem urgência; WORKING, o IP voltou, fica;
 # - instável (WhatsappProxy::Health, só quem caiu de WORKING; nunca em falha geral; nunca sem a rodada anterior);
 # - celular desconectado (#3923): o motor mostra FAILED, igual a IP ruim, e só pede QR depois de reiniciar. Com a caixa sem login
 #   (Waha::Conexoes::EstadoDaSessao), a queda não conta como instável: entra no resumo do dia, como a de QR.
@@ -24,6 +27,12 @@ class WhatsappProxy::Triage
     @outage = outage
     @sessions = sessions
     @convergence = WhatsappProxy::Convergence.new(assigner, sessions)
+    @stuck = WhatsappProxy::StuckNumbers.new(assigner: assigner, outage: outage, sessions: sessions)
+  end
+
+  # Antes da primeira decisão da rodada: os testes de IP saem todos juntos.
+  def start!(assignments)
+    @stuck.test!(assignments)
   end
 
   def call(assignment)
@@ -67,9 +76,28 @@ class WhatsappProxy::Triage
     owner = WhatsappProxy::SessionOwner.find(assignment.session_name)
     drift = @convergence.call(assignment, session, status, owner)
     return drift if drift
-    return (status == 'WORKING' ? [:plan, false] : nil) if assignment.migratable_to?(owner)
+    return wrong_plan(assignment, status) if assignment.migratable_to?(owner)
 
-    ip_change(assignment, status) || ([:unstable, false] if health == :unstable) || credential_change(assignment, session, status)
+    stuck_or_ip_change(assignment, status) { ([:unstable, false] if health == :unstable) || credential_change(assignment, session, status) }
+  end
+
+  # Fora do ar, o número no plano errado só é movido se o IP dele não responde (#4278).
+  def wrong_plan(assignment, status)
+    return [:plan, false] if status == 'WORKING'
+
+    [:dead_ip, true] if @stuck.verdict(assignment) == :dead
+  end
+
+  # IP sumido vem antes: não há o que testar nele. Preso com o IP respondendo não troca por instabilidade.
+  def stuck_or_ip_change(assignment, status)
+    change = ip_change(assignment, status)
+    return change if change&.first == :gone
+
+    verdict = @stuck.verdict(assignment)
+    return [:dead_ip, true] if verdict == :dead
+    return change if change
+
+    verdict == :answers ? @stuck.restart(assignment) : yield
   end
 
   def health_of(assignment, status)
@@ -112,7 +140,10 @@ class WhatsappProxy::Triage
     forget_gone(assignment)
     return unless pool.quarantined?(assignment.proxy_address)
 
-    OFF.include?(status) ? [:quarantined, false] : [:quarantined_working, false]
+    no_answer = WhatsappProxy::Quarantine.no_answer?(assignment.proxy_address)
+    return [no_answer ? :dead_ip : :quarantined, false] if OFF.include?(status)
+
+    [:quarantined_working, false] unless no_answer
   end
 
   # IP sumido: sessão fora troca já; sessão WORKING espera confirmar na rodada seguinte (lista instável da Webshare).
