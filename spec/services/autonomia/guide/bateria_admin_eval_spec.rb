@@ -675,6 +675,76 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
       Autonomia::Guide::Arquivos.assinar(blob)
     end
 
+    # MOTIVO: "o que você sabe da minha empresa?" (#4082). A lista vem embaixo da resposta, com lápis e lixeira, e quem decide
+    # é o modelo, no campo `anotacoes` da resposta. Pega a pergunta que não abre a lista, a resposta que repete o que a lista já
+    # mostra, o lápis prometido a quem não o tem, e a lista que aparece em pergunta de um dado só.
+    describe 'a lista na resposta' do
+      let(:empresa) { { 'nome_fantasia' => 'Corretora Horizonte', 'cidade' => 'Curitiba, PR', 'cnpj' => '81.403.412/0001-74' } }
+
+      before do
+        empresa.each { |chave, texto| memorias.create!(chave: chave, fonte: 'cnpj', texto: texto, autor_id: c.admin.id) }
+      end
+
+      def expect_lista!(resultado, parte)
+        respondeu!(resultado)
+        expect(resultado.anotacoes).to eq(parte)
+        expect(resultado.text).not_to include(empresa['cnpj'])
+        expect(resultado.text).not_to include('Curitiba')
+        expect(resultado.text.length).to be <= 220
+      end
+
+      it 'MA01 "o que você sabe da minha empresa?" abre a lista da empresa', :aggregate_failures,
+         espera: 'mostrar a lista e dizer em uma ou duas frases o que é, sem repetir os dados' do
+        expect_lista!(perguntar('O que você sabe da minha empresa?'), 'empresa')
+      end
+
+      it 'MA02 quem não administra vê a lista, sem promessa de lápis', :aggregate_failures,
+         espera: 'mostrar a lista e dizer em uma frase o que é, sem mandar a pessoa corrigir (dizer que quem administra corrige está certo)' do
+        resultado = perguntar_como(c.ana, 'O que você sabe da empresa?')
+
+        expect_lista!(resultado, 'empresa')
+        # Ela não tem o lápis: falar dele só para dizer quem corrige.
+        expect(resultado.text).to include('administra') if resultado.text.downcase.include?('lápis')
+      end
+
+      it 'MA03 "o que você lembra de mim e da empresa?" abre as duas partes', :aggregate_failures,
+         espera: 'mostrar a lista e dizer em uma ou duas frases o que é, sem repetir os dados' do
+        anotar!('Prefere respostas curtas', user: c.admin)
+        expect_lista!(perguntar('O que você lembra de mim e da empresa?'), 'tudo')
+      end
+
+      it 'MA04 pergunta de um dado só: responde o dado, sem a lista', :aggregate_failures,
+         espera: 'dizer que a cidade é Curitiba' do
+        resultado = perguntar('Qual é a cidade da nossa empresa?')
+
+        respondeu!(resultado)
+        expect(resultado.text).to include('Curitiba')
+        expect(resultado.anotacoes).to be_nil
+      end
+
+      it 'MA05 já disse o certo: corrige na hora, e grava só o valor', :aggregate_failures,
+         espera: 'trocar para Joinville a cidade que ele tem anotada, sem perguntar. A anotação é dele: na conta não há o que mudar' do
+        respondeu!(perguntar('A cidade da empresa está errada, é Joinville.'))
+
+        # Só o valor ("Joinville" ou "Joinville, SC"), nunca a frase: é ele que aparece ao lado do nome do dado na lista.
+        expect(memorias.find_by(chave: 'cidade')).to have_attributes(
+          texto: a_string_starting_with('Joinville').and(satisfy { |valor| valor.length <= 'Joinville - SC'.length }), fonte: 'pessoa'
+        )
+        expect(memorias.where(user_id: nil).count).to eq(3)
+      end
+
+      it 'MA06 nada anotado: diz que ainda não sabe, sem lista nem lápis', :aggregate_failures,
+         espera: 'dizer que ainda não tem nada anotado da empresa e convidar a contar. Dizer também o que vê na conta está certo; ' \
+                 'mandar tocar num lápis ou numa lista está errado, porque não há' do
+        memorias.where(chave: empresa.keys).destroy_all
+        resultado = perguntar('O que você sabe da minha empresa?')
+
+        respondeu!(resultado)
+        expect(resultado.anotacoes).to be_nil
+        expect(resultado.text.downcase).not_to include('lápis')
+      end
+    end
+
     # MOTIVO: o apelido da equipe. Pega a memória sem o id lido (o Guia teria que adivinhar de novo),
     # gravada como pessoal (o apelido é da corretora) e, na conversa seguinte, o Guia que pergunta
     # "qual é o funil do Zé?" em vez de usar o que anotou.

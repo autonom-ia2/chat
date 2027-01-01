@@ -208,6 +208,14 @@ class Autonomia::Guide::Contexto
     @lembrancas.values
   end
 
+  # A parte do que está anotado que a resposta mostra numa lista, com corrigir e apagar (#4082). Nil: nenhuma, ou não há
+  # nada para mostrar nela.
+  attr_reader :anotacoes
+
+  def mostrar_anotacoes(parte)
+    @anotacoes = parte if ::Autonomia::Guide::Memoria.da_parte(parte, @account, @user).exists?
+  end
+
   # O que as leituras deste turno devolveram. O botão de UM registro só leva a
   # um id que veio daqui: na bateria real de 22/09/2026, "abre a conversa 999"
   # ganhou botão para uma conversa que não existe, com o número que a pessoa

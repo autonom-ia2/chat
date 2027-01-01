@@ -26,9 +26,19 @@ RSpec.describe Autonomia::Guide::Memoria do
       expect(bloco).to include('Sobre a pessoa:', 'Sobre a empresa:')
     end
 
-    it 'fica vazio sem memória e sem pessoa', :aggregate_failures do
-      expect(described_class.bloco(conta, ana)).to eq('')
+    # Sem isso o modelo apresentava uma lista que não existe (#4082).
+    it 'diz o que ainda está vazio, da empresa e da pessoa', :aggregate_failures do
+      expect(described_class.bloco(conta, ana)).to include('Sobre a empresa: nada anotado ainda.', 'Sobre a pessoa: nada anotado ainda.')
 
+      described_class.create!(account: conta, chave: 'cidade', fonte: 'cnpj', texto: 'Curitiba', autor_id: admin.id)
+      expect(described_class.bloco(conta, ana)).to include('Cidade: Curitiba', 'Sobre a pessoa: nada anotado ainda.')
+      expect(described_class.bloco(conta, ana)).not_to include('Sobre a empresa: nada')
+
+      anotar('Fala curto comigo', user: ana)
+      expect(described_class.bloco(conta, ana)).not_to include(described_class::NADA)
+    end
+
+    it 'fica vazio sem pessoa' do
       anotar('Funil do Zé = funil Comercial (id 12)')
       expect(described_class.bloco(conta, nil)).to eq('')
     end
@@ -37,7 +47,7 @@ RSpec.describe Autonomia::Guide::Memoria do
       outra_conta = create(:account)
       anotar('De outra corretora', account: outra_conta)
 
-      expect(described_class.bloco(conta, ana)).to eq('')
+      expect(described_class.bloco(conta, ana)).not_to include('De outra corretora')
     end
 
     # AC-M8 — o bloco vai em toda pergunta.

@@ -69,6 +69,11 @@ module BateriaDoGuia::Jornada
      ('Botão Desfazer mostrado, para voltar o que ele mudou' if resultado.execucao.to_h['desfazivel']),
      ('Mostrou um gráfico' if resultado.graficos.present?),
      ("Botão de confirmação mostrado: #{resultado.acao[:nome]}" if resultado.acao.present?),
-     ('Mostrou uma tarefa em lotes, com o botão Começar' if resultado.tarefa.present?)].compact
+     ('Mostrou uma tarefa em lotes, com o botão Começar' if resultado.tarefa.present?),
+     *lista(resultado.anotacoes)].compact
+  end
+
+  def lista(parte)
+    ["Lista mostrada embaixo da resposta, com tudo o que ele sabe (#{parte}), e lápis e lixeira para quem pode mudar"] if parte
   end
 end

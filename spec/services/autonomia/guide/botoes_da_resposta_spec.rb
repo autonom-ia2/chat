@@ -11,8 +11,9 @@ RSpec.describe Autonomia::Guide::BotoesDaResposta do
                                      instruction: 'Guia.', config: { 'with_knowledge' => false })
   end
 
-  def montar(telas: [], artigos: [], reply: 'É por aqui.', quem: operador)
-    described_class.new({ 'reply' => reply, 'telas' => telas, 'artigos' => artigos }, agente: agente, operador: quem).montar
+  def montar(telas: [], artigos: [], anotacoes: nil, reply: 'É por aqui.', quem: operador)
+    described_class.new({ 'reply' => reply, 'telas' => telas, 'artigos' => artigos, 'anotacoes' => anotacoes },
+                        agente: agente, operador: quem).montar
   end
 
   def tela(nome, parametros = nil)
@@ -30,8 +31,8 @@ RSpec.describe Autonomia::Guide::BotoesDaResposta do
 
     it 'é o de sempre, com a fala em primeiro e os botões no fim', :aggregate_failures do
       expect(schema[:properties].keys.first).to eq(:reply)
-      expect(schema[:properties].keys.last(2)).to eq(%i[telas artigos])
-      expect(schema[:required]).to eq(Autonomia::Agents::PromptBuilder::ANSWER_SCHEMA[:schema][:required] + %w[telas artigos])
+      expect(schema[:properties].keys.last(3)).to eq(%i[telas artigos anotacoes])
+      expect(schema[:required]).to eq(Autonomia::Agents::PromptBuilder::ANSWER_SCHEMA[:schema][:required] + %w[telas artigos anotacoes])
     end
 
     # O modo estrito da OpenAI recusa o pedido inteiro quando falta um campo em `required`.
@@ -83,6 +84,31 @@ RSpec.describe Autonomia::Guide::BotoesDaResposta do
     operador.mostrar({ route_name: 'labels_list', params: {}, highlight: nil })
     montar(telas: [tela('labels_list')])
     expect(operador.telas.size).to eq(1)
+  end
+
+  describe 'a lista do que o Guia anotou' do
+    def anotar!(user = nil, **)
+      Autonomia::Guide::Memoria.create!(account: conta, user: user, autor_id: admin.id, **)
+    end
+
+    it 'mostra a parte pedida', :aggregate_failures do
+      anotar!(chave: 'cidade', fonte: 'cnpj', texto: 'Curitiba, PR')
+      montar(anotacoes: 'empresa')
+      expect(operador.anotacoes).to eq('empresa')
+
+      montar(anotacoes: 'tudo')
+      expect(operador.anotacoes).to eq('tudo')
+    end
+
+    it 'sem nada naquela parte, ou com um valor que não existe, não há lista', :aggregate_failures do
+      anotar!(chave: 'cidade', fonte: 'cnpj', texto: 'Curitiba, PR')
+      anotar!(create_crm_agent(account: conta).first, texto: 'Fala curto')
+
+      [nil, 'pessoa', 'outra'].each do |parte|
+        montar(anotacoes: parte)
+        expect(operador.anotacoes).to be_nil
+      end
+    end
   end
 
   it 'nunca derruba a resposta', :aggregate_failures do

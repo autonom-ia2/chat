@@ -1922,6 +1922,15 @@ Cada bloco é um fluxo: intent (perguntas), onde fica, rota e gate (do código),
 - nav_target: —
 - falas: posso perguntar pra esse assistente onde fica uma coisa na plataforma; como peço pra ele abrir a tela certa pra mim; ele consegue mexer na conta se eu pedir; onde acho aquele papo que tive com o guia outro dia; quero ver o que o assistente mudou e desfazer, onde olho; como começo uma conversa nova sem perder a anterior; posso pedir pra ele fazer uma alteração e revisar antes de confirmar; onde vejo as conversas antigas e apago uma que nao preciso
 
+### Ver, corrigir ou apagar o que o Guia anotou sobre a empresa e sobre você
+- intent: O que você sabe da minha empresa?; O que você lembra de mim?; O que o Guia anotou?; Onde corrijo o que o Guia sabe da empresa?; Como apago o que o Guia lembra?; O nome (ou a cidade, o CNPJ, o site) da empresa está errado no Guia; De onde você tirou isso da minha empresa?
+- onde_fica: No próprio Guia, pergunte "o que você sabe da minha empresa?" e a lista aparece embaixo da resposta. Também no painel do Guia > Mais opções (três pontinhos, no topo) > O que o Guia anotou.
+- perfil: todos veem a lista; cada pessoa corrige e apaga o que é sobre ela; o que é sobre a empresa, só quem administra a conta
+- pre_requisitos: Guia habilitado para a conta
+- passos: 1. Pergunte ao Guia o que ele sabe da empresa ou de você; 2. Para corrigir, toque no lápis da linha, escreva e toque em Salvar; 3. Para apagar, toque na lixeira: a linha fica riscada, e Desfazer traz de volta.
+- gotchas: cada dado da empresa diz de onde veio (o CNPJ, o site ou quem ensinou), e o que uma pessoa corrigiu vale mais do que o que veio do CNPJ ou do site; trocar o CNPJ ou o site tira o que veio do antigo, e o Guia lê o novo sozinho; o Desfazer fica na linha até a pessoa sair da lista; também dá para corrigir ou apagar pedindo na conversa ("a cidade é Santos", "esquece isso"); o que a pessoa ensina com "lembra que…" entra na mesma lista.
+- nav_target: —
+
 ### Escalar para suporte humano
 - intent: Quando devo falar com suporte humano?; Como abro um chamado?; Onde contato o suporte?; O Guia nao resolveu, o que faco?
 - onde_fica: Menu do perfil/avatar > Contate o suporte, quando o item estiver disponivel; em white-label/custom branded, usar o canal de suporte definido por quem mantem a instalacao

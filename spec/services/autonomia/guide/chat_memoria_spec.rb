@@ -41,10 +41,11 @@ RSpec.describe Autonomia::Guide::Chat do
   end
 
   # AC-M7
-  it 'sem memória, o pedido não traz o bloco' do
+  it 'sem memória, o pedido diz que não há nada anotado' do
     enviado, = perguntar
 
-    expect(enviado[:memoria].antes).to match([start_with('[RECURSOS QUE VOCÊ PODE LER')])
+    expect(enviado[:memoria].antes).to match([start_with('[RECURSOS QUE VOCÊ PODE LER'),
+                                              include('Sobre a empresa: nada anotado ainda.', 'Sobre a pessoa: nada anotado ainda.')])
   end
 
   it 'com memória, traz o bloco como dado, depois do catálogo, e a fala vai sozinha', :aggregate_failures do

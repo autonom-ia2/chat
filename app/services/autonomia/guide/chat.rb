@@ -14,9 +14,10 @@ module Autonomia
       # sempre o PRIMEIRO item de `navigations`/`artigos`. O front novo lê as listas.
       # `graficos` (#3158): os gráficos que a `relatorio_de_atendimento` montou, com os números da ferramenta.
       # `revisao` (#3158, B8b): a revisão de conversas começada no turno; vai também na retida, porque gasta.
+      # `anotacoes` (#4082): a parte do que o Guia anotou que a tela lista embaixo da resposta (`Memoria::PARTES`).
       # `do_servidor` (#4082): o texto conta o que foi feito, porque o modelo não escreveu a resposta (`RespostaDoFeito`).
       Result = Struct.new(:text, :navigation, :navigations, :grounded, :confidence, :available, :escalate,
-                          :acao, :retido, :artigo, :artigos, :execucao, :lembrancas, :tarefa, :graficos, :revisao, :do_servidor,
+                          :acao, :retido, :artigo, :artigos, :execucao, :lembrancas, :tarefa, :graficos, :revisao, :anotacoes, :do_servidor,
                           keyword_init: true)
 
       # Quantas mensagens da conversa seguem junto. Eram 12 — seis idas e voltas,
@@ -147,7 +148,7 @@ module Autonomia
         Result.new(text: text, navigation: navs.first, navigations: navs, acao: acao, execucao: execucao,
                    artigo: contexto.artigos.first, artigos: contexto.artigos, lembrancas: contexto.lembrancas,
                    tarefa: contexto.tarefa, graficos: contexto.graficos.presence, revisao: contexto.revisao,
-                   grounded: result.answered_from_knowledge == true,
+                   anotacoes: contexto.anotacoes, grounded: result.answered_from_knowledge == true,
                    confidence: result.confidence,
                    available: true, escalate: result.handoff.to_h[:should] == true)
       rescue StandardError => e

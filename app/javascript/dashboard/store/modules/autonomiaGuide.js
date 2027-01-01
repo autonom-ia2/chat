@@ -209,6 +209,7 @@ const addAssistantMessage = ({
   artigos = null,
   execucao = null,
   lembrancas = null,
+  anotacoes = null,
   aviso = null,
   tarefa = null,
   graficos = null,
@@ -245,6 +246,8 @@ const addAssistantMessage = ({
     execucao,
     // #933 — o que o Guia anotou neste turno, para o chip "Anotei".
     lembrancas: Array.isArray(lembrancas) ? [...lembrancas] : [],
+    // #4082 — a parte do que o Guia anotou que a resposta mostra ('empresa', 'pessoa' ou 'tudo').
+    anotacoes,
     // #935 — o Guia falou primeiro: esta resposta é um aviso dele.
     aviso,
     // #936 — a tarefa longa planejada neste turno: o cartão busca o resto pelo id.
@@ -532,6 +535,7 @@ const respostaDoTurno = (turno, avisos, pergunta = turno.pergunta) => {
       tarefa: turno.tarefa || null,
       graficos: turno.graficos || null,
       revisao: turno.revisao || null,
+      anotacoes: turno.anotacoes || null,
       pedidoId: turno.pedido_id,
       aviso: turno.aviso_id ? { id: turno.aviso_id } : null,
     };

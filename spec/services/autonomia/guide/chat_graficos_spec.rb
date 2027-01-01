@@ -43,6 +43,18 @@ RSpec.describe Autonomia::Guide::Chat do
     expect(resultado.graficos).to eq([grafico.merge('id' => '1')])
   end
 
+  it 'manda a parte do que o Guia anotou que a resposta mostra' do
+    Autonomia::Guide::Memoria.create!(account: conta, autor_id: admin.id, chave: 'cidade', texto: 'Curitiba, PR')
+    allow(Autonomia::Agents::Answerer).to receive(:new) do |**kwargs|
+      kwargs[:operador].mostrar_anotacoes('empresa')
+      instance_double(Autonomia::Agents::Answerer,
+                      answer: Autonomia::Agents::AnswerResult.new(reply: 'Isto.', raw_reply: 'Isto.', confidence: 1.0,
+                                                                  handoff: { should: false, reason: nil }))
+    end
+
+    expect(described_class.new(account: conta, user: admin, message: 'o que você sabe da empresa?').perform.anotacoes).to eq('empresa')
+  end
+
   it 'Guia fora do ar não tem gráfico' do
     allow(Autonomia::Guide::Seed).to receive(:ready_agent_for).and_return(nil)
     allow(Autonomia::Guide::Seed).to receive(:ensure_async_for).and_return(false)
@@ -67,6 +79,14 @@ RSpec.describe Autonomia::Guide::Chat do
       Autonomia::Guide::Turno.concluir(turno.pedido_id, { text: 'Oi.', available: true }, {})
 
       expect(turno.reload.para_tela['graficos']).to be_nil
+    end
+
+    it 'a lista do que o Guia anotou também volta ao reabrir a conversa', :aggregate_failures do
+      Autonomia::Guide::Turno.concluir(turno.pedido_id, { text: 'Isto.', available: true, anotacoes: 'empresa' }, { 'rodadas' => 1 })
+
+      expect(turno.reload.para_tela['anotacoes']).to eq('empresa')
+      expect(turno.resultado.anotacoes).to eq('empresa')
+      expect(turno.diagnostico).to include('rodadas' => 1)
     end
   end
 
