@@ -11,9 +11,9 @@
 # - IP que sumiu da lista: urgente se a sessão também está fora de WORKING; se está WORKING, só depois de duas leituras
 #   seguidas (GONE_CONFIRM) e sem urgência;
 # - preso fora do ar há uns 20 min com o IP sem resposta ao motor (WhatsappProxy::StuckNumbers, #4278): :dead_ip, urgente, também em
-#   falha geral; com o IP respondendo: :restart, uma vez por dia, sem trocar de IP;
+#   falha geral; com o IP respondendo: :restart, uma vez por queda, sem trocar de IP;
 # - número irmão num IP em quarentena: troca se ele próprio está fora; WORKING, troca sem urgência (a rodada limita). Em
-#   quarentena por não responder e com o número WORKING: o IP voltou, fica;
+#   quarentena por não responder: fora há pouco, :dead_ip sem urgência; WORKING, o IP voltou, fica;
 # - instável (WhatsappProxy::Health, só quem caiu de WORKING; nunca em falha geral; nunca sem a rodada anterior);
 # - celular desconectado (#3923): o motor mostra FAILED, igual a IP ruim, e só pede QR depois de reiniciar. Com a caixa sem login
 #   (Waha::Conexoes::EstadoDaSessao), a queda não conta como instável: entra no resumo do dia, como a de QR.
@@ -140,9 +140,10 @@ class WhatsappProxy::Triage
     forget_gone(assignment)
     return unless pool.quarantined?(assignment.proxy_address)
 
-    return [:quarantined, false] if OFF.include?(status)
+    no_answer = WhatsappProxy::Quarantine.no_answer?(assignment.proxy_address)
+    return [no_answer ? :dead_ip : :quarantined, false] if OFF.include?(status)
 
-    [:quarantined_working, false] unless WhatsappProxy::Quarantine.no_answer?(assignment.proxy_address)
+    [:quarantined_working, false] unless no_answer
   end
 
   # IP sumido: sessão fora troca já; sessão WORKING espera confirmar na rodada seguinte (lista instável da Webshare).

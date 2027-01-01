@@ -463,6 +463,22 @@ RSpec.describe WhatsappProxy::ReconcileJob do
     expect(log).not_to include('senha-')
   end
 
+  it 'counts the numbers that are off and still on another IP in the engine in the same group, not in the 5 of the round' do
+    listed = (1..10).map { |i| webshare_proxy(id: i, address: "10.0.0.#{i}") }
+    allow(datacenter).to receive(:proxies).and_return(listed)
+    7.times do |i|
+      name = "55119000000#{i}0"
+      waha!(name, create(:account), proxy: listed[i])
+      statuses[name] = 'FAILED'
+      engine_state[name] = { 'server' => "10.1.0.#{i + 1}:6000", 'username' => 'user-x', 'password' => 'x' }
+    end
+
+    described_class.perform_now
+
+    waits = scheduled_sessions.map { |name| ((scheduled_at(name) - Time.current) / 60).round }
+    expect(waits.tally).to eq(0 => described_class::MASS_GROUP, 1 => 2)
+  end
+
   it 'keeps MAX_CHANGES and the spacing for numbers that are connected' do
     7.times do |i|
       waha!("55119000000#{i}0", create(:account), proxy: webshare_proxy(id: i + 1, address: "10.0.0.#{i + 1}"))

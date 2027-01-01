@@ -21,7 +21,9 @@ module WhatsappProxy::Health
   # :unstable ou nil. previous: status da sessão na rodada anterior (nil quando desconhecido).
   def observe!(session_name, status, previous:)
     case status
-    when 'WORKING' then redis { ::Redis::Alfred.delete(rounds_key(session_name)) && ::Redis::Alfred.delete(off_since_key(session_name)) }
+    when 'WORKING'
+      redis { ::Redis::Alfred.delete(rounds_key(session_name)) }
+      back!(session_name)
     when 'SCAN_QR_CODE' then return unlinked!(session_name)
     when *UNSTABLE_STATUSES
       mark_off(session_name)
@@ -45,6 +47,8 @@ module WhatsappProxy::Health
   # Desde quando a sessão está fora de WORKING (zera ao voltar). Quem segue fora depois de uma falha geral, ou nunca
   # esteve WORKING, não vira "instável" (precisa voltar a WORKING e cair de novo); passado OFF_LONG, só avisa.
   OFF_LONG = 24.hours
+  # Renovado a cada rodada com o número fora (`track_off!`): uma queda de meses continua a mesma queda. Só vence para a sessão que
+  # deixou de ser acompanhada.
   OFF_SINCE_TTL = 7.days.to_i
 
   def mark_off(session_name)
@@ -53,9 +57,19 @@ module WhatsappProxy::Health
 
   # No começo de cada rodada, para todos, também em falha geral (#4278): sem isto, quem ficou preso nela parecia recém-caído.
   def track_off!(session_name, status)
-    return mark_off(session_name) if UNSTABLE_STATUSES.include?(status)
+    return back!(session_name) if status == 'WORKING'
 
-    clear_off!(session_name) if status == 'WORKING'
+    mark_off(session_name) if UNSTABLE_STATUSES.include?(status)
+    fall_keys(session_name).each { |key| redis { ::Redis::Alfred.expire(key, OFF_SINCE_TTL) } }
+  end
+
+  # WORKING: a queda acabou, e a próxima começa do zero. Parar a sessão ou pedir QR não encerra a queda.
+  def back!(session_name)
+    [*fall_keys(session_name), restart_queued_key(session_name)].each { |key| redis { ::Redis::Alfred.delete(key) } }
+  end
+
+  def fall_keys(session_name)
+    [off_since_key(session_name), restart_key(session_name), not_back_key(session_name)]
   end
 
   def off_since(session_name)
@@ -72,11 +86,32 @@ module WhatsappProxy::Health
     off_for?(session_name, OFF_LONG)
   end
 
-  # Um reinício por dia da sessão presa com o IP respondendo (#4278). false também com o Redis fora: sem contar, não reinicia.
-  RESTART_COOLDOWN = 24.hours.to_i
+  # Um reinício por queda da sessão presa com o IP respondendo (#4278), em dois passos:
+  # - `claim_restart!`, ao agendar: um job na fila de cada vez. O job devolve a vaga quando termina (`release_restart!`), e a de um
+  #   job perdido vence sozinha;
+  # - `confirm_restart!`, no job, logo antes do comando: é o que gasta o reinício da queda, mesmo que a resposta se perca.
+  # Os dois devolvem false com o Redis fora: sem contar, não reinicia.
+  RESTART_QUEUED_TTL = 30.minutes.to_i
 
   def claim_restart!(session_name)
-    redis { ::Redis::Alfred.set(restart_key(session_name), Time.current.to_i.to_s, nx: true, ex: RESTART_COOLDOWN) } ? true : false
+    claim(restart_queued_key(session_name), RESTART_QUEUED_TTL)
+  end
+
+  def release_restart!(session_name)
+    redis { ::Redis::Alfred.delete(restart_queued_key(session_name)) }
+  end
+
+  def confirm_restart!(session_name)
+    claim(restart_key(session_name), OFF_SINCE_TTL)
+  end
+
+  # Um aviso de "não voltou" por queda.
+  def claim_not_back_alert!(session_name)
+    claim(not_back_key(session_name), OFF_SINCE_TTL)
+  end
+
+  def claim(key, ttl)
+    redis { ::Redis::Alfred.set(key, Time.current.to_i.to_s, nx: true, ex: ttl) } ? true : false
   end
 
   def restarted_at(session_name)
@@ -86,6 +121,14 @@ module WhatsappProxy::Health
 
   def restart_key(session_name)
     "whatsapp_proxy:restart:#{session_name}"
+  end
+
+  def restart_queued_key(session_name)
+    "whatsapp_proxy:restart_queued:#{session_name}"
+  end
+
+  def not_back_key(session_name)
+    "whatsapp_proxy:not_back:#{session_name}"
   end
 
   def off_since_key(session_name)

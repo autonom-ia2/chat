@@ -59,15 +59,51 @@ RSpec.describe WhatsappProxy::Health do
     expect(described_class.drops(session)).to eq(1)
   end
 
-  it 'restarts at most once a day, and never with Redis down (#4278)' do
-    Redis::Alfred.delete("whatsapp_proxy:restart:#{session}")
+  # #4278: um reinício e um aviso por queda, e não por dia.
+  describe 'one restart and one alert per fall' do
+    before { described_class.back!(session) }
 
-    expect([described_class.claim_restart!(session), described_class.claim_restart!(session)]).to eq([true, false])
-    expect(described_class.restarted_at(session)).to be_within(5.seconds).of(Time.current)
+    def claims
+      [described_class.confirm_restart!(session), described_class.claim_not_back_alert!(session)]
+    end
 
-    Redis::Alfred.delete("whatsapp_proxy:restart:#{session}")
-    allow(Redis::Alfred).to receive(:set).and_raise(Redis::CannotConnectError)
-    expect(described_class.claim_restart!(session)).to be(false)
+    it 'gives each of them once, until the number is back to WORKING' do
+      expect([claims, claims]).to eq([[true, true], [false, false]])
+      expect(described_class.restarted_at(session)).to be_within(5.seconds).of(Time.current)
+
+      %w[STOPPED SCAN_QR_CODE FAILED].each { |status| described_class.track_off!(session, status) }
+      expect(claims).to eq([false, false])
+
+      described_class.track_off!(session, 'WORKING')
+      expect(claims).to eq([true, true])
+    end
+
+    it 'remembers them, and since when it is off, for as long as the fall lasts' do
+      described_class.track_off!(session, 'FAILED')
+      since = described_class.off_since(session)
+      claims
+
+      (1..10).each { |i| travel_to((i * 5).days.from_now) { described_class.track_off!(session, 'FAILED') } }
+
+      travel_to(51.days.from_now) do
+        expect(claims).to eq([false, false])
+        expect(described_class.off_since(session)).to eq(since)
+      end
+    end
+
+    it 'queues one restart at a time, and queues again when the job gives the place back or never runs' do
+      expect([described_class.claim_restart!(session), described_class.claim_restart!(session)]).to eq([true, false])
+
+      described_class.release_restart!(session)
+      expect(described_class.claim_restart!(session)).to be(true)
+      travel_to(31.minutes.from_now) { expect(described_class.claim_restart!(session)).to be(true) }
+    end
+
+    it 'gives nothing with Redis down' do
+      allow(Redis::Alfred).to receive(:set).and_raise(Redis::CannotConnectError)
+
+      expect([described_class.claim_restart!(session), *claims]).to eq([false, false, false])
+    end
   end
 
   it 'never swaps when Redis is down' do

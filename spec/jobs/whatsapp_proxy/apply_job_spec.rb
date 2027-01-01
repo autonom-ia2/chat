@@ -54,17 +54,54 @@ RSpec.describe WhatsappProxy::ApplyJob do
   end
 
   # #4278: a troca espera na fila, e o número volta sozinho no IP que tinha falhado no teste.
-  it 'cancels the change, without touching the engine, when the number came back on its own' do
-    moved_from_old!
-    WhatsappProxy::Quarantine.no_answer!('10.0.0.9', 'datacenter')
-    allow(client).to receive(:get_session).and_return(remote(server: '10.0.0.9:6000', username: 'x'))
+  describe 'number that came back on its own' do
+    before do
+      moved_from_old!
+      allow(client).to receive(:get_session).and_return(remote(server: '10.0.0.9:6000', username: 'x'), remote(server: '10.0.0.2:6000'))
+    end
 
-    described_class.perform_now(session)
+    def expect_cancelled
+      expect(client).not_to have_received(:update_session)
+      expect(WhatsappProxy::Assignment.last).to have_attributes(proxy_address: '10.0.0.9', webshare_proxy_id: '9', previous_pool: nil,
+                                                                apply_failures: 0, apply_scheduled_at: nil)
+      expect(WhatsappProxy::Quarantine.addresses).to be_empty
+    end
 
-    expect(client).not_to have_received(:update_session)
-    expect(WhatsappProxy::Assignment.last).to have_attributes(proxy_address: '10.0.0.9', webshare_proxy_id: '9', previous_pool: nil,
-                                                              apply_failures: 0, apply_scheduled_at: nil)
-    expect(WhatsappProxy::Quarantine.addresses).to be_empty
+    it 'cancels the change, without touching the engine, and frees the IP' do
+      WhatsappProxy::Quarantine.no_answer!('10.0.0.9', 'datacenter')
+
+      described_class.perform_now(session, 'dead_ip')
+
+      expect_cancelled
+    end
+
+    it 'cancels it also when a sibling came back first and already freed the IP' do
+      described_class.perform_now(session, 'dead_ip')
+
+      expect_cancelled
+    end
+
+    it 'cancels a change scheduled again for another reason while the IP is in quarantine for not answering' do
+      WhatsappProxy::Quarantine.no_answer!('10.0.0.9', 'datacenter')
+
+      described_class.perform_now(session)
+
+      expect_cancelled
+    end
+
+    it 'keeps a quarantine with another reason' do
+      WhatsappProxy::Quarantine.put!('10.0.0.9', 'datacenter', 'instável')
+
+      described_class.perform_now(session, 'dead_ip')
+
+      expect(WhatsappProxy::Quarantine.addresses).to eq(['10.0.0.9'])
+    end
+
+    it 'goes on with a change that has nothing to do with an IP without an answer' do
+      described_class.perform_now(session)
+
+      expect(client).to have_received(:update_session).once
+    end
   end
 
   it 'confirms without PUT when the engine already has this proxy; the backoff, already over, is cleared' do

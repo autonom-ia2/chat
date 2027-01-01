@@ -8,6 +8,12 @@ module Waha::Client::SemCredencial
     "#{response.code}: #{scrub(scrub(response.body, body), parsed_or_nil(response))[0, 300]}"
   end
 
+  # O `error` do corpo da resposta, limpo do mesmo jeito.
+  def motivo_do_corpo(response, body)
+    corpo = parsed_or_nil(response)
+    scrub(scrub(corpo['error'], body), corpo).presence if corpo.is_a?(Hash)
+  end
+
   def scrub(text, body)
     secrets = proxies_in(body).flat_map { |proxy| proxy.values_at(:password, :username) }.compact_blank.map(&:to_s)
     secrets.reduce(text.to_s) { |scrubbed, secret| scrubbed.gsub(secret, '[FILTERED]') }

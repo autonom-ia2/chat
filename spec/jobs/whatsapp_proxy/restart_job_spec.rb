@@ -10,11 +10,17 @@ RSpec.describe WhatsappProxy::RestartJob do
     allow(Waha::Client).to receive(:new).and_return(client)
     allow(client).to receive(:get_session).and_return({ 'status' => 'FAILED' })
     Redis::Alfred.delete(WhatsappProxy::SessionLock.key(session))
+    WhatsappProxy::Health.back!(session)
   end
 
+  # Nem reinicia nem gasta o reinício desta queda: a rodada seguinte pode agendar outro.
   def expect_untouched
+    WhatsappProxy::Health.claim_restart!(session)
     described_class.perform_now(session)
     expect(client).not_to have_received(:restart_session)
+    expect(WhatsappProxy::Health.restarted_at(session)).to be_nil
+    expect(WhatsappProxy::Health.claim_restart!(session)).to be(true)
+    WhatsappProxy::Health.release_restart!(session)
   end
 
   it 'restarts a session that is still off' do
@@ -23,6 +29,16 @@ RSpec.describe WhatsappProxy::RestartJob do
     described_class.perform_now(session)
 
     expect(client).to have_received(:restart_session).with(session).once
+    expect(WhatsappProxy::Health.restarted_at(session)).to be_present
+  end
+
+  it 'does not repeat the command in the same fall, not even when its answer was lost' do
+    waha_session!(session, account)
+    allow(client).to receive(:restart_session).and_raise(Waha::Client::Timeout, 'x')
+
+    2.times { described_class.perform_now(session) }
+
+    expect(client).to have_received(:restart_session).once
   end
 
   %w[WORKING STOPPED SCAN_QR_CODE].each do |status|
@@ -59,8 +75,16 @@ RSpec.describe WhatsappProxy::RestartJob do
     waha_session!(session, account)
     allow(client).to receive(:get_session).and_raise(Waha::Client::Timeout, 'x')
 
-    log = capture_log { expect { described_class.perform_now(session) }.not_to raise_error }
+    log = capture_log { expect_untouched }
 
     expect(log).to include('não reiniciou')
+  end
+
+  it 'does nothing with Redis down' do
+    waha_session!(session, account)
+    allow(Redis::Alfred).to receive(:set).and_raise(Redis::CannotConnectError)
+
+    expect { described_class.perform_now(session) }.not_to raise_error
+    expect(client).not_to have_received(:restart_session)
   end
 end

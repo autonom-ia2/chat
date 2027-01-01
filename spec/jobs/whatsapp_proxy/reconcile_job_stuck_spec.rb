@@ -34,9 +34,8 @@ RSpec.describe WhatsappProxy::ReconcileJob do
     name = "55119000003#{index.to_s.rjust(2, '0')}"
     waha_session!(name, account)
     assign_proxy!(name, proxy, account: account, digest: proxy.credential_digest)
-    %w[unstable_rounds drops unstable_swap gone_seen off_since restart alert:numero_nao_voltou].each do |key|
-      Redis::Alfred.delete("whatsapp_proxy:#{key}:#{name}")
-    end
+    %w[unstable_rounds drops unstable_swap gone_seen].each { |key| Redis::Alfred.delete("whatsapp_proxy:#{key}:#{name}") }
+    WhatsappProxy::Health.back!(name)
     name
   end
 
@@ -202,6 +201,22 @@ RSpec.describe WhatsappProxy::ReconcileJob do
       expect(changed + restarted).to be_empty
     end
 
+    it 'never touches a paused Hybrid' do
+      name = '5511900000399'
+      account = create(:account)
+      proxy = webshare_proxy(id: 50, address: '10.5.0.1')
+      hybrid_session!(name, account).update!(paused_at: start)
+      assign_proxy!(name, proxy, account: account, pool: 'isp')
+      allow(isp).to receive(:proxies).and_return([proxy])
+      WhatsappProxy::Health.back!(name)
+      statuses.merge!(stuck => 'WORKING', name => 'FAILED')
+
+      rounds(0, 10, 20, 40)
+
+      expect(changed + restarted).to be_empty
+      expect(engine).not_to have_received(:probe_proxy)
+    end
+
     it 'never touches a number blocked by WhatsApp, until the block ends' do
       Waha::Conexao.aberta_da(inbox_of(stuck)).update!(motivo: Waha::Conexoes::MotivoDaQueda::BLOQUEADO, motivo_ate: start + 35.minutes)
 
@@ -228,6 +243,7 @@ RSpec.describe WhatsappProxy::ReconcileJob do
     it 'restarts it once, keeps the IP, and alerts once when it does not come back' do
       rounds(0, 10, 20)
       expect(restarted).to eq([stuck])
+      travel_to(start + 20.minutes) { WhatsappProxy::Health.confirm_restart!(stuck) } # o RestartJob rodou
 
       early = capture_log { round(30) }
       late = capture_log { rounds(40, 50) }
@@ -242,6 +258,7 @@ RSpec.describe WhatsappProxy::ReconcileJob do
 
     it 'says nothing when it comes back after the restart' do
       rounds(0, 10, 20)
+      travel_to(start + 20.minutes) { WhatsappProxy::Health.confirm_restart!(stuck) }
 
       log = capture_log do
         round(30, stuck => 'WORKING')

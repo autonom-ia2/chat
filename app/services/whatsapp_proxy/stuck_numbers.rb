@@ -1,10 +1,11 @@
 # Número preso fora do ar (#4278): com login, STARTING ou FAILED há uns 20 minutos, sem bloqueio do WhatsApp. O teste do IP dele,
 # feito pelo motor (WhatsappProxy::Probe), separa as duas causas:
 # - não responde: :dead. Troca de IP, urgente, mesmo em falha geral e mesmo que já tenha trocado hoje;
-# - responde: :answers. O IP não é a causa, e trocar não ajuda. Reinicia a sessão uma vez por dia (WhatsappProxy::RestartJob) e, se
-#   ela não voltar, avisa. Em falha geral não reinicia: seriam dezenas de sessões ao mesmo tempo, com o motor já em apuros;
+# - responde: :answers. O IP não é a causa, e trocar não ajuda. Reinicia a sessão uma vez (WhatsappProxy::RestartJob) e, se ela não
+#   voltar, avisa uma vez. Um reinício e um aviso por queda, e não por dia: a caixa que a pessoa deixou desligada pode passar meses em
+#   FAILED. Em falha geral não reinicia: seriam dezenas de sessões ao mesmo tempo, com o motor já em apuros;
 # - não sei: nil. Nada muda.
-# Parado (STOPPED), pedindo QR, sem login, bloqueado, em recuo ou com troca em andamento nunca entra aqui. Redis fora: não se sabe
+# Parado (STOPPED), pedindo QR, sem login, bloqueado, pausado, em recuo ou com troca em andamento nunca entra aqui. Redis fora: não se sabe
 # há quanto tempo está fora, e ninguém é tocado.
 class WhatsappProxy::StuckNumbers
   OFF = WhatsappProxy::Health::UNSTABLE_STATUSES
@@ -14,9 +15,10 @@ class WhatsappProxy::StuckNumbers
   # Tempo para a sessão reiniciada voltar (a fila espaça os reinícios em até 10 minutos).
   RESTART_GRACE = 15.minutes
 
-  # Bloqueado pelo WhatsApp, com o bloqueio ainda valendo, ou sem login no celular: nem o IP nem o reinício resolvem.
-  def self.leave_alone?(inbox_id)
-    return true if Waha::Conexoes::EstadoDaSessao.sem_login?(inbox_id)
+  # Bloqueado pelo WhatsApp, com o bloqueio ainda valendo, ou sem login no celular: nem o IP nem o reinício resolvem. Híbrido pausado:
+  # só o "Retomar" liga.
+  def self.leave_alone?(session_name, inbox_id)
+    return true if Waha::Conexoes::EstadoDaSessao.sem_login?(inbox_id) || WhatsappProxy::Hold.paused?(session_name)
 
     conexao = Waha::Conexao.abertas.find_by(inbox_id: inbox_id)
     conexao&.motivo == Waha::Conexoes::MotivoDaQueda::BLOQUEADO && (conexao.motivo_ate.nil? || conexao.motivo_ate.future?)
@@ -50,7 +52,7 @@ class WhatsappProxy::StuckNumbers
     :answers if @assigner.probe(pool).answers?(proxy)
   end
 
-  # [:restart, false] na primeira vez do dia; depois disso, só o aviso.
+  # [:restart, false] enquanto o reinício desta queda não saiu; depois disso, só o aviso.
   def restart(assignment)
     name = assignment.session_name
     return if @outage.general?(assignment.pool) || @outage.just_ended?(name)
@@ -58,7 +60,7 @@ class WhatsappProxy::StuckNumbers
     restarted_at = WhatsappProxy::Health.restarted_at(name)
     return [:restart, false] if restarted_at.nil?
 
-    warn_not_back(assignment) if restarted_at <= RESTART_GRACE.ago
+    warn_not_back(name, restarted_at) if restarted_at <= RESTART_GRACE.ago
     nil
   end
 
@@ -74,7 +76,7 @@ class WhatsappProxy::StuckNumbers
     return false unless WhatsappProxy::Health.off_for?(assignment.session_name, AFTER)
 
     owner = WhatsappProxy::SessionOwner.find(assignment.session_name)
-    owner.present? && !self.class.leave_alone?(owner.inbox_id)
+    owner.present? && !self.class.leave_alone?(assignment.session_name, owner.inbox_id)
   end
 
   # Erro da Webshare aqui é o mesmo que a decisão de cada número vai encontrar: quem conta e avisa é a reconciliação.
@@ -89,13 +91,14 @@ class WhatsappProxy::StuckNumbers
     pool.proxies.find { |proxy| proxy.address == assignment.proxy_address && proxy.port == assignment.proxy_port }
   end
 
-  def warn_not_back(assignment)
-    since = WhatsappProxy::Health.off_since(assignment.session_name)
-    return if since.nil?
+  # Só se o reinício foi nesta queda: o de antes de a sessão ser parada ou pedir QR não diz nada sobre ela.
+  def warn_not_back(name, restarted_at)
+    since = WhatsappProxy::Health.off_since(name)
+    return if since.nil? || restarted_at < since
+    return unless WhatsappProxy::Health.claim_not_back_alert!(name)
 
     minutes = ((Time.current - since) / 60).to_i
-    WhatsappProxy::Alert.notify!('numero_nao_voltou', "session=#{assignment.session_name} fora há #{minutes} min: o IP responde e " \
-                                                      'reiniciar não resolveu',
-                                 level: :error, session: assignment.session_name, minutes: minutes, window: 1.day)
+    WhatsappProxy::Alert.notify!('numero_nao_voltou', "session=#{name} fora há #{minutes} min: o IP responde e reiniciar não resolveu",
+                                 level: :error, session: name, subject: "#{name}:#{since.to_i}", minutes: minutes)
   end
 end

@@ -62,6 +62,92 @@ RSpec.describe WhatsappProxy::Probe do
     expect(proxies).to all(satisfy { |proxy| probe.known?(proxy) })
   end
 
+  # A prova da rede vale para a leva em que foi feita, e não para a rodada inteira.
+  it 'stops condemning when the network falls in the middle of the round, and keeps what was already proven' do
+    dead = ['10.0.0.1']
+    stub_probe(engine, dead: dead)
+    # Os IPs 2 e 3 são de números que caíram: não servem de testemunha na primeira leva.
+    sessions.concat([2, 3].map { |i| session("fora-#{i}", i, status: 'FAILED') })
+    probe.test!([bad])
+
+    dead.replace(proxies.map(&:address))
+    log = capture_log { probe.test!(proxies[1..2]) }
+
+    expect(proxies.first(3).map { |proxy| probe.dead?(proxy) }).to eq([true, false, false])
+    expect(WhatsappProxy::Quarantine.addresses).to eq(['10.0.0.1'])
+    expect(log).to include('[alerta] ips_sem_resposta')
+    expect(probe.known?(proxies[3])).to be(true)
+  end
+
+  it 'asks the network again for each group of the same call' do
+    stub_const("#{described_class}::PARALLEL", 1)
+    fallen = false
+    allow(engine).to receive(:probe_proxy) do |config, **|
+      fallen ||= config[:server] == '10.0.0.2:6000'
+      silent = fallen || config[:server] == '10.0.0.1:6000'
+      silent ? { 'ok' => false, 'error' => { 'code' => 'PROXY_TIMEOUT' } } : { 'ok' => true }
+    end
+    # O IP 2 é de um número que caiu: não serve de testemunha, e só é perguntado na vez dele.
+    sessions << session('fora-2', 2, status: 'FAILED')
+
+    probe.test!(proxies.first(2))
+
+    expect(WhatsappProxy::Quarantine.addresses).to eq(['10.0.0.1'])
+  end
+
+  it 'takes the answer of a single connected number as proof of the network, even with the free IPs silent' do
+    stub_probe(engine, dead: (1..7).map { |i| "10.0.0.#{i}" })
+
+    log = capture_log { probe.test!([bad]) }
+
+    expect(probe.dead?(bad)).to be(true)
+    expect(log).not_to include('ips_sem_resposta')
+  end
+
+  context 'with no connected number on the plan' do
+    let(:proxies) { (1..5).map { |i| webshare_proxy(id: i, address: "10.0.0.#{i}") } }
+    let(:sessions) { [] }
+
+    it 'measures by the free IPs: with 80% of them silent, it is the network' do
+      stub_probe(engine, dead: (1..4).map { |i| "10.0.0.#{i}" })
+
+      log = capture_log { probe.test!([bad]) }
+
+      expect_nothing_known_about(bad)
+      expect(log).to include('[alerta] ips_sem_resposta')
+    end
+
+    it 'measures by the free IPs: with fewer than that silent, it is the IP' do
+      stub_probe(engine, dead: (1..3).map { |i| "10.0.0.#{i}" })
+
+      probe.test!([bad])
+
+      expect(probe.dead?(bad)).to be(true)
+    end
+
+    # Plano cheio, com todos fora: não há a quem perguntar. Não é prova contra o IP nem contra a rede.
+    it 'does not know, and says nothing about the network, when there is no witness' do
+      sessions.concat((1..5).map { |i| session("fora-#{i}", i, status: 'FAILED') })
+      stub_probe(engine, dead: proxies.map(&:address))
+
+      log = capture_log { probe.test!([bad]) }
+
+      expect_nothing_known_about(bad)
+      expect(log).not_to include('ips_sem_resposta')
+      expect(probe.known?(proxies[1])).to be(false)
+    end
+
+    it 'does not take an IP as a witness of itself' do
+      sessions.concat((2..5).map { |i| session("fora-#{i}", i, status: 'FAILED') })
+      stub_probe(engine, dead: ['10.0.0.1'])
+
+      log = capture_log { probe.test!([bad]) }
+
+      expect_nothing_known_about(bad)
+      expect(log).not_to include('ips_sem_resposta')
+    end
+  end
+
   it 'never condemns an IP that a connected number is using' do
     stub_probe(engine, dead: ['10.0.0.6'])
 

@@ -2,12 +2,15 @@
 # o número posto nele fica fora para sempre. Um por plano e por rodada: cada IP é testado uma vez, mesmo com vários números nele.
 # Três respostas, e só uma delas mexe em alguma coisa:
 # - responde;
-# - não responde: duas tentativas sem resposta (SILENT_CODES) e, na mesma hora, testemunhas que respondem;
-# - não sei: motor fora ou sem o teste, credencial recusada, resposta estranha, IP que um número conectado está usando, ou as
-#   testemunhas também sem resposta. Vale o que valia antes do teste.
+# - não responde: duas tentativas sem resposta (SILENT_CODES) e, junto com a segunda, testemunhas que respondem;
+# - não sei: motor fora ou sem o teste, credencial recusada, resposta estranha, IP que um número conectado está usando, testemunhas
+#   também sem resposta ou nenhuma testemunha. Vale o que valia antes do teste.
 # Testemunhas: alguns IPs de números conectados e alguns livres. Os IPs de quem caiu não servem de medida: numa troca em massa
-# da Webshare eles estão todos mortos, e a rede está boa. Quase todas as testemunhas mudas é Webshare ou rede fora:
-# ninguém vai para a quarentena, sai um aviso e os testes da rodada param.
+# da Webshare eles estão todos mortos, e a rede está boa.
+# - Um conectado que responde basta: a rede está boa. Sem nenhum, valem os livres, e quase todos mudos é Webshare ou rede fora.
+# - A prova vale só para a leva em que foi feita: cada leva seguinte pergunta de novo a quem já respondeu. Se a rede cair no meio da
+#   rodada, ninguém mais é condenado, sai um aviso e os testes param. O que já estava provado fica.
+# - Sem ninguém a quem perguntar (plano cheio, com todos fora), nada foi provado contra o IP nem contra a rede: sem aviso daqui.
 # O IP que não responde vai para a quarentena de 24 h, com motivo próprio, fora do teto das quarentenas por instabilidade.
 # A credencial só passa daqui para o corpo do pedido ao motor.
 class WhatsappProxy::Probe
@@ -16,10 +19,13 @@ class WhatsappProxy::Probe
   # IP bom responde em menos de 1 s. SCREEN é a criação da caixa, dentro do pedido da pessoa: uma leva só, uns 4 s no pior caso.
   SCREEN = { timeout: 2, rounds: 1, extras: 2 }.freeze
   JOB = { timeout: 8, rounds: 5, extras: 4 }.freeze
+  # IPs por leva. As testemunhas saem junto com a segunda tentativa.
   PARALLEL = 8
   WITNESSES = 5
   CONNECTED_WITNESSES = 3
-  # Sem resposta nesta parte das testemunhas, ou mais: "quase todas".
+  # Testemunhas perguntadas de novo nas levas seguintes. Duas, para um soluço de uma delas não parar a rodada.
+  WITNESSES_AGAIN = 2
+  # Sem resposta nesta parte das testemunhas livres, ou mais: "quase todas".
   ALMOST_ALL = 0.8
   MAX_ENGINE_FAILURES = 3
 
@@ -31,15 +37,14 @@ class WhatsappProxy::Probe
     @hosts = Array(sessions).group_by { |session| WhatsappProxy::Server.host(session.dig('config', 'proxy', 'server')) }
     @answers = {}
     @silences = Hash.new(0)
+    @condemned = Set.new
+    @alive = []
     @engine_failures = 0
   end
 
-  # Duas passadas no máximo: quem não respondeu é testado de novo, junto com as testemunhas.
+  # Em levas, cada uma com a sua prova. Duas tentativas no máximo: quem não respondeu é testado de novo, junto com as testemunhas.
   def test!(proxies)
-    targets = proxies.uniq(&:address).reject { |proxy| known?(proxy) }
-    ask(targets)
-    silent = targets.select { |proxy| silent?(proxy) }
-    confirm(silent) unless silent.empty? || closed?
+    proxies.uniq(&:address).reject { |proxy| known?(proxy) }.each_slice(PARALLEL) { |group| test_group(group) }
   end
 
   # Não há mais o que perguntar sobre este IP nesta rodada.
@@ -52,32 +57,50 @@ class WhatsappProxy::Probe
   end
 
   def dead?(proxy)
-    @credible == true && silent?(proxy) && @silences[proxy.address] >= 2 && !used_by_connected?(proxy)
+    @condemned.include?(proxy.address)
   end
 
   private
 
+  def test_group(group)
+    return if closed?
+
+    ask(group)
+    silent = group.select { |proxy| silent?(proxy) }
+    confirm(silent) unless silent.empty? || closed?
+  end
+
+  # Testemunhas que não disseram nem uma coisa nem outra (ou nenhuma): não sei.
   def confirm(silent)
-    unheard = @credible.nil? ? witnesses.reject { |proxy| @answers.key?(proxy.address) } : []
-    ask((silent + unheard).uniq(&:address))
-    credible? ? quarantine(silent) : warn_almost_all
+    asked = @alive.presence || witnesses(silent)
+    heard = ask((silent + asked).uniq(&:address))
+    judge(silent, *%i[answers silent].map { |result| asked.select { |proxy| heard[proxy.address] == result } }) unless closed?
+  end
+
+  def judge(silent, speaking, mute)
+    return condemn(silent, speaking) if network_up?(speaking, mute)
+
+    network_down! if mute.any?
   end
 
   def closed?
-    @engine_off || @credible == false
+    @engine_off || @network_down
   end
 
   def silent?(proxy)
     !@answers.key?(proxy.address) && @silences[proxy.address].positive?
   end
 
-  # Só HTTP dentro das threads: banco e Redis ficam na principal.
-  def ask(proxies)
-    proxies.each_slice(PARALLEL) do |slice|
-      break if @engine_off
+  def silent_twice?(proxy)
+    silent?(proxy) && @silences[proxy.address] >= 2
+  end
 
-      results = slice.map { |proxy| Thread.new { request(proxy) } }.map(&:value)
-      slice.zip(results) { |proxy, result| record(proxy, result) }
+  # Todos ao mesmo tempo; devolve a resposta de cada endereço. Só HTTP dentro das threads: banco e Redis ficam na principal.
+  def ask(proxies)
+    results = proxies.map { |proxy| Thread.new { request(proxy) } }.map(&:value)
+    proxies.zip(results).to_h do |proxy, result|
+      record(proxy, result)
+      [proxy.address, result]
     end
   end
 
@@ -99,45 +122,46 @@ class WhatsappProxy::Probe
     @engine_off = true if result == :no_test || @engine_failures >= MAX_ENGINE_FAILURES
     return @silences[proxy.address] += 1 if result == :silent
 
-    @answers[proxy.address] = result == :answers ? :answers : :unknown
+    @answers[proxy.address] = result == :answers ? :answers : :unknown unless answers?(proxy)
   end
 
-  def witnesses
-    @witnesses ||= begin
-      connected = @pool.candidates.select { |proxy| used_by_connected?(proxy) }
-      free = @pool.candidates.reject { |proxy| @hosts.key?(proxy.address) }
-      (connected.sample(CONNECTED_WITNESSES) + free.sample(WITNESSES)).first(WITNESSES)
-    end
+  # Um IP não é testemunha de si mesmo.
+  def witnesses(silent)
+    connected = @pool.candidates.select { |proxy| used_by_connected?(proxy) }
+    free = @pool.candidates.reject { |proxy| @hosts.key?(proxy.address) }
+    chosen = (connected.sample(CONNECTED_WITNESSES) + free.sample(WITNESSES)).first(WITNESSES)
+    chosen.map(&:address) == silent.map(&:address) && silent.one? ? [] : chosen
   end
 
-  def credible?
-    return @credible unless @credible.nil?
+  # Quem já respondeu antes, ou um número conectado: uma resposta basta. Só com os livres, conta quantos estão mudos.
+  def network_up?(speaking, mute)
+    return false if speaking.empty?
+    return true if @alive.any? || speaking.any? { |proxy| used_by_connected?(proxy) }
 
-    up = witnesses.count { |proxy| answers?(proxy) }
-    down = witnesses.count { |proxy| silent?(proxy) }
-    @credible = up.positive? && down < (up + down) * ALMOST_ALL
+    free_mute = mute.count { |proxy| !used_by_connected?(proxy) }
+    free_mute < (speaking.size + free_mute) * ALMOST_ALL
   end
 
   def used_by_connected?(proxy)
     @hosts.fetch(proxy.address, []).any? { |session| session['status'] == 'WORKING' }
   end
 
-  def quarantine(silent)
-    dead = silent.select { |proxy| dead?(proxy) }
+  def condemn(silent, speaking)
+    @alive = speaking.first(WITNESSES_AGAIN) if @alive.empty?
+    dead = silent.select { |proxy| silent_twice?(proxy) && !used_by_connected?(proxy) }
     return if dead.empty?
 
+    @condemned.merge(dead.map(&:address))
     dead.each { |proxy| WhatsappProxy::Quarantine.no_answer!(proxy.address, @pool.name) }
     @pool.forget_quarantine!
   end
 
-  # Motor que parou de responder no meio não é IP mudo: não avisa.
-  def warn_almost_all
-    return if @engine_off
-
+  def network_down!
+    @network_down = true
     silent = @silences.keys.count { |address| !@answers.key?(address) }
     total = @silences.keys.union(@answers.keys).size
     WhatsappProxy::Alert.notify!('ips_sem_resposta', "plano #{@pool.name}: #{silent} de #{total} IPs testados do motor não responderam, " \
-                                                     'nem as testemunhas: Webshare ou rede fora; nada em quarentena',
+                                                     'nem as testemunhas: Webshare ou rede fora; ninguém mais vai para a quarentena',
                                  level: :error, pool: @pool.name, count: silent, total: total)
   end
 end

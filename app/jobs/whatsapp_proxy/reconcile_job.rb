@@ -3,10 +3,11 @@
 # geral por WhatsappProxy::Outage. Aqui: agenda a troca no motor (WhatsappProxy::ApplyJob, com espera e volta).
 # - No máximo MAX_CHANGES mudanças agendadas por rodada; sessões em recuo nem entram na conta. Urgente sai já; o resto sai
 #   espaçado (SPACING); número irmão WORKING num IP em quarentena, no máximo 1 por rodada.
-# - Número fora do ar com o IP sumido ou sem resposta (MASS_REASONS, #4278) tem conta própria, MASS_CHANGES por rodada: numa
-#   troca em massa da Webshare, 5 por rodada deixavam dezenas de números fora por horas. Saem MASS_GROUP por minuto. A troca de quem
-#   está fora é curta (três pedidos ao motor, sem esperar a sessão voltar), então a fila `low` não prende. O que limita é
-#   religar sessões no motor e pedir a lista à Webshare, uma vez por troca. 30 saem em 6 minutos, antes da rodada seguinte.
+# - Número fora do ar com o IP sumido, sem resposta ou diferente do que o motor usa (MASS_REASONS, #4278) tem conta própria,
+#   MASS_CHANGES por rodada: numa troca em massa da Webshare, 5 por rodada deixavam dezenas de números fora por horas. Saem
+#   MASS_GROUP por minuto. A troca de quem está fora é curta (três pedidos ao motor, sem esperar a sessão voltar), então a fila
+#   `low` não prende. O que limita é religar sessões no motor e pedir a lista à Webshare, uma vez por troca. 30 saem em 6
+#   minutos, antes da rodada seguinte.
 # - Sem IP livre na fatia (#3451) não é falha do motor: nada de recuo nem de vaga gasta; a troca sai na primeira rodada
 #   com IP livre e, enquanto isso, um alerta por plano (`sem_ip_para_trocar`, 1 por hora) diz quantos números esperam IP,
 #   quantos estão fora do ar e quantos estão sem proxy (saindo pelo IP do servidor). Urgente só com algum destes dois.
@@ -18,7 +19,7 @@ class WhatsappProxy::ReconcileJob < ApplicationJob
 
   MAX_CHANGES = 5
   SPACING = 2.minutes
-  MASS_REASONS = %i[gone dead_ip].freeze
+  MASS_REASONS = %i[gone dead_ip drift].freeze
   MASS_CHANGES = 30
   MASS_GROUP = 5
   MASS_SPACING = 1.minute
@@ -131,16 +132,18 @@ class WhatsappProxy::ReconcileJob < ApplicationJob
   end
 
   def enqueue_change(assignment, reason, wait)
-    return enqueue_apply(assignment, wait) unless reason == :restart
+    return enqueue_apply(assignment, reason, wait) unless reason == :restart
 
     WhatsappProxy::RestartJob.set(wait: wait).perform_later(assignment.session_name)
     true
   end
 
-  # Não se chama `enqueue`: isso sobrescreveria o do ActiveJob e quebraria o cron (#1075).
-  def enqueue_apply(assignment, wait)
+  # Não se chama `enqueue`: isso sobrescreveria o do ActiveJob e quebraria o cron (#1075). O motivo vai só na troca por IP sem
+  # resposta, a única em que ele muda o que o job faz.
+  def enqueue_apply(assignment, reason, wait)
     assignment.reload.scheduled!
-    WhatsappProxy::ApplyJob.set(wait: wait).perform_later(assignment.session_name)
+    motivo = [WhatsappProxy::ApplyJob::DEAD_IP] if reason == :dead_ip
+    WhatsappProxy::ApplyJob.set(wait: wait).perform_later(assignment.session_name, *motivo)
     true
   rescue ActiveRecord::RecordNotFound
     false

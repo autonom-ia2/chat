@@ -254,7 +254,7 @@ module Waha
       unless response.success?
         error_class = response.code == 404 ? NotFound : Error
         mensagem = "WAHA #{method.upcase} #{path} -> #{error_detail(response, body)}"
-        raise error_class.new(mensagem, status: response.code, motivo: motivo_do_corpo(response))
+        raise error_class.new(mensagem, status: response.code, motivo: motivo_do_corpo(response, body))
       end
 
       response.parsed_response
@@ -265,11 +265,6 @@ module Waha
       raise Timeout, "WAHA #{method.upcase} #{path} sem resposta: #{scrub(e.message, body)}"
     rescue HTTParty::Error, SocketError, Net::OpenTimeout, Errno::ECONNREFUSED => e
       raise Error, "WAHA #{method.upcase} #{path} falhou: #{scrub(e.message, body)}"
-    end
-
-    def motivo_do_corpo(response)
-      corpo = parsed_or_nil(response)
-      corpo['error'].to_s.presence if corpo.is_a?(Hash)
     end
 
     def parsed_or_nil(response)

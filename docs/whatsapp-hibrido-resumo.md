@@ -220,12 +220,14 @@ Autonom.ia). Regra decidida em 14/10/2026:
   motor não alcança. Antes de gravar, `WhatsappProxy::Probe` testa o IP pelo motor (`POST /api/proxy/probe/http`, calls-7 em
   diante), fora da trava do banco, e escolhe de novo dentro dela. Três respostas:
   - **responde**: o número recebe o IP;
-  - **não responde**: duas tentativas sem resposta, com as testemunhas (até 3 IPs de números conectados, mais IPs livres, 5 no
-    total) respondendo. O IP vai para a quarentena de 24 h com o motivo `não responde ao motor`, que não conta no teto de 3
-    por dia, e o próximo é testado;
+  - **não responde**: duas tentativas sem resposta e, junto com a segunda, a rede provada pelas testemunhas (até 3 IPs de números
+    conectados, mais IPs livres, 5 no total). Um número conectado que responde basta; sem nenhum, valem os livres, com menos de
+    80% deles mudos. Cada leva de 8 IPs pergunta de novo a quem já respondeu. O IP vai para a quarentena de 24 h com o motivo
+    `não responde ao motor`, que não conta no teto de 3 por dia, e o próximo é testado;
   - **não sei**: motor fora ou sem o teste, credencial recusada, resposta estranha, ou IP em uso por número conectado. Vale o que valia
-    antes do teste. Com 80% ou mais das testemunhas mudas, é Webshare ou rede fora: nada em quarentena e alerta
-    `ips_sem_resposta`.
+    antes do teste. Testemunhas mudas: é Webshare ou rede fora, também se cair no meio da rodada. Sai o alerta
+    `ips_sem_resposta`, os testes param e ninguém mais vai para a quarentena (o que já estava provado fica). Sem nenhuma
+    testemunha (plano cheio, com todos fora), não sai esse alerta; quem espera IP continua avisado por `sem_ip_para_trocar`.
   - Na criação da caixa (pedido da pessoa) são até 3 IPs de uma vez, 2 s por tentativa. IP bom responde em menos de 1 s; com IP
     mudo são uns 4 s. Sem nenhum que responda, a caixa espera como na falta de IP. Nos jobs, 8 s e até 5 levas.
 - **Número importado** (proxy posto à mão antes do código) só muda de plano ou de conta sozinho com
@@ -310,8 +312,8 @@ Autonom.ia). Regra decidida em 14/10/2026:
 - Proxy posto à mão sem registro na tabela não é trocado pelo código.
 - `WhatsappProxy::ReconcileJob` (a cada 10 minutos; decisão em `WhatsappProxy::Triage`): lê o motor e cada plano uma
   vez. Nunca toca sessão que o motor não tem, parada (STOPPED) ou pedindo QR; sessão em recuo espera (e não ocupa
-  vaga). No máximo 5 mudanças por rodada, fora os números que estão fora do ar com o IP sumido ou sem resposta: esses têm conta
-  própria, até 30 por rodada, 5 por minuto (#4278):
+  vaga). No máximo 5 mudanças por rodada, fora os números que estão fora do ar com o IP sumido, sem resposta ou diferente do que o
+  motor usa: esses têm conta própria, até 30 por rodada, 5 por minuto (#4278):
   - **IP sumido da lista**: urgente (sem espera) se a sessão também está fora de WORKING — visto ao ligar o "High IP
     Reputation" em 14/10/2026; se está WORKING, só depois de duas leituras seguidas, sem urgência;
   - **plano ou conta errados** (número que trocou de tipo) e **credencial trocada**: só com a sessão WORKING; número
@@ -329,14 +331,17 @@ Autonom.ia). Regra decidida em 14/10/2026:
   uma vez por dia) e 3 quarentenas por plano em 24 h (`teto_de_quarentena`). Os números irmãos (mesma conta, mesmo IP) não saem
   à força: trocam se eles próprios caírem; WORKING, trocam sem urgência, um por rodada. A quarentena expira sozinha;
   para soltar antes: `bundle exec rails "autonomia:whatsapp_proxy:liberar_quarentena[IP]"`.
-- **Número preso fora do ar** (#4278, `WhatsappProxy::StuckNumbers`). Com login, sem bloqueio do WhatsApp, em STARTING ou
+- **Número preso fora do ar** (#4278, `WhatsappProxy::StuckNumbers`). Com login, sem bloqueio do WhatsApp, sem pausa, em STARTING ou
   FAILED desde a terceira rodada seguida (20 a 30 minutos depois da queda). No começo da rodada o motor testa os IPs desses
   números, cada IP uma vez, 8 por vez:
   - **o IP não responde**: troca urgente (`:dead_ip`), também em falha geral, mesmo que o número já tenha trocado hoje. Sem IP
     livre que responda, espera com `sem_ip_para_trocar` e troca na primeira rodada que tiver um. Se o número voltar sozinho
-    antes de a troca sair da fila, ela é cancelada e o IP sai da quarentena;
-  - **o IP responde**: não troca. Reinicia a sessão uma vez por dia (`WhatsappProxy::RestartJob`, nunca em falha geral) e, 15
-    minutos depois, se não voltou, alerta `numero_nao_voltou` com a caixa, há quanto tempo e o que fazer;
+    antes de a troca sair da fila, ela é cancelada e o IP sai da quarentena. O motivo vai no próprio `ApplyJob`, e por isso vale
+    para todos os números daquele IP, e não só para o primeiro que volta;
+  - **o IP responde**: não troca. Reinicia a sessão (`WhatsappProxy::RestartJob`, nunca em falha geral) e, 15 minutos depois, se
+    não voltou, alerta `numero_nao_voltou` com a caixa, há quanto tempo e o que fazer. Um reinício e um alerta **por queda**, que só
+    acaba quando o número volta a WORKING: a caixa que alguém deixou desligada há meses não é reiniciada nem avisada todo dia. O que
+    impede o pedido de sair (trava ocupada, motor sem resposta) não gasta o reinício; pedido enviado sem resposta gasta;
   - **não sei**: nada muda.
 - **Falha geral não é IP ruim** (`WhatsappProxy::Outage`). Mede queda recente: só conta a sessão que estava WORKING na
   rodada anterior (status guardado no Redis por 30 min) e agora está fora. Se, entre essas, mais de 30% dos IPs de um

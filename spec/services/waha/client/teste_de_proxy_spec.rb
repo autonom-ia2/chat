@@ -34,6 +34,16 @@ RSpec.describe Waha::Client::TesteDeProxy do
     expect(message).not_to include('user-9')
   end
 
+  it 'never puts the credential in the reason of the error either' do
+    stub_request(:post, url).to_return(status: 422, headers: json, body: { error: 'bad proxy user-9:senha-9@10.0.0.9' }.to_json)
+
+    expect { client.probe_proxy(proxy, timeout: 2) }.to raise_error(Waha::Client::Error) { |error|
+      expect([error.message, error.motivo]).to all(include('[FILTERED]'))
+      expect([error.message, error.motivo].join).not_to include('senha')
+      expect([error.message, error.motivo].join).not_to include('user-9')
+    }
+  end
+
   it 'tells the engine without the test (404) and the engine that did not answer apart' do
     stub_request(:post, url).to_return(status: 404, body: 'Cannot POST')
     expect { client.probe_proxy(proxy, timeout: 2) }.to raise_error(Waha::Client::NotFound)
