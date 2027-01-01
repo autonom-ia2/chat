@@ -139,9 +139,9 @@ RSpec.describe Autonomia::Guide::OutrasConversas do
     end
 
     describe 'na mesma conversa, mudada antes de a pessoa responder' do
-      it 'a de antes dá lugar à nova, e sai uma vez', :aggregate_failures do
+      it 'o Guia disse que é mudança: a de antes dá lugar à nova, e sai uma vez', :aggregate_failures do
         antiga = propor(sem_nome('Natal'))
-        nova = propor(sem_nome('Natal', hora: 2.days.from_now), onde: antiga.conversa)
+        nova = propor(sem_nome('Natal', hora: 2.days.from_now).merge(troca: antiga.pedido_id), onde: antiga.conversa)
 
         expect(nova.acao).to include('no_lugar_de' => [antiga.pedido_id])
         expect(tocar(antiga).estado).to eq('corrigida')
@@ -149,18 +149,23 @@ RSpec.describe Autonomia::Guide::OutrasConversas do
         expect(saidas.size).to eq(1)
       end
 
-      it 'a pessoa quer as duas: o Guia propõe as duas, e cada uma sai uma vez', :aggregate_failures do
+      it 'sem isso, é mais um envio: ficam as duas, e cada uma sai uma vez', :aggregate_failures do
         antiga = propor(sem_nome('Natal'))
-        nova = propor(sem_nome('Natal', hora: 2.days.from_now), antiga.acao.except('fila').deep_symbolize_keys, onde: antiga.conversa)
-        [antiga, nova, antiga.conversa.turnos.reload.last].each { |turno| tocar(turno) }
+        nova = propor(sem_nome('Natal', hora: 2.days.from_now), onde: antiga.conversa)
 
+        expect(antiga.reload.acao_estado).to be_nil
+        [antiga, nova].each { |turno| tocar(turno) }
         expect(saidas.size).to eq(2)
       end
 
-      it 'com duas abertas da mesma campanha, nenhuma some' do
+      it 'com duas abertas da mesma campanha, sai só a que mudou', :aggregate_failures do
         antiga = propor(sem_nome('Natal'), sem_nome('Natal', hora: 2.days.from_now))
-        propor(sem_nome('Natal', hora: 3.days.from_now), onde: antiga.conversa)
-        expect(antiga.conversa.turnos.reload.map(&:acao_estado)).to all(be_nil)
+        nova = propor(sem_nome('Natal', hora: 3.days.from_now).merge(troca: antiga.pedido_id), onde: antiga.conversa)
+        outras = antiga.conversa.turnos.reload.reject { |turno| turno.id == antiga.id }
+
+        expect(antiga.reload.acao_estado).to eq('cancelada')
+        expect(outras.map(&:acao_estado)).to all(be_nil)
+        expect(outras).to include(nova)
       end
 
       it 'o Guia só repetiu a segunda: a primeira continua' do

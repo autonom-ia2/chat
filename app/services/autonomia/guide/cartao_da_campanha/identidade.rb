@@ -41,6 +41,10 @@ class Autonomia::Guide::CartaoDaCampanha::Identidade
     marca['caixa'] == outra.marca['caixa'] && (mesmo_nome?(outra) || (mesmo_conteudo?(outra) && hora_futura == outra.hora_futura))
   end
 
+  # A mesma, ou a mesma mensagem às mesmas pessoas em outra hora, que pode ser ela remarcada. Não decide nada: só avisa o Guia
+  # (`JaMarcada`).
+  def pode_ser?(outra) = mesma?(outra) || (marca['caixa'] == outra.marca['caixa'] && mesmo_conteudo?(outra))
+
   # Só entre campanhas novas: a que já existe é uma só, com qualquer público.
   def outro_publico?(outra)
     marca['id'].nil? && ::Autonomia::Guide::CartaoDaCampanha::Publico.outro?(marca['publico'], outra.marca['publico'])

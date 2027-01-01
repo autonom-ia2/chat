@@ -54,8 +54,9 @@ class Autonomia::Agents::Tools::Native::GuiaAcao < Autonomia::Agents::Tools::Nat
   def call
     return recusa_sem_contexto if @operador.nil?
 
-    dados = { caminho: objeto('caminho_json'), corpo: objeto('corpo_json'),
-              descricao: @params['descricao'].to_s }
+    caminho = objeto('caminho_json')
+    @no_lugar_de = caminho.delete(::Autonomia::Guide::CartaoAberto::NO_LUGAR_DE)
+    dados = { caminho: caminho, corpo: objeto('corpo_json'), descricao: @params['descricao'].to_s }
     nao_lidos = ids_nao_lidos(dados)
     @operador.tentativas.tentar(self.class.slug, @params['acao'].to_s, dados[:caminho], dados[:corpo], nao_lidos) do
       preparar(dados, nao_lidos)
@@ -70,10 +71,7 @@ class Autonomia::Agents::Tools::Native::GuiaAcao < Autonomia::Agents::Tools::Nat
 
     dados = ::Autonomia::Guide::CartaoDaCampanha::CaixaDoPedido
             .new(@operador.account, @params['acao'], @operador.account_user).completar(dados)
-    descricao = @operador.acoes.descrever(@params['acao'].to_s, dados)
-    lugar = @operador.propor(nome: @params['acao'].to_s, dados: dados, descricao: descricao)
-    @operador.tentativas.avancou unless lugar[:depois_de]
-    confirmada(descricao, lugar)
+    propor(nome: @params['acao'].to_s, dados: dados, descricao: @operador.acoes.descrever(@params['acao'].to_s, dados))
   rescue ::Autonomia::Guide::Acoes::CorpoForaDoFormato => e
     # A ação existe; o que falta corrigir é o corpo. A recusa já traz o formato.
     e.message
@@ -81,6 +79,15 @@ class Autonomia::Agents::Tools::Native::GuiaAcao < Autonomia::Agents::Tools::Nat
     # A recusa da própria plataforma, em português, volta PARA O MODELO — que
     # pergunta o que falta em vez de prometer o que não vai acontecer.
     "#{e.message}#{vizinhas}"
+  end
+
+  def propor(proposta)
+    duvida = @operador.em_duvida(proposta, @no_lugar_de)
+    return ja_existe(**duvida) if duvida
+
+    lugar = @operador.propor(no_lugar_de: @no_lugar_de, **proposta)
+    @operador.tentativas.avancou unless lugar[:depois_de]
+    confirmada(proposta[:descricao], lugar)
   end
 
   # Do caminho e do corpo (#934): `ids` e `*_ids` também apontam registro.
@@ -136,19 +143,40 @@ class Autonomia::Agents::Tools::Native::GuiaAcao < Autonomia::Agents::Tools::Nat
 
   # A correção não pode apagar calada o que era outra mudança (#4085).
   def trocada(lugar)
-    return mudada(lugar) if lugar[:no_lugar_de].blank?
+    return if lugar[:no_lugar_de].blank?
 
     "Ela tomou o lugar de \"#{lugar[:no_lugar_de]}\", que saiu. Se eram duas mudanças, chame propor_acao de novo com as duas no " \
       'mesmo corpo.'
   end
 
-  # O cartão que a pessoa ainda não tinha respondido (`TrocaNaFila`). "Manda também na sexta" é outro pedido, e não a hora nova.
-  def mudada(lugar)
-    return if lugar[:mudadas].blank?
+  # Mudança ou mais um envio? O modelo decide pelo que a pessoa pediu, antes de o cartão dela sair ou de a campanha dobrar.
+  def ja_existe(marcadas:, abertas:)
+    [(ja_marcada(marcadas) if marcadas.any?), (cartao_aberto(abertas) if abertas.any?)].compact.join(' ')
+  end
 
-    frases = lugar[:mudadas].map { |frase| "\"#{frase}\"" }.join('; ')
-    "Ela tomou o lugar do cartão #{frases}, que a pessoa ainda não tinha respondido e que sai da tela. Se ela quer as duas, " \
-      'proponha também a que saiu, igual ao que era.'
+  # O cartão que a pessoa ainda não respondeu (`CartaoAberto`).
+  def cartao_aberto(abertas)
+    quais = abertas.map { |cartao| "\"#{cartao[:frase]}\" (caminho_json #{{ no_lugar_de: cartao[:id] }.to_json})" }.join('; ')
+    "Ainda não preparei: esta campanha já está na tela, esperando a resposta da pessoa: #{quais}. Chame propor_acao de novo com esta, " \
+      'igual. Se ela está MUDANDO uma que está na tela, com o caminho_json daquela que ela quer mudar: o cartão antigo sai e fica ' \
+      'este no lugar. Se ela quer MAIS UM envio, sem isso no caminho_json: ficam todos.'
+  end
+
+  # A pessoa já confirmou esta campanha, e ela ainda vai sair (`JaMarcada`). O modelo decide se é mudança ou outra.
+  def ja_marcada(marcadas)
+    quais = marcadas.map { |campanha| "\"#{campanha[:nome]}\", para #{campanha[:hora]}. Para mudar: #{como_mudar(campanha)}" }
+    "Ainda não preparei: a pessoa já confirmou esta campanha, e ela está marcada. #{quais.join(' ')} Se ela está mudando a que já " \
+      'está marcada, faça isso, senão o cliente recebe duas vezes. Se ela quer as duas, chame propor_acao de novo com esta, igual.'
+  end
+
+  def como_mudar(campanha)
+    registro = campanha.slice(:id).to_json
+    unless campanha[:remarca]
+      return "esta não se remarca; cancele com executar_acao, POST whatsapp_api_campaigns/:id/cancel e caminho_json #{registro}, " \
+             'e chame propor_acao de novo com esta, igual.'
+    end
+
+    "use executar_acao com PUT campaigns/:id, caminho_json #{registro} e só o que muda no corpo, a hora com o fuso, como esta."
   end
 
   # A campanha sem público ou com a mensagem pela metade (#4085): o cartão mostra o que falta e o botão que resolve.
