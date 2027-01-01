@@ -413,7 +413,9 @@ RSpec.describe Autonomia::Guide::OutrasConversas do
   end
 
   it 'a confirmada há dias, que já saiu, não segura a de mesmo nome' do
-    travel_to(8.days.ago) { tocar(propor(campanha)) }
+    # Uma data inteira: 'dia 25' é lido no mês de hoje, e até o dia 25 a campanha ainda estaria por sair.
+    hora = 7.days.ago.iso8601
+    travel_to(8.days.ago) { tocar(propor(campanha(hora: hora))) }
 
     expect(propor(campanha).acao).not_to have_key('ja_foi')
   end
